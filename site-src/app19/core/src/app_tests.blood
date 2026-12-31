@@ -1945,3 +1945,138 @@ test "play zoom simple mode unified threshold 0.65 boundary and paper framing" {
         }
     }
 }
+
+// Tier 1 テスト: pick_key_ex の横隙間フォールバック（Q–W / M–SPACE / SPACE–ENTER の中間および片側寄せ）
+test "pick_key_ex snaps horizontal key gaps to nearest key" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261233, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+        app19.app.app_set_view(mut st, 5)
+        for _ in 0u32..45 { let _ = app19.app.app_frame(mut st, 0.03, 1) }
+        let vp = app19.math.mat4_inv(st.render.inv_vp)
+
+        // Q(0: x=-4.05) – W(1: x=-3.15) のちょうど中間 (-3.60, 2.08, 0.68) は隙間だが空振りしない
+        let qw_mid = app19.math.mat4_transform_pt(vp, app19.math.v3(-3.60, 2.08, 0.68))
+        let hit_qw_mid: i32 = app19.physics.pick_key_ex(st.render.inv_vp, qw_mid.x, qw_mid.y, 0.0, false)
+        assert hit_qw_mid == 0 || hit_qw_mid == 1
+        // 少し Q 側・少し W 側へ寄せた位置では確実に近い側のキーを返す
+        let qw_l = app19.math.mat4_transform_pt(vp, app19.math.v3(-3.63, 2.08, 0.68))
+        let qw_r = app19.math.mat4_transform_pt(vp, app19.math.v3(-3.57, 2.08, 0.68))
+        assert app19.physics.pick_key_ex(st.render.inv_vp, qw_l.x, qw_l.y, 0.0, false) == 0
+        assert app19.physics.pick_key_ex(st.render.inv_vp, qw_r.x, qw_r.y, 0.0, false) == 1
+
+        // M(26: x=1.80) – SPACE(27: x=2.80) の中間 (2.30, 1.56, 2.56) と片側寄せ
+        let ms_mid = app19.math.mat4_transform_pt(vp, app19.math.v3(2.30, 1.56, 2.56))
+        let hit_ms_mid: i32 = app19.physics.pick_key_ex(st.render.inv_vp, ms_mid.x, ms_mid.y, 0.0, false)
+        assert hit_ms_mid == 26 || hit_ms_mid == 27
+        let ms_l = app19.math.mat4_transform_pt(vp, app19.math.v3(2.26, 1.56, 2.56))
+        let ms_r = app19.math.mat4_transform_pt(vp, app19.math.v3(2.34, 1.56, 2.56))
+        assert app19.physics.pick_key_ex(st.render.inv_vp, ms_l.x, ms_l.y, 0.0, false) == 26
+        assert app19.physics.pick_key_ex(st.render.inv_vp, ms_r.x, ms_r.y, 0.0, false) == 27
+
+        // SPACE(27: x=2.80) – ENTER(28: x=3.92) の中間 (3.36, 1.56, 2.56) と片側寄せ
+        let se_mid = app19.math.mat4_transform_pt(vp, app19.math.v3(3.36, 1.56, 2.56))
+        let hit_se_mid: i32 = app19.physics.pick_key_ex(st.render.inv_vp, se_mid.x, se_mid.y, 0.0, false)
+        assert hit_se_mid == 27 || hit_se_mid == 28
+        let se_l = app19.math.mat4_transform_pt(vp, app19.math.v3(3.32, 1.56, 2.56))
+        let se_r = app19.math.mat4_transform_pt(vp, app19.math.v3(3.40, 1.56, 2.56))
+        assert app19.physics.pick_key_ex(st.render.inv_vp, se_l.x, se_l.y, 0.0, false) == 27
+        assert app19.physics.pick_key_ex(st.render.inv_vp, se_r.x, se_r.y, 0.0, false) == 28
+    }
+}
+
+// Tier 1 テスト: pick_key_ex の縦・斜め谷間フォールバック（Q/W/A/S 4 キー中央・L/BS/ENTER 谷間）
+test "pick_key_ex snaps vertical and diagonal key valleys to nearest key" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261234, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+        app19.app.app_set_view(mut st, 5)
+        for _ in 0u32..45 { let _ = app19.app.app_frame(mut st, 0.03, 1) }
+        let vp = app19.math.mat4_inv(st.render.inv_vp)
+
+        // Q(0)/W(1)/A(10)/S(11) の 4 キー中央 (-3.525, 1.95, 1.15) は傾斜平面上の斜め谷間だが最近傍キーへ吸着
+        let qwas_mid = app19.math.mat4_transform_pt(vp, app19.math.v3(-3.525, 1.95, 1.15))
+        let hit_qwas: i32 = app19.physics.pick_key_ex(st.render.inv_vp, qwas_mid.x, qwas_mid.y, 0.0, false)
+        assert hit_qwas == 1 || hit_qwas == 10
+
+        // 谷間から各キー側へわずかに寄せた位置でそれぞれ最近傍の Q / W / A / S を返す
+        let to_q = app19.math.mat4_transform_pt(vp, app19.math.v3(-3.65, 1.976, 1.056))
+        let to_w = app19.math.mat4_transform_pt(vp, app19.math.v3(-3.42, 1.95, 1.15))
+        let to_a = app19.math.mat4_transform_pt(vp, app19.math.v3(-3.63, 1.95, 1.15))
+        let to_s = app19.math.mat4_transform_pt(vp, app19.math.v3(-3.12, 1.9306, 1.22))
+        assert app19.physics.pick_key_ex(st.render.inv_vp, to_q.x, to_q.y, 0.0, false) == 0
+        assert app19.physics.pick_key_ex(st.render.inv_vp, to_w.x, to_w.y, 0.0, false) == 1
+        assert app19.physics.pick_key_ex(st.render.inv_vp, to_a.x, to_a.y, 0.0, false) == 10
+        assert app19.physics.pick_key_ex(st.render.inv_vp, to_s.x, to_s.y, 0.0, false) == 11
+
+        // L(18)/BS(19)/SPACE(27)/ENTER(28) 付近の谷間 (3.55, 1.69, 2.09) は最近傍の L(18) にヒット
+        let lbse_mid = app19.math.mat4_transform_pt(vp, app19.math.v3(3.55, 1.69, 2.09))
+        let hit_lbse: i32 = app19.physics.pick_key_ex(st.render.inv_vp, lbse_mid.x, lbse_mid.y, 0.0, false)
+        assert hit_lbse == 18
+
+        // BS(19) – ENTER(28) 間の縦谷間 (4.06, 1.69, 2.09) と上下寄せ
+        let be_mid = app19.math.mat4_transform_pt(vp, app19.math.v3(4.06, 1.69, 2.09))
+        let hit_be: i32 = app19.physics.pick_key_ex(st.render.inv_vp, be_mid.x, be_mid.y, 0.0, false)
+        assert hit_be == 19 || hit_be == 28
+        let be_up = app19.math.mat4_transform_pt(vp, app19.math.v3(4.10, 1.71, 2.02))
+        let be_dn = app19.math.mat4_transform_pt(vp, app19.math.v3(4.00, 1.67, 2.16))
+        assert app19.physics.pick_key_ex(st.render.inv_vp, be_up.x, be_up.y, 0.0, false) == 19
+        assert app19.physics.pick_key_ex(st.render.inv_vp, be_dn.x, be_dn.y, 0.0, false) == 28
+    }
+}
+
+// Tier 1 テスト: キーボード開口枠外（空き机・紙面・左下余白・簡易モード時の KEY_CRANK）は -1 を返し誤爆しない
+test "pick_key_ex returns -1 outside keyboard aperture and for hidden crank" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261235, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+        // 俯瞰視点(0)で机・紙面・クランク・開口枠外を検証
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        let vp0 = app19.math.mat4_inv(st.render.inv_vp)
+
+        // 空き机の上（左右・手前）
+        let desk_l = app19.math.mat4_transform_pt(vp0, app19.math.v3(-7.50, 0.20, 1.50))
+        let desk_r = app19.math.mat4_transform_pt(vp0, app19.math.v3( 7.50, 0.20, 1.50))
+        let desk_f = app19.math.mat4_transform_pt(vp0, app19.math.v3( 0.00, 0.20, 5.20))
+        assert app19.physics.pick_key_ex(st.render.inv_vp, desk_l.x, desk_l.y, 0.01, false) == -1
+        assert app19.physics.pick_key_ex(st.render.inv_vp, desk_r.x, desk_r.y, 0.01, false) == -1
+        assert app19.physics.pick_key_ex(st.render.inv_vp, desk_f.x, desk_f.y, 0.01, false) == -1
+
+        // 用紙面（プラテン上部中央・現在行打点）
+        let pap_top = app19.math.mat4_transform_pt(vp0, app19.math.v3(0.0, 4.35, -3.20))
+        let pap_hit = app19.math.mat4_transform_pt(vp0, app19.math.v3(0.0, 4.18, -2.76))
+        assert app19.physics.pick_key_ex(st.render.inv_vp, pap_top.x, pap_top.y, 0.01, false) == -1
+        assert app19.physics.pick_key_ex(st.render.inv_vp, pap_hit.x, pap_hit.y, 0.01, false) == -1
+
+        // 簡易モード時の KEY_CRANK 位置は -1（通常モードでは KEY_CRANK にヒット）
+        let (cx, cy, cz, _) = app19.physics.key_layout(app19.physics.KEY_CRANK)
+        let cndc = app19.math.mat4_transform_pt(vp0, app19.math.v3(cx, cy, cz))
+        assert app19.physics.pick_key_ex(st.render.inv_vp, cndc.x, cndc.y, 0.01, false) == app19.physics.KEY_CRANK.to_i32()
+        assert app19.physics.pick_key_ex(st.render.inv_vp, cndc.x, cndc.y, 0.01, true) == -1
+
+        // 練習ズーム(5)でキーボード開口枠の直外および左下 Z 左側余白（最大吸着距離 0.78 超）が -1 を返すことを検証
+        app19.app.app_set_view(mut st, 5)
+        for _ in 0u32..45 { let _ = app19.app.app_frame(mut st, 0.03, 1) }
+        let vp5 = app19.math.mat4_inv(st.render.inv_vp)
+
+        let out_top = app19.math.mat4_transform_pt(vp5, app19.math.v3( 0.00, 2.246, 0.08))
+        let out_bot = app19.math.mat4_transform_pt(vp5, app19.math.v3( 0.00, 1.383, 3.20))
+        let out_l   = app19.math.mat4_transform_pt(vp5, app19.math.v3(-4.75, 1.820, 1.62))
+        let out_r   = app19.math.mat4_transform_pt(vp5, app19.math.v3( 4.85, 1.820, 1.62))
+        let z_void  = app19.math.mat4_transform_pt(vp5, app19.math.v3(-4.50, 1.560, 2.56))
+        assert app19.physics.pick_key_ex(st.render.inv_vp, out_top.x, out_top.y, 0.0, false) == -1
+        assert app19.physics.pick_key_ex(st.render.inv_vp, out_bot.x, out_bot.y, 0.0, false) == -1
+        assert app19.physics.pick_key_ex(st.render.inv_vp, out_l.x,   out_l.y,   0.0, false) == -1
+        assert app19.physics.pick_key_ex(st.render.inv_vp, out_r.x,   out_r.y,   0.0, false) == -1
+        assert app19.physics.pick_key_ex(st.render.inv_vp, z_void.x,  z_void.y,  0.0, false) == -1
+    }
+}

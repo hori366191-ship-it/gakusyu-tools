@@ -682,6 +682,7 @@ pub fn pick_key_ex(inv_vp: app19.math.Mat4, nx: f32, ny: f32, pad_r: f32, hide_p
     let dir = app19.math.v3_norm(app19.math.v3_sub(p_far, p_near))
     if std.f32.abs(dir.y) < 0.0001 { return -1 }
 
+    // 第 1 段階: 全 33 操作子への直撃優先判定（既存優先度・挙動を完全維持）
     let best_id: i32 = -1
     let best_d: f32 = 999.0
 
@@ -700,7 +701,36 @@ pub fn pick_key_ex(inv_vp: app19.math.Mat4, nx: f32, ny: f32, pad_r: f32, hide_p
             best_id = k.to_i32()
         }
     }
-    best_id
+    if best_id >= 0 {
+        return best_id
+    }
+
+    // 第 2 段階: キーボード開口枠内の隙間タップを最近傍キー（0..28）へ吸着するフォールバック
+    // 全 29 キーは傾斜平面 y(z) = 2.08 - (z - 0.68) * (0.26 / 0.94)（法線 (0.0, 0.94, 0.26)）上にある
+    let denom: f32 = 0.94 * dir.y + 0.26 * dir.z
+    if std.f32.abs(denom) < 0.0001 { return -1 }
+    let t_plane: f32 = (0.94 * (2.08 - p_near.y) + 0.26 * (0.68 - p_near.z)) / denom
+    if t_plane <= 0.0 { return -1 }
+    let hx: f32 = p_near.x + dir.x * t_plane
+    let hy: f32 = p_near.y + dir.y * t_plane
+    let hz: f32 = p_near.z + dir.z * t_plane
+    if hx >= -4.55 && hx <= 4.65 && hz >= 0.18 && hz <= 3.06 {
+        let near_id: i32 = -1
+        let near_d: f32 = 999.0
+        for k in 0u32..29 {
+            let (kx, ky, kz, _) = key_layout(k)
+            let dx: f32 = hx - kx
+            let dy: f32 = hy - ky
+            let dz: f32 = hz - kz
+            let d: f32 = std.f32.sqrt(dx * dx + dy * dy + dz * dz)
+            if d <= 0.78 && d < near_d {
+                near_d = d
+                near_id = k.to_i32()
+            }
+        }
+        return near_id
+    }
+    -1
 }
 
 pub fn pick_key(inv_vp: app19.math.Mat4, nx: f32, ny: f32, pad_r: f32) -> i32 {

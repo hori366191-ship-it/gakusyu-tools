@@ -286,7 +286,7 @@ test('renderer / host: GPU ベイク・範囲描画・Tier 1 カラー専用 Res
   for (const prog of ['prog_desk', 'prog_pcb', 'prog_mech']) {
     assert.ok(RENDERER.includes('use_prog(r.' + prog + ')'), 'Gl.use_prog switching to ' + prog);
   }
-  assert.ok(RENDERER.includes('let resolve_flags: u32 = if r.quality_tier == 2 { 1 } else { 0 }'), 'tier1 color-only resolve flag');
+  assert.ok(RENDERER.includes('let resolve_flags: u32 = if r.quality_tier == 1 { 1 } else { 0 }'), 'tier1 color-only resolve flag');
   assert.ok(RENDERER.includes('resolve(r.fbo_msaa, r.fbo_resolved, r.ren_w, r.ren_h, resolve_flags)'), 'resolve receives flags');
   assert.ok(!/program\(app18\.shaders\.VS_PBR,\s*app18\.shaders\.FS_PBR\)/.test(RENDERER), 'no uber FS_PBR program');
 });

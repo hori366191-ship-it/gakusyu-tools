@@ -10,23 +10,8 @@ const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 const TEMPLATE_HTML = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'web', 'template.html'), 'utf8');
 const BUILT_HTML = fs.readFileSync(path.join(ROOT, 'site', 'app19', 'index.html'), 'utf8');
+const hostDiag = require(path.join(ROOT, 'site-src', '_shared', 'blood3d-host', 'diag-hud.js'));
 const { createAutotestServer, parseCliArgs, resolveSafeSitePath, MAX_BODY_BYTES } = require(path.join(ROOT, 'scripts', 'app19', 'autotest-server.cjs'));
-
-function extractFunctionSource(html, signature) {
-  const idx = html.indexOf(signature);
-  assert.ok(idx >= 0, '関数が見つかる: ' + signature);
-  const endMarker = '\n  }';
-  const end = html.indexOf(endMarker, idx);
-  assert.ok(end > idx, '関数終端が見つかる: ' + signature);
-  return html.slice(idx, end + endMarker.length);
-}
-
-function loadCanPostAutotestReport(html) {
-  const src = extractFunctionSource(html, 'function canPostAutotestReport(origin) {');
-  const ctx = vm.createContext({ URL });
-  vm.runInContext(src + '\n;globalThis.__canPost = canPostAutotestReport;', ctx);
-  return ctx.__canPost;
-}
 
 async function startServer(siteDir, outDir) {
   const server = createAutotestServer({ siteDir, outDir, host: '127.0.0.1', port: 0 });
@@ -55,40 +40,39 @@ function makeTempFixture() {
   return { root, siteDir, outDir };
 }
 
-test('canPostAutotestReport: ローカル/LAN のみ true、公開オリジン・不正 URL は false', () => {
-  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    const can = loadCanPostAutotestReport(html);
-    // 許可されるローカル / LAN
-    assert.equal(can('http://localhost:8790'), true);
-    assert.equal(can('https://localhost'), true);
-    assert.equal(can('http://127.0.0.1:8790'), true);
-    assert.equal(can('http://192.168.1.23:8790'), true);
-    assert.equal(can('http://192.168.0.1'), true);
-    assert.equal(can('http://10.0.0.5:8790'), true);
-    assert.equal(can('http://10.255.255.255'), true);
-    assert.equal(can('http://172.16.0.1'), true);
-    assert.equal(can('http://172.31.255.254:8790'), true);
-    assert.equal(can('http://LOCALHOST:8790'), true);
-    // 公開オリジン / 非対象
-    assert.equal(can('https://hori366191-ship-it.github.io'), false);
-    assert.equal(can('https://hori366191-ship-it.github.io/gakusyu-tools'), false);
-    assert.equal(can('https://example.com'), false);
-    assert.equal(can('http://localhost.evil.example'), false);
-    assert.equal(can('http://192.168.1.1.example.com'), false);
-    assert.equal(can('http://127.0.0.2'), false);
-    assert.equal(can('http://172.15.255.255'), false);
-    assert.equal(can('http://172.32.0.1'), false);
-    assert.equal(can('http://192.169.0.1'), false);
-    assert.equal(can('http://192.168.1.300'), false);
-    assert.equal(can('http://10.0.0.256'), false);
-    assert.equal(can('ftp://localhost'), false);
-    assert.equal(can('http://localhost:8790/path'), false);
-    assert.equal(can('http://localhost:8790/?x=1'), false);
-    assert.equal(can('not a url'), false);
-    assert.equal(can(''), false);
-    assert.equal(can(null), false);
-    assert.equal(can(undefined), false);
-  }
+test('canPostAutotestReport: 共通ホスト diag-hud.js はローカル/LAN のみ true、公開オリジン・不正 URL は false', () => {
+  const can = (origin) => hostDiag.canPostAutotestReport('/__autotest_report', origin);
+  // ビルド済み HTML に共通ホストの canPostAutotestReport が展開されていること
+  assert.match(BUILT_HTML, /function canPostAutotestReport\(rawEndpoint, currentOrigin\)/);
+  // 許可されるローカル / LAN
+  assert.equal(can('http://localhost:8790'), true);
+  assert.equal(can('https://localhost'), true);
+  assert.equal(can('http://127.0.0.1:8790'), true);
+  assert.equal(can('http://192.168.1.23:8790'), true);
+  assert.equal(can('http://192.168.0.1'), true);
+  assert.equal(can('http://10.0.0.5:8790'), true);
+  assert.equal(can('http://10.255.255.255'), true);
+  assert.equal(can('http://172.16.0.1'), true);
+  assert.equal(can('http://172.31.255.254:8790'), true);
+  assert.equal(can('http://LOCALHOST:8790'), true);
+  // 公開オリジン / 非対象
+  assert.equal(can('https://hori366191-ship-it.github.io'), false);
+  assert.equal(can('https://hori366191-ship-it.github.io/gakusyu-tools'), false);
+  assert.equal(can('https://example.com'), false);
+  assert.equal(can('http://localhost.evil.example'), false);
+  assert.equal(can('http://192.168.1.1.example.com'), false);
+  assert.equal(can('http://127.0.0.2'), false);
+  assert.equal(can('http://172.15.255.255'), false);
+  assert.equal(can('http://172.32.0.1'), false);
+  assert.equal(can('http://192.169.0.1'), false);
+  assert.equal(can('http://192.168.1.300'), false);
+  assert.equal(can('http://10.0.0.256'), false);
+  assert.equal(can('ftp://localhost'), false);
+  assert.equal(can('not a url'), false);
+  assert.equal(hostDiag.canPostAutotestReport('', 'http://localhost:8790'), false);
+  assert.equal(hostDiag.canPostAutotestReport('https://example.com/__autotest_report', 'http://localhost:8790'), false);
+  assert.equal(hostDiag.canPostAutotestReport(null, 'http://localhost:8790'), false);
+  assert.equal(hostDiag.canPostAutotestReport(undefined, 'http://localhost:8790'), false);
 });
 
 test('静的配信: /app19/ は index.html 解決・no-store・MIME・404', async () => {
@@ -238,10 +222,12 @@ test('?autotest=1 ランナーの静的契約（完全オプトイン・6フェ�
     );
     // 擬似傾きスイープ：縦 ±5° / 横 ±3° / 斜め → 0/0（24〜32 ステップ）
     assert.match(html, /const tiltSweepDeg = \[\];/);
-    assert.match(html, /tiltSweepDeg\.push\(\[k \* GYRO_CLAMP_DEG, 0\]\)/);
-    assert.match(html, /tiltSweepDeg\.push\(\[0, k \* GYRO_YAW_CLAMP_DEG\]\)/);
-    assert.match(html, /tiltSweepDeg\.push\(\[GYRO_CLAMP_DEG, GYRO_YAW_CLAMP_DEG\]\)/);
-    assert.match(html, /tiltSweepDeg\.push\(\[-GYRO_CLAMP_DEG, -GYRO_YAW_CLAMP_DEG\]\)/);
+    assert.match(html, /const gyroClampDeg = hostGyro\.GYRO_CLAMP_DEG;/);
+    assert.match(html, /const gyroYawClampDeg = hostGyro\.GYRO_YAW_CLAMP_DEG;/);
+    assert.match(html, /tiltSweepDeg\.push\(\[k \* gyroClampDeg, 0\]\)/);
+    assert.match(html, /tiltSweepDeg\.push\(\[0, k \* gyroYawClampDeg\]\)/);
+    assert.match(html, /tiltSweepDeg\.push\(\[gyroClampDeg, gyroYawClampDeg\]\)/);
+    assert.match(html, /tiltSweepDeg\.push\(\[-gyroClampDeg, -gyroYawClampDeg\]\)/);
     assert.match(html, /for \(const step of tiltSweepDeg\) \{/);
     assert.match(html, /await autotestWait\(90\);/);
     // 送信ごとの集計
@@ -281,10 +267,8 @@ test('?autotest=1 ランナーの静的契約（完全オプトイン・6フェ�
       assert.ok(html.includes(token), 'report.gyro の項目が存在: ' + token);
     }
 
-    // 送信は canPostAutotestReport が true のときだけ
-    assert.match(html, /function canPostAutotestReport\(origin\) \{/);
-    assert.match(html, /const allowed = canPostAutotestReport\(origin\);/);
-    assert.match(html, /if \(allowed\) \{[\s\S]*?fetch\(origin \+ '\/__autotest_report', \{[\s\S]*?method: 'POST'/);
+    // 送信は共通ホスト diagHud.postReport（内部で canPostAutotestReport 検証）を経由する
+    assert.match(html, /await diagHud\.postReport\('\/__autotest_report', report, \{ currentOrigin: location\.origin \}\)/);
 
     // 完了 UI（実行中/完了・コピー・再実行）
     assert.match(html, /自動計測中/);
@@ -294,11 +278,13 @@ test('?autotest=1 ランナーの静的契約（完全オプトイン・6フェ�
     assert.match(html, /navigator\.clipboard/);
     assert.match(html, /document\.execCommand\('copy'\)/);
 
-    // transition に reason 判定が渡される
-    assert.match(html, /applyAdaptiveStep\(adv\.step, adv\.dropped \? 'drop' : \(adv\.recovered \? 'recover' : 'unknown'\), measuredMs\)/);
-    assert.match(html, /applyAdaptiveStep\(Math\.min\(4, adaptiveStep \+ 1\), 'idle_step_up'\)/);
-    assert.match(html, /if \(autotestMonitor && adaptiveStep !== prevStep\) \{\s*autotestMonitor\.onTransition\(/);
+    // transition に共通ホスト DRS からの reason マッピング（drop / recover / idle_step_up）が渡される
+    assert.match(html, /function mapDrsTransitionReason\(reason\) \{/);
+    assert.match(html, /if \(autotestMonitor && nextStep !== lastObservedStep\) \{\s*autotestMonitor\.onTransition\(lastObservedStep, nextStep, mapDrsTransitionReason\(reason\), lastMeasuredMs\);/);
   }
+  // ビルド済み HTML には共通ホスト側の canPostAutotestReport と POST 実装がインライン展開されていること
+  assert.match(BUILT_HTML, /function canPostAutotestReport\(rawEndpoint, currentOrigin\)/);
+  assert.match(BUILT_HTML, /method: 'POST'/);
 });
 
 
@@ -496,9 +482,9 @@ test('?autotest=bench 静的契約（独立オプトイン・固定条件・12 �
     assert.match(html, /wasmExports\.app_set_bench_mask\(appHandle, step\.mask \| 0\)/);
     assert.match(html, /wasmExports\.app_set_bench_msaa\(appHandle, \(step\.msaa === undefined \? -1 : step\.msaa\) \| 0\)/);
     // ベンチ中の動的スケール/Tier・静止スリープ停止
-    assert.match(html, /if \(!benchActive\) \{\s*\n\s*const adv = evaluateAdaptiveFrame\(/);
+    assert.match(html, /if \(!benchActive\) \{[\s\S]*?drs\.updateAdaptive\(/);
     assert.match(html, /const want30 = !benchActive && /);
-    assert.match(html, /if \(!benchActive\) \{\s*\n\s*if \(!diagOpen && \(drew === 0 \|\| \(anySheetOpen\(\) && resting\)\)\) \{/);
+    assert.match(html, /if \(!benchActive\) \{\s*\n\s*if \(!diagHud\.isOpen\(\) && \(drew === 0 \|\| \(anySheetOpen\(\) && resting\)\)\) \{/);
     assert.match(html, /if \(benchActive && wasmExports && appHandle\) \{/);
     // オーバーレイ全非表示（display:none）と復帰
     assert.match(html, /function benchSetOverlaysHidden\(hidden\) \{/);

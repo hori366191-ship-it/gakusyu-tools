@@ -10,7 +10,7 @@ pub service Gl {
     fn draw(mesh_id: u32, inst_count: u32)
     fn image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32
     fn table(tex: u32, w: u32, h: u32, data: [f32]) -> u32
-    fn target(w: u32, h: u32, kind: u32) -> u32
+    fn target(w: u32, h: u32, kind: u32, samples: u32) -> u32
     // GPU 事前ベイク用ターゲット（kind: 0=HDR env LUT / 1=RGBA8 desk alb,nrm / 2=RGBA8 wood REPEAT）
     fn bake_target(w: u32, h: u32, kind: u32) -> u32
     // ベイクターゲットのカラーテクスチャへ mipmap を生成し LINEAR_MIPMAP_LINEAR へ設定
@@ -62,8 +62,8 @@ pub layer Gl.Mock: Gl {
         let _ = data.len()
         1
     }
-    fn target(w: u32, h: u32, kind: u32) -> u32 {
-        let _ = w + h + kind
+    fn target(w: u32, h: u32, kind: u32, samples: u32) -> u32 {
+        let _ = w + h + kind + samples
         1
     }
     fn bake_target(w: u32, h: u32, kind: u32) -> u32 {

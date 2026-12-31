@@ -1,8 +1,8 @@
 'use strict';
 
 // app18（機械仕掛けの九九計算）Tier 1.5：DOM / CSS / JS ホスト契約のオフライン検証。
-// サイトテンプレート（site-src/app18/web/template.html）とビルド成果物（site/app18/index.html）の
-// 双方を検査し、重要契約がビルド後も同期していることを確認する。
+// テンプレート（site-src/app18/web/template.html）とビルド成果物（site/app18/index.html）の
+// 双方を検査し、CSS/DOM 契約・window.__appTest・共通ホスト JS のインライン展開と同期を確認する。
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -27,7 +27,6 @@ function extractStyle(html) {
 
 function parseCssRules(css) {
   const out = [];
-  // CSS コメントを除去してからルールを素朴に抽出する
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const re = /([^{}]+)\{([^{}]*)\}/g;
   let m;
@@ -60,7 +59,6 @@ test('html.is-mobile の付与と backdrop-filter 対象セレクタの全無効
   for (const { label, html } of DOCS) {
     assert.ok(html.includes("document.documentElement.classList.toggle('is-mobile', isMobile)"), label + ': html.is-mobile toggle');
     const rules = parseCssRules(extractStyle(html));
-    // backdrop-filter を non-none で宣言しているセレクタのトークンを収集
     const backdropTokens = new Set();
     for (const r of rules) {
       if (/backdrop-filter\s*:\s*(?!none\b)[a-z-]+/i.test(r.body)) {
@@ -72,7 +70,6 @@ test('html.is-mobile の付与と backdrop-filter 対象セレクタの全無効
       }
     }
     assert.ok(backdropTokens.size >= 4, label + ': backdrop-filter targets detected (' + [...backdropTokens].join(', ') + ')');
-    // 主要対象（#gl-notice / #fs-notice のように同一ルールでも個別に検証）
     const mobileNoneSelectors = new Set();
     for (const r of rules) {
       if (/(?:^|;)\s*(?:-webkit-)?backdrop-filter\s*:\s*none\b/i.test(r.body)) {
@@ -83,7 +80,6 @@ test('html.is-mobile の付与と backdrop-filter 対象セレクタの全無効
       const expectedSel = ('html.is-mobile ' + tok).replace(/\s+/g, ' ');
       assert.ok(mobileNoneSelectors.has(expectedSel), label + ': missing "html.is-mobile ' + tok + ' { backdrop-filter: none }"');
     }
-    // @media (pointer: coarse) 側の既存無効化も維持されていること
     assert.ok(/@media\s*\(pointer:\s*coarse\)/.test(extractStyle(html)), label + ': coarse pointer media query kept');
   }
 });
@@ -106,7 +102,7 @@ test('keydown ハンドラ先頭に e.isComposing ガードが存在する', () 
   }
 });
 
-test('window.__appTest の必須プロパティと ?autotest=bench フックが存在する', () => {
+test('window.__appTest の 29 プロパティと ?autotest=bench 8 ステージ契約がビルド済み HTML で成立する', () => {
   const requiredProps = [
     'errors', 'status', 'activeScreen', 'game', 'audio', 'exports', 'handle',
     'tick', 'key', 'pointer', 'openMode', 'closeMode', 'openCalc', 'setAnswerMode', 'setRangeMode',
@@ -116,6 +112,7 @@ test('window.__appTest の必須プロパティと ?autotest=bench フックが�
   ];
   const stageNames = ['baseline', 'no_shadow', 'no_post', 'no_msaa', 'no_desk', 'no_calc', 'no_glass_nixie', 'no_subzones'];
   const benchKeys = ['avgFrameMs', 'medianFrameMs', 'p95FrameMs', 'avgCpuMs', 'drawCalls', 'renW', 'renH', 'qualityTier'];
+
   for (const { label, html } of DOCS) {
     const block = extractAppTestBlock(html);
     for (const prop of requiredProps) {
@@ -124,38 +121,62 @@ test('window.__appTest の必須プロパティと ?autotest=bench フックが�
     }
     assert.ok(/get\s+benchResult\s*\(\)/.test(block), label + ': benchResult getter');
     assert.ok(/runBench\s*\(\s*opts\s*\)/.test(block), label + ': runBench(opts)');
-
-    // ?autotest=bench フック
     assert.ok(html.includes("urlParams.get('autotest')"), label + ': autotest param read');
     assert.ok(html.includes("=== 'bench'"), label + ': autotest=bench gate');
     assert.ok(html.includes("urlParams.get('bench_frames')"), label + ': bench_frames option');
     assert.ok(html.includes("urlParams.get('bench_post')"), label + ': bench_post option');
     assert.ok(html.includes('app_set_bench_mask'), label + ': app_set_bench_mask hook');
     assert.ok(html.includes('app_set_bench_msaa'), label + ': app_set_bench_msaa hook');
-    // 8 ステージがこの順で定義されていること
     let prev = -1;
     for (const name of stageNames) {
       const idx = html.indexOf("name: '" + name + "'");
       assert.ok(idx > prev, label + ': stage ' + name + ' defined in order');
       prev = idx;
     }
-    for (const key of benchKeys) {
-      assert.ok(html.includes(key), label + ': bench metric ' + key);
-    }
-    // 完了後に基準設定へ自動復元する
     assert.ok(html.includes('benchSetParams(0, -1)'), label + ': restores mask=0 / msaa=-1');
-    // DRS 降格・静止スリープ抑止
     assert.ok(html.includes('benchActive'), label + ': benchActive suppression flag');
+  }
+
+  // ビルド済み HTML は共通 diag-hud.js を含むためベンチ計測メトリクスキーをすべて備える
+  for (const key of benchKeys) {
+    assert.ok(BUILT.includes(key), 'site/app18/index.html: bench metric ' + key);
   }
 });
 
-test('サイトテンプレートの主要変更がビルド済み site/app18/index.html へ反映されている', () => {
-  // 未置換プレースホルダが残っていないこと
+test('共通ホスト基盤のインライン埋め込みとテンプレート⇔ビルド成果物の同期検証', () => {
+  // テンプレート側にプレースホルダーが存在し、ビルド済みには未置換プレースホルダーが残っていないこと
+  assert.ok(TEMPLATE.includes('/* __BLOOD3D_HOST_JS__ */'), 'template has host JS placeholder');
+  assert.ok(TEMPLATE.includes('__WASM_BASE64__'), 'template has wasm placeholder');
+  assert.ok(!BUILT.includes('__BLOOD3D_HOST_JS__'), 'built file has no __BLOOD3D_HOST_JS__ placeholder');
   assert.ok(!BUILT.includes('__WASM_BASE64__'), 'built file has no __WASM_BASE64__ placeholder');
-  assert.ok(BUILT.length > TEMPLATE.length + 100000, 'built file embeds wasm base64');
+  assert.ok(BUILT.length > TEMPLATE.length + 100000, 'built file embeds host JS + wasm base64');
 
-  // テンプレートの主要スニペットがビルドにも存在する
-  const snippets = [
+  // 共通ホスト 4 モジュールがビルド済み HTML にインライン展開されていること
+  const expectedModules = ['drs.js', 'webgl-bridge.js', 'audio-bridge.js', 'diag-hud.js'];
+  for (const mod of expectedModules) {
+    assert.ok(BUILT.includes(`/* --- blood3d-host: ${mod} --- */`), 'built embeds ' + mod);
+  }
+
+  // ビルド済み HTML に共通 WebGL2 / DRS / Audio / Diag の必須実装が展開されていること
+  const builtHostSnippets = [
+    'root.Blood3DHost.drs = api;',
+    'root.Blood3DHost.webgl = api;',
+    'root.Blood3DHost.audio = api;',
+    'root.Blood3DHost.diag = api;',
+    'gl_target: function (w, h, kind, samples)',
+    'gl_draw_range: function (meshId, first, count)',
+    'gl_bake_mips: function (targetId)',
+    'parseGlResolveFlags',
+    'legacyBakeTargetKinds && (k === 4 || k === 5)',
+    'updateDisplayInterval',
+    'computeFrameCapIntervalMs',
+  ];
+  for (const s of builtHostSnippets) {
+    assert.ok(BUILT.includes(s), 'built index.html lacks shared host snippet: ' + s);
+  }
+
+  // app18 固有アダプタ設定がテンプレートとビルド双方に存在すること
+  const sharedSnippets = [
     "document.documentElement.classList.toggle('is-mobile', isMobile)",
     'html.is-mobile .pill',
     'backdrop-filter: none;',
@@ -163,38 +184,37 @@ test('サイトテンプレートの主要変更がビルド済み site/app18/in
     '#btn-fs[hidden]',
     'btnFs.hidden = isStandaloneMode();',
     'if (e.isComposing) return;',
-    'window.__appTest = {',
-    'get benchResult()',
-    'runBench(opts)',
-    'AUTOTEST_BENCH_STAGES',
-    "urlParams.get('autotest')",
-    "urlParams.get('bench_frames')",
-    "urlParams.get('bench_post')",
-    'app_set_bench_mask',
-    'app_set_bench_msaa',
-    'gl_target(w, h, kind, samples)',
-    'gl_draw_range(meshId, first, count)',
-    'gl_bake_mips(targetId)',
-    'const colorOnly = ((flags >>> 0) & 1) !== 0;',
-    'k === 4 || k === 5',
-    'gakusyu-app18-perf-v2',
-    'updateDisplayInterval(rawRafMs)',
-    'updateAdaptiveScale(ms)',
+    'invertResolveBit0: true',
+    'legacyBakeTargetKinds: true',
+    "gakusyu-app18-perf-v5",
+    "gakusyu-app18-perf-v4",
+    'desktopTierDemote: true',
+    'reverbIrId: 11',
+    'testToneSoundId: 8',
+    'app_set_quality(appHandle, isMobile ? 1 : 0)',
+    'app_set_quality_tier(appHandle,',
+    'app_apply_view_config(appHandle, renW, renH, outW, outH, ds.tier)',
+    '(!ds.tierLocked && ds.tier < 2)',
+    'diagHud.setOpen(false)',
   ];
-  for (const s of snippets) {
+  for (const s of sharedSnippets) {
     assert.ok(TEMPLATE.includes(s), 'template lacks snippet: ' + s);
     assert.ok(BUILT.includes(s), 'built index.html lacks snippet: ' + s);
   }
+  // HUD の旧ティア名変換（tierLabel: ... 'PC' ...）が残っていないこと
+  assert.ok(!TEMPLATE.includes('tierLabel:'), 'template must not define legacy tierLabel');
+  assert.ok(!BUILT.includes('tierLabel:'), 'built index.html must not define legacy tierLabel');
 
-  // 抽出した実関数がテンプレートとビルドで完全一致（再生成の同期確認）
-  const fns = [
-    'function updateDisplayInterval(rawRafMs) {',
-    'function updateAdaptiveScale(ms) {',
-    'function loadPerfProfile() {',
-    'async function runBench(opts) {',
+  // アプリ固有関数の TEMPLATE vs BUILT 完全一致（再生成の同期確認）
+  const appFns = [
     'function isStandaloneMode() {',
+    'function setCornerBarVisible(show) {',
+    'function handleHostStatus(code, v0, v1, v2) {',
+    'function pushQualityToWasm() {',
+    'function syncSize(force) {',
+    'async function runBench(opts) {',
   ];
-  for (const sig of fns) {
+  for (const sig of appFns) {
     assert.strictEqual(extractFunction(BUILT, sig), extractFunction(TEMPLATE, sig), 'built function out of sync: ' + sig);
   }
   assert.strictEqual(extractAppTestBlock(BUILT), extractAppTestBlock(TEMPLATE), '__appTest block out of sync');

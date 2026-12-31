@@ -22,20 +22,23 @@ blood --db "$DB_DIR" check
 echo "[app19] Running Blood Tier-1 tests ..."
 blood --db "$DB_DIR" test
 
-echo "[app19] Building WASM cdylib (--opt z) ..."
-blood --db "$DB_DIR" build app19_wasm --target wasm32-unknown-unknown --emit cdylib --opt z -o "$TMP_WASM"
+echo "[app19] Building WASM cdylib (--opt 2) ..."
+blood --db "$DB_DIR" build app19_wasm --target wasm32-unknown-unknown --emit cdylib --opt 2 -o "$TMP_WASM"
 
 RAW_BYTES=$(wc -c < "$TMP_WASM")
 GZ_BYTES=$(gzip -c -9 "$TMP_WASM" | wc -c)
 echo "[app19] WASM size: ${RAW_BYTES} bytes raw / ${GZ_BYTES} bytes gzip"
 
 mkdir -p "$(dirname "$OUT_HTML")" "$OUT_DATA_DIR"
-python3 - "$APP_SRC/web/template.html" "$TMP_WASM" "$APP_SRC/web/gymnopedie.js" "$APP_SRC/data" "$OUT_DATA_DIR" "$OUT_HTML" <<'PY'
-import base64, json, os, sys
+python3 - "$APP_SRC/web/template.html" "$TMP_WASM" "$APP_SRC/web/gymnopedie.js" "$APP_SRC/data" "$OUT_DATA_DIR" "$OUT_HTML" "$REPO_ROOT/site-src/_shared/blood3d-host" <<'PY'
+import json, os, sys
 
-tpl_path, wasm_path, gym_js_path, src_data_dir, out_data_dir, out_path = sys.argv[1:7]
-tpl = open(tpl_path, "r", encoding="utf-8").read()
-b64 = base64.b64encode(open(wasm_path, "rb").read()).decode("ascii")
+tpl_path, wasm_path, gym_js_path, src_data_dir, out_data_dir, out_path, shared_host_dir = sys.argv[1:8]
+if not os.path.isdir(shared_host_dir):
+    raise FileNotFoundError(f"Missing shared host dir: {shared_host_dir}")
+sys.path.insert(0, shared_host_dir)
+from build_single import bundle_single_html
+
 if not os.path.isfile(gym_js_path):
     raise FileNotFoundError(f"Missing gymnopedie.js: {gym_js_path}")
 gym_js = open(gym_js_path, "r", encoding="utf-8").read()
@@ -210,20 +213,27 @@ print(f"[app19] Wrote {migration_out_path} (map={len(migration_obj['map'])}, rem
 
 embed_manifest = manifest_json.replace("</", "<\\/")
 embed_migration = migration_json.replace("</", "<\\/")
-assert "__WASM_BASE64__" in tpl, "placeholder __WASM_BASE64__ missing"
-assert "__WORDS_MANIFEST__" in tpl, "placeholder __WORDS_MANIFEST__ missing"
-assert "__WORD_ID_MIGRATION__" in tpl, "placeholder __WORD_ID_MIGRATION__ missing"
-assert "/* __GYMNOPEDIE_JS__ */" in tpl, "placeholder /* __GYMNOPEDIE_JS__ */ missing"
-out = (
-    tpl.replace("__WASM_BASE64__", b64, 1)
-    .replace("__WORDS_MANIFEST__", embed_manifest, 1)
-    .replace("__WORD_ID_MIGRATION__", embed_migration)
-    .replace("/* __GYMNOPEDIE_JS__ */", gym_js, 1)
+bundle_info = bundle_single_html(
+    tpl_path,
+    wasm_path,
+    out_path,
+    modules=[
+        "drs.js",
+        "webgl-bridge.js",
+        "audio-bridge.js",
+        "diag-hud.js",
+        "optional/gyro-bridge.js",
+    ],
+    host_dir=shared_host_dir,
+    extra_replacements={
+        "__WORDS_MANIFEST__": embed_manifest,
+        "__WORD_ID_MIGRATION__": embed_migration,
+        "/* __GYMNOPEDIE_JS__ */": gym_js,
+    },
+    label="app19",
 )
-with open(out_path, "w", encoding="utf-8", newline="\n") as f:
-    f.write(out)
 print(f"[app19] Embedded manifest ({len(embed_manifest)} chars JSON, total={grand_total} words)")
 print(f"[app19] Embedded word_id_migration ({len(embed_migration)} chars JSON)")
 print(f"[app19] Embedded gymnopedie.js ({len(gym_js)} chars)")
-print(f"[app19] Wrote {out_path} ({len(out)} chars)")
+print(f"[app19] Wrote {out_path} ({bundle_info['html_chars']} chars / {bundle_info['html_bytes']} bytes)")
 PY

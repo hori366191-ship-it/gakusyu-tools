@@ -214,7 +214,7 @@ priv fn ensure_shadow_target(mut r: RenderState) needs { app19.host.Gl } {
         r.shadow_res_alloc = 0
     }
     if r.fbo_shadow == 0 {
-        r.fbo_shadow = app19.host.Gl.target(want, want, 0)
+        r.fbo_shadow = app19.host.Gl.target(want, want, 0, 0)
         r.shadow_res_alloc = want
     }
 }
@@ -241,11 +241,11 @@ priv fn ensure_bloom_targets(mut r: RenderState) needs { app19.host.Gl } {
     let bw2: u32 = if r.ren_w / 4 > 1 { r.ren_w / 4 } else { 1 }
     let bh2: u32 = if r.ren_h / 4 > 1 { r.ren_h / 4 } else { 1 }
     if !r.mobile_mode {
-        if r.fbo_bloom_a == 0 { r.fbo_bloom_a = app19.host.Gl.target(bw1, bh1, 3) }
-        if r.fbo_bloom_b == 0 { r.fbo_bloom_b = app19.host.Gl.target(bw1, bh1, 3) }
+        if r.fbo_bloom_a == 0 { r.fbo_bloom_a = app19.host.Gl.target(bw1, bh1, 3, 0) }
+        if r.fbo_bloom_b == 0 { r.fbo_bloom_b = app19.host.Gl.target(bw1, bh1, 3, 0) }
     }
-    if r.fbo_bloom_c == 0 { r.fbo_bloom_c = app19.host.Gl.target(bw2, bh2, 3) }
-    if r.fbo_bloom_d == 0 { r.fbo_bloom_d = app19.host.Gl.target(bw2, bh2, 3) }
+    if r.fbo_bloom_c == 0 { r.fbo_bloom_c = app19.host.Gl.target(bw2, bh2, 3, 0) }
+    if r.fbo_bloom_d == 0 { r.fbo_bloom_d = app19.host.Gl.target(bw2, bh2, 3, 0) }
 }
 
 // 品質ティア／モバイル判定の変更を FBO 構成へ反映する（Tier 2 ↔ Tier 1 は同一レイアウトで再生成しない）
@@ -257,7 +257,7 @@ pub fn render_apply_quality(mut r: RenderState) needs { app19.host.Gl } {
             r.fbo_msaa = 0
         }
     } else if r.fbo_msaa == 0 && r.fbo_resolved != 0 {
-        r.fbo_msaa = app19.host.Gl.target(r.ren_w, r.ren_h, 1)
+        r.fbo_msaa = app19.host.Gl.target(r.ren_w, r.ren_h, 1, 0)
     }
     // Tier 2 未満は Bloom FBO を一切保持しない（Tier 2 へ上がったときだけ未確保分を確保）
     if r.quality_tier >= 2 {
@@ -469,13 +469,33 @@ pub fn render_resize(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32) nee
 
     // Tier 0 / ベンチ msaa=0 は MSAA を使わない（fbo_msaa を作らず fbo_resolved へ直接描画する）
     if msaa_enabled(r) {
-        r.fbo_msaa = app19.host.Gl.target(r.ren_w, r.ren_h, 1)
+        r.fbo_msaa = app19.host.Gl.target(r.ren_w, r.ren_h, 1, 0)
     } else {
         r.fbo_msaa = 0
     }
-    r.fbo_resolved = app19.host.Gl.target(r.ren_w, r.ren_h, 2)
+    r.fbo_resolved = app19.host.Gl.target(r.ren_w, r.ren_h, 2, 0)
     // Tier 2 のときだけ Bloom FBO を確保（Tier < 2 は 0 のまま／モバイルは a/b を確保しない）
     ensure_bloom_targets(mut r)
+}
+
+// 品質ティアと解像度を 1 回の FBO 再構築で一括適用する（FFI 契約 v1）
+pub fn render_apply_view_config(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32, tier: i32) needs { app19.host.Gl } {
+    let t: i32 = if tier < 0 { 0 } else if tier > 2 { 2 } else { tier }
+    let nrw: u32 = if rw > 1 { rw } else { 1 }
+    let nrh: u32 = if rh > 1 { rh } else { 1 }
+    let now: u32 = if ow > 1 { ow } else { 1 }
+    let noh: u32 = if oh > 1 { oh } else { 1 }
+    let size_changed: bool = r.fbo_resolved == 0 || r.ren_w != nrw || r.ren_h != nrh || r.out_w != now || r.out_h != noh
+    let tier_changed: bool = r.quality_tier != t
+    if size_changed {
+        r.quality_tier = t
+        render_resize(mut r, nrw, nrh, now, noh)
+        ensure_shadow_target(mut r)
+        r.shadow_dirty = true
+        r.shadow_frame = 0
+    } else if tier_changed {
+        render_set_tier(mut r, t)
+    }
 }
 
 // 視点5 (VIEW_PLAY_ZOOM・簡易モード) のスマホ縦／通常・横画面統一の判定境界とカメラ距離係数

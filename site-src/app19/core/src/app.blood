@@ -100,6 +100,12 @@ pub fn app_resize(mut s: AppState, rw: u32, rh: u32, ow: u32, oh: u32) needs { a
     s.rest_frames = 0
 }
 
+// 品質ティアと解像度を 1 回の FBO 再構築で一括適用する（FFI 契約 v1）
+pub fn app_apply_view_config(mut s: AppState, rw: u32, rh: u32, ow: u32, oh: u32, tier: i32) needs { app19.host.Gl } {
+    app19.renderer.render_apply_view_config(mut s.render, rw, rh, ow, oh, tier)
+    s.rest_frames = 0
+}
+
 pub fn app_set_view(mut s: AppState, mode: u32) {
     // フェーズ12：紙ズーム閲覧モード（6）を追加したため 7 モード巡回
     let next: u32 = mode % 7

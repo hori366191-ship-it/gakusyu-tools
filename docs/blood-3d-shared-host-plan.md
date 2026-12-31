@@ -81,7 +81,7 @@ site-src/_shared/blood3d-host/
 `app18` / `app19` 間で分岐していた境界契約を、新規アプリ向けに以下で一本化する。
 
 1. **WASM → JS インポート（WebGL2 / Host）**
-   - `gl_resolve(src, dst, flags)`：**`bit0 = 1` を `withDepth`（深度 blit 実行）**、`bit0 = 0` を深度 blit 省略＋`DRAW_FRAMEBUFFER` 深度 `invalidateFramebuffer` に統一（肯定フラグ採用）。
+   - `gl_resolve(src, dst, w, h, flags)`：**`bit0 = 1` を `withDepth`（深度 blit 実行）**、`bit0 = 0` を深度 blit 省略＋`DRAW_FRAMEBUFFER` 深度 `invalidateFramebuffer` に統一（肯定フラグ採用。`w/h` 省略時は `src` ターゲット寸法へフォールバック）。
    - `gl_target(w, h, kind, samples)` / `gl_bake_target(w, h, kind)`：`samples = 0` で端末自動多段フォールバック（HDR `R11F_G11F_B10F → RGBA16F → RGBA8`、MSAA `4→2→0`、深度 `24→16`）。ベイク専用 FBO は `gl_bake_target` へ分離。
    - 標準セットへ `gl_draw_range`・`gl_table`・`gl_bake_mips`・`gl_state`（加算ブレンド・前面カリング含む）・`gl_floats`（静的文字列キャッシュ＋一般長／`mat3` 対応）を含める。
 2. **JS → WASM エクスポート（ライフサイクル / 品質制御）**
@@ -104,6 +104,7 @@ site-src/_shared/blood3d-host/
    - **モバイル／Apple タッチ判定の統一**：タッチ搭載 Windows ノート PC を誤ってモバイル判定しないよう、**`(pointer: coarse)`（主ポインタがタッチ）**＋ Apple タッチ判定（`/iPhone|iPad|iPod/i` または `/Mac/i.test(platform) && maxTouchPoints > 1`）を基準とし、`(any-pointer: coarse)` は原則使用しない。判定結果で `html.is-mobile` を付与し、ライブ 3D 上の `backdrop-filter` を確実に無効化する。
    - WebGL2 取得は多段リトライ（`acquireWebGL2WithRetry`）を備え、`syncSize()` は画素数予算キャップ適用＋**`outW = rw; outH = rh`（`renderScale` 連動・拡大は CSS 委譲）**を既定とし、寸法変更時は次フレーム描画直前へ遅延適用する。
    - 非同期段階ベイク（`bakeStagesAsync`）、`webglcontextlost` / `webglcontextrestored`、`pageshow`（bfcache）復帰を標準実装する。
+   - **Canvas 入力防衛＆汎用長押しリピート標準装備**：`shouldIgnoreCanvasPointerDown(e)`（マウス右／中クリックガード）、`attachCanvasInputGuard(canvas, opts)`（`<canvas>` 限定の `touch-action`/`-webkit-touch-callout`/`user-select` 抑止・`contextmenu`/`selectstart`/`dragstart` 抑止・長押し中のみの `window` `contextmenu` と条件付き `touchstart` 抑止で iPadOS 音声解禁／シート入力欄と両立）、および汎用長押しリピートコントローラ `createHoldRepeatController(opts)`（遅延・連打・全停止トリガー付き）を共通提供し、新規 3D アプリで長押しコンテキストメニュー不具合や固着を再発させない。
 
 3. **`audio-bridge.js`（オフスレッド音声・Safari 防衛）**
    - Web Worker 上で同一 WASM バイト列から `app_sound` の 48kHz ステレオ PCM を生成（Transferable 転送＋非対応時 `setTimeout` フォールバック）。
@@ -143,6 +144,7 @@ site-src/_shared/blood3d-host/
   - DRS 降格ラダー・指数バックオフ・待機自動昇格・`perfCap30` 復帰
   - 学習キャッシュのバージョン不一致・UA 不一致・TTL 失効・旧キー掃除
   - `is-mobile` 判定（タッチ Windows ノート非誤認・iPadOS 確実判定）、`syncSize` の `outW/outH` 連動、`ensureAudio` 初回限定・連打抑止
+  - Canvas 入力ガード（`shouldIgnoreCanvasPointerDown`・`attachCanvasInputGuard` の `contextmenu` / `selectstart` / `dragstart` / 条件付き `touchstart` 抑止と通常時入力欄保護）および `createHoldRepeatController`（初回発火・遅延連打・空停止・外れ／キャンセル全停止）
   - `optional/gyro-bridge.js` の Chrome 151+ 起動自動許可・iPadOS 案 A トリガー・`prefers-reduced-motion` 抑止
   - `build_single.py` によるインライン結合・`</script` 安全検証・未展開プレースホルダー検出
 
@@ -151,12 +153,12 @@ site-src/_shared/blood3d-host/
    - 3 節のモジュール別採用ベースと 4.3 節の FFI 契約 v1 に従い、`site-src/_shared/blood3d-host/` と `scripts/tests/shared-blood3d-host.test.cjs` を構築する。
    - `app20` へ初回導入し、PC・スマホ（Android Chrome 151+）・iPad（iPadOS Safari）実機で 60fps 安定性・HUD・音声復帰・（採用時）ジャイロを確認する。
    - 併せて `blood-3d-edtech-craft` スキル内の FFI 例示名（`app_open` 等）や `is-mobile` 判定記述を FFI 契約 v1 と一致させる。
-2. **Phase 2（任意・次回ホスト改修トリガー時：`app19` の段階移行）**
-   - 安定稼働中の `app19` を移行目的だけで大改修せず、次回の DRS／Audio／WebGL 改修（例：`app19` の `--opt 2` 化・`28.0ms` 適用・学習キャッシュ導入）のタイミングで共通ホストへ移行する。
-   - 移行時は `template.html` を直接テキスト検証している既存テスト（`app19-ui.test.cjs` の `TESTABLE-APP19-UI` マーカー・ホスト直接検査、`app19-autotest.test.cjs`）の参照先を「`shared-blood3d-host.test.cjs` ＋ビルド済み `site/app19/index.html` 検査」へ整理することを完了条件に含める。
-3. **Phase 3（任意・次回ホスト改修トリガー時：`app18` の段階移行）**
-   - 同様に次回改修トリガー時に移行する。`gl_resolve` bit0 や品質ティア向きの差分は薄いアダプタまたは Blood 側追従で吸収する。
-   - `template.html` から関数文字列を切り出して `vm` 実行している `app18-drs.test.cjs` および `app18-dom-contract.test.cjs` を、共通ホスト単体テスト＋ビルド済み HTML 契約テストへ移行し、Blood テスト 52 件を含む全件 PASS と実機確認をもって完了とする。
+2. **Phase 2（`app19` の段階移行：ローカル移行済）**
+   - 共通ホスト（`drs.js`, `webgl-bridge.js`, `audio-bridge.js`, `diag-hud.js`, `optional/gyro-bridge.js`）および `--opt 2`・`28.0ms`・学習キャッシュへ移行済み。
+   - 既存テスト（`app19-ui.test.cjs`・`app19-autotest.test.cjs`）の参照先も共通ホスト単体テスト＋ビルド済み `site/app19/index.html` 検査へ整理済み。
+3. **Phase 3（`app18` の段階移行：ローカル移行・品質ティア FFI 契約 v1 統一済）**
+   - 共通ホスト（`drs.js`, `webgl-bridge.js`, `audio-bridge.js`, `diag-hud.js`）へ移行済み。さらに Blood コア／WASM（`app_set_quality` / `app_set_quality_tier` / `app_apply_view_config`）・`APP18_DRS_TIERS`・診断 HUD を FFI 契約 v1（`T2`=標準 / `T1`=軽量 / `T0`=30FPS 防衛最軽量＋`desktop`/`mobile` 別軸、学習キャッシュ `gakusyu-app18-perf-v5`）へ完全統一済み。
+   - `app18-drs.test.cjs` / `app18-dom-contract.test.cjs` / `app18-shaders-contract.test.cjs`・Blood テスト 52 件・共通ホスト単体テストすべて PASS を確認済み（本番反映は別途実施）。
 
 ---
 
@@ -170,4 +172,5 @@ site-src/_shared/blood3d-host/
 - [ ] 毎操作で書き換わる動的 CPU テクスチャ（紙面・表示盤等）を「不変ベースキャッシュ＋オーバーレイ」に分離し、再ベイク時のヒープ増分を 0 バイトにしているか
 - [ ] 非表示パネル／別視点で隠れている間の `dirty` 再ベイクを抑止し、表示復帰フレームで 1 回のみ反映しているか
 - [ ] WebGL コンテキスト復帰時（`app_reset_render` 等）にキャッシュハンドルを引き継ぎ、再確保・二重解放・リークがないか
+- [ ] 配列型 3D 操作子（キー・ボタン・パッド・鍵盤・盤面マス等）がある場合、「全操作子直撃優先 → 操作盤枠内の距離上限付き最近傍吸着（枠外・背景・余白は `-1`）」の 2 段階ヒット判定とし、Blood テスト 3 種（横隙間・縦／斜め谷間・枠外/余白除外）を整備しているか
 - [ ] `blood check`・`blood lint`・`blood test`（モック単体テスト＋`std.Tape` プロパティテスト＋`verify` モデル検査）が全件 PASS しているか

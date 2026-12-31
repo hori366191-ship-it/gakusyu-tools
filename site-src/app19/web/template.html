@@ -31,7 +31,11 @@
     font-family: "BIZ UDGothic", "Yu Gothic", "Hiragino Sans", system-ui, sans-serif;
     touch-action: none; user-select: none; -webkit-user-select: none;
   }
-  #gl { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; display: block; outline: none; }
+  #gl {
+    position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; display: block; outline: none;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
   .play-bar {
     position: fixed; right: max(10px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); z-index: 22;
     display: flex; gap: 6px; align-items: center; max-width: calc(100vw - 20px);
@@ -784,9 +788,10 @@
 <button id="btn-bgm-stop" class="bgm-pill" type="button" aria-label="ジムノペディ再生を停止">♪ Gymnopédie ⏹</button>
 <div id="diag" aria-live="off">
   <div id="diag-text"></div>
-  <div style="margin-top:6px;display:flex;gap:6px">
+  <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
     <button id="btn-test-tone" class="pill" type="button" style="min-height:28px;padding:4px 9px;font-size:11px">打鍵テスト</button>
     <button id="btn-test-return" class="pill" type="button" style="min-height:28px;padding:4px 9px;font-size:11px">改行ガシャッ</button>
+    <button id="btn-perf-reset" class="pill" type="button" style="min-height:28px;padding:4px 9px;font-size:11px">画質リセット</button>
   </div>
 </div>
 <div class="corner-bar">
@@ -928,6 +933,10 @@
           <span class="settings-label">診断 HUD</span>
           <button id="btn-diag" class="btn-sub settings-toggle" type="button" aria-pressed="false">HUD</button>
         </div>
+        <div class="settings-row">
+          <span class="settings-label">画質設定</span>
+          <button id="btn-settings-perf-reset" class="btn-sub settings-toggle" type="button">画質リセット</button>
+        </div>
       </div>
     </div>
   </div>
@@ -993,28 +1002,29 @@
 
 <div id="err-box" role="alert"><pre id="err-msg"></pre></div>
 
+<script>/* __BLOOD3D_HOST_JS__ */</script>
 <script>/* __GYMNOPEDIE_JS__ */</script>
 <script>
 (() => {
   'use strict';
 
+  const HOST = globalThis.Blood3DHost || {};
+  const hostDrs = HOST.drs;
+  const hostWebgl = HOST.webgl;
+  const hostAudio = HOST.audio;
+  const hostDiag = HOST.diag;
+  const hostGyro = HOST.gyro;
+
   const WASM_B64 = "__WASM_BASE64__";
   let WORDS_MANIFEST = __WORDS_MANIFEST__;
   const SAMPLE_RATE = 48000;
 
-  // モバイル自動判定（?quality=mobile / ?quality=desktop、互換で ?mobile=1 / ?mobile=0 で強制切替可能）
+  // モバイル自動判定（Blood3DHost.webgl.detectMobileDevice：pointer: coarse ＋ Apple タッチ判定、any-pointer: coarse 不使用）
   const urlParamsInit = new URLSearchParams(location.search);
   const isSharedDevice = urlParamsInit.get('shared') === '1';
   const urlQuality = (urlParamsInit.get('quality') || '').toLowerCase();
   const urlMobile = urlParamsInit.get('mobile');
-  // フェーズ10：iPadOS（UA=Macintosh＋タッチ点数>1）や any-pointer: coarse も含めて確実にモバイル判定する
-  const isMobile = detectMobileDevice({
-    urlQuality,
-    urlMobile,
-    matchMedia: (typeof window.matchMedia === 'function') ? (q) => window.matchMedia(q) : null,
-    userAgent: navigator.userAgent || '',
-    maxTouchPoints: navigator.maxTouchPoints || 0,
-  });
+  const isMobile = hostWebgl.detectMobileDevice(window, navigator, { urlQuality, urlMobile });
   // 判定結果を最速タイミングで CSS（html.is-mobile）へ反映し、backdrop-filter 軽減の適用源を一本化する
   document.documentElement.classList.toggle('is-mobile', isMobile);
 
@@ -1048,6 +1058,8 @@
   const settingsRowFullscreen = document.getElementById('settings-row-fullscreen');
   const btnMute = document.getElementById('btn-mute');
   const btnDiag = document.getElementById('btn-diag');
+  const btnPerfReset = document.getElementById('btn-perf-reset');
+  const btnSettingsPerfReset = document.getElementById('btn-settings-perf-reset');
   const btnTestTone = document.getElementById('btn-test-tone');
   const btnTestReturn = document.getElementById('btn-test-return');
   const sheetCourse = document.getElementById('sheet-course');
@@ -1505,124 +1517,61 @@
   }
 
   let gl = null;
-  let extColorFloat = null, extColorHalf = null, extAniso = null;
-  let maxAniso = 1, anisoStatic = 1, anisoPaper = 1, maxSamples = 0, floatLinear = false, halfLinear = false;
-  let hdrColorSupported = false, activeSamples = 0, activeHdrFmt = 'RGBA8';
-  let emptyVao = null, contextLost = false, restoreCount = 0;
-  // TBDR 向け深度 invalidation 用：直近の resolved ターゲットと、最終 Composite 描画後の破棄予約
-  let lastResolvedTarget = 0, compositeInvalidateTarget = 0;
-  const programs = [null], uniformLocs = [null], meshes = [null], textures = [null], targets = [null];
-  let drawCalls = 0, wasmMemory = null, wasmExports = null, appHandle = 0;
-  const td = new TextDecoder('utf-8');
+  let wasmMemory = null, wasmExports = null, appHandle = 0;
 
-  function isGlReady() { return !!(gl && !contextLost && !gl.isContextLost()); }
+  // Blood3DHost.webgl ブリッジ（HDR/MSAA/深度多段フォールバック・FFI v1 GL ラッパー・静的文字列キャッシュ）
+  const webglBridge = hostWebgl.createWebGLBridge({
+    canvas,
+    getMemory: () => wasmMemory,
+    isMobile: () => isMobile,
+    onError: (msg) => recordError(msg),
+    shouldInvalidateCompositeDepth: () => (typeof qualityTier === 'number' ? qualityTier <= 1 : false),
+    anisotropic1024Override: true,
+    mobileMaxSamples: 2,
+    desktopMaxSamples: 4,
+    clearColor: [0.05, 0.032, 0.018, 1.0],
+    onInitGlState: (ctx, info) => {
+      gl = ctx;
+      tapeTexAllocated = false;
+      paperTexAllocated = false;
+      if (typeof applyPaperTexConfig === 'function' && typeof resolvePaperTexConfig === 'function') {
+        applyPaperTexConfig(resolvePaperTexConfig(info.maxTextureSize));
+      }
+    },
+    onHostStatus: (kind, a) => {
+      // 3D大判29丸キー／物理キーボード／古書・原稿束クリックの全イベントを統合処理！
+      if ((kind | 0) !== 1) return;
+      const idx = a | 0;
+      if (idx === 31) { openCourseSheet(); return; }
+      if (idx === 32) { openKarteSheet('summary'); return; }
+      const IDX_CHAR = [
+        'Q','W','E','R','T','Y','U','I','O','P',
+        'A','S','D','F','G','H','J','K','L','',
+        'Z','X','C','V','B','N','M','',''
+      ];
+      if (idx === 19) {
+        typedBuffer = typedBuffer.slice(0, -1);
+      } else if (idx === 30) {
+        // 密着配置した右側印刷機のクランクハンドルを直接クリック → スキップ＆次の単語を印刷口（一番上）へ印字！
+        advancePrompt(true);
+        return;
+      } else if (idx === 28 || idx === 29) {
+        submitCurrentInput();
+        return;
+      } else if (idx === 27) {
+        typedBuffer = (typedBuffer + ' ').slice(0, 22);
+      } else if (idx >= 0 && idx < IDX_CHAR.length && IDX_CHAR[idx]) {
+        typedBuffer = (typedBuffer + IDX_CHAR[idx]).slice(0, 22);
+      } else {
+        return;
+      }
+      // フェーズ7 P7-5：通常入力は現在行帯域の部分更新＋400ms 保存デバウンス
+      markPaperPartialDirty();
+      if (isPracticing) scheduleSaveSessionSnapshot(400);
+    },
+  });
 
-  function tryGetWebGL2() {
-    // 全パスが自前 FBO を使用し最終パスのみ深度なしでバックバッファへ転送するため depth: false で VRAM 節約
-    // フェーズ10：3 回目の引数なしフォールバックを廃止し、全試行で属性を明示する
-    const attempts = [
-      {
-        alpha: false,
-        antialias: false,
-        depth: false,
-        stencil: false,
-        powerPreference: isMobile ? 'default' : 'high-performance',
-        preserveDrawingBuffer: false,
-      },
-      {
-        alpha: false,
-        antialias: false,
-        depth: false,
-        stencil: false,
-        powerPreference: 'default',
-        preserveDrawingBuffer: false,
-      },
-      {
-        alpha: false,
-        antialias: false,
-        depth: false,
-        stencil: false,
-        preserveDrawingBuffer: false,
-      },
-    ];
-    for (const opts of attempts) {
-      try {
-        const ctx = canvas.getContext('webgl2', opts);
-        if (ctx && !ctx.isContextLost()) return ctx;
-      } catch (_) {}
-    }
-    return null;
-  }
-
-  function initGlState(ctx) {
-    gl = ctx;
-    extColorFloat = gl.getExtension('EXT_color_buffer_float');
-    extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
-    floatLinear = !!gl.getExtension('OES_texture_float_linear');
-    halfLinear = !!gl.getExtension('OES_texture_half_float_linear');
-    extAniso = gl.getExtension('EXT_texture_filter_anisotropic')
-      || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
-    maxAniso = extAniso ? Math.min(8, gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
-    // フェーズ10：異方性フィルタは PC 8x、モバイルは通常静的テクスチャ 2x・タイプ用紙テクスチャのみ 4x
-    anisoStatic = isMobile ? Math.min(2, maxAniso) : maxAniso;
-    anisoPaper = isMobile ? Math.min(4, maxAniso) : maxAniso;
-    maxSamples = Math.min(isMobile ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES) || 0);
-    hdrColorSupported = !!(extColorFloat || extColorHalf);
-    activeSamples = maxSamples;
-    // 初期値（実際の採用フォーマットは gl_target の作成結果で確定する）
-    activeHdrFmt = extColorFloat ? 'R11F_G11F_B10F' : (hdrColorSupported ? 'RGBA16F' : 'RGBA8');
-    lastResolvedTarget = 0;
-    compositeInvalidateTarget = 0;
-    programs.length = 1;
-    uniformLocs.length = 1;
-    meshes.length = 1;
-    textures.length = 1;
-    targets.length = 1;
-    tapeTexAllocated = false;
-    paperTexAllocated = false;
-    staticStrCache.clear();
-    emptyVao = gl.createVertexArray();
-    const maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
-    if (typeof applyPaperTexConfig === 'function' && typeof resolvePaperTexConfig === 'function') {
-      applyPaperTexConfig(resolvePaperTexConfig(maxTexSize));
-    }
-  }
-  function memU8() { return new Uint8Array(wasmMemory.buffer); }
-  function memU32() { return new Uint32Array(wasmMemory.buffer); }
-  function memF32() { return new Float32Array(wasmMemory.buffer); }
-  function readStr(ptr, len) { return td.decode(memU8().subarray(ptr >>> 0, (ptr >>> 0) + (len >>> 0))); }
-  // WASM 静的文字列（uniform 名など）のデコード結果キャッシュ（ptr:len キー・メモリ成長後も内容不変）
-  const staticStrCache = new Map();
-  function readStaticStr(ptr, len) {
-    const p = ptr >>> 0, n = len >>> 0;
-    const key = p + ':' + n;
-    let s = staticStrCache.get(key);
-    if (s === undefined) {
-      s = td.decode(memU8().subarray(p, p + n));
-      staticStrCache.set(key, s);
-    }
-    return s;
-  }
-
-  function compileShader(type, src) {
-    const sh = gl.createShader(type);
-    gl.shaderSource(sh, src);
-    gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      const log = gl.getShaderInfoLog(sh) || 'compile error';
-      gl.deleteShader(sh);
-      recordError((type === gl.VERTEX_SHADER ? 'VS' : 'FS') + ' compile error:\n' + log);
-      return null;
-    }
-    return sh;
-  }
-
-  function lookupTex(id) {
-    const k = id >>> 0;
-    if (k >= 20000) return targets[k - 20000]?.depthTex || null;
-    if (k >= 10000) return targets[k - 10000]?.colorTex || null;
-    return textures[k] || null;
-  }
+  function isGlReady() { return webglBridge.isGlReady(); }
 
   // 1. 180°回転した右側印刷機ロール紙テープ（512 x 2048）へ鮮明な日本語印字を合成転送
   // ロールが手前下側にある物理どおり「一番下（印刷口直上）に最新単語」を印字し、上方向（奥・キャリッジ下）へ押し出して無限伸長！
@@ -3448,18 +3397,6 @@
     return Math.round(v).toLocaleString('en-US');
   }
 
-  // フェーズ7 P7-3：syncSize デバウンス判定（幅不変＆高さ差分が 80px 未満のときだけ 150ms デバウンス）
-  const SYNC_SIZE_DEBOUNCE_MS = 150;
-  const SYNC_SIZE_SMALL_HEIGHT_PX = 80;
-  function shouldDebounceSyncSize(prevCssW, prevCssH, nextCssW, nextCssH) {
-    if (!Number.isFinite(prevCssW) || !Number.isFinite(prevCssH)) return false;
-    if (!Number.isFinite(nextCssW) || !Number.isFinite(nextCssH)) return false;
-    if (prevCssW <= 0 || prevCssH <= 0 || nextCssW <= 0 || nextCssH <= 0) return false;
-    if (nextCssW !== prevCssW) return false;
-    const dh = Math.abs(nextCssH - prevCssH);
-    return dh > 0 && dh < SYNC_SIZE_SMALL_HEIGHT_PX;
-  }
-
   // フェーズ7 P7-5：用紙テクスチャ部分更新の帯領域計算（現在行・下線・簡易モード右余白が完全収容できる範囲のみ）
   const PAPER_BAND_MAX_H = 160;
   const PAPER_BAND_TOP_OFFSET = 36;
@@ -3480,280 +3417,11 @@
     return typeof prevSig === 'string' && prevSig.length > 0 && prevSig === nextSig && !!band;
   }
 
-  // フェーズ7 P7-4：AudioContext 自動休止（10秒無音）の可否判定（フェーズ10：アニメーション中の appBusy も考慮）
-  function shouldIdleSuspendAudio(state) {
-    const s = state || {};
-    if (s.muted) return false;
-    if (s.acState !== 'running') return false;
-    if (s.bgmPlaying) return false;
-    if (s.diagOpen) return false;
-    if (s.hidden) return false;
-    if (s.alreadySuspended) return false;
-    if (s.appBusy) return false;
-    return true;
-  }
-
-  // フェーズ10：モバイル／タブレット判定（iPadOS の UA=Macintosh＋タッチ点数>1 と any-pointer: coarse を考慮）
-  function detectMobileDevice(opts) {
-    const o = opts || {};
-    const urlQuality = String(o.urlQuality || '').toLowerCase();
-    if (urlQuality === 'mobile') return true;
-    if (urlQuality === 'desktop') return false;
-    if (o.urlMobile === '1') return true;
-    if (o.urlMobile === '0') return false;
-    const mm = (typeof o.matchMedia === 'function') ? o.matchMedia : null;
-    const coarse = !!(mm && (mm('(pointer: coarse)').matches || mm('(any-pointer: coarse)').matches));
-    const ua = String(o.userAgent || '');
-    const touchMac = /Macintosh/i.test(ua) && (Number(o.maxTouchPoints) || 0) > 1;
-    return coarse || touchMac || /Android|iPhone|iPad|iPod/i.test(ua);
-  }
-
-  // フェーズ10：モバイル／タブレットの画素数予算（?maxPx= で 300000〜4000000 にクランプして検証上書き可）
-  const MAX_MOBILE_OUT_PIXELS = 1100000;
-  const MAX_MOBILE_OUT_PIXELS_MIN = 300000;
-  const MAX_MOBILE_OUT_PIXELS_MAX = 4000000;
-  function resolveMaxMobileOutPixels(raw) {
-    if (raw === null || raw === undefined || raw === '') return MAX_MOBILE_OUT_PIXELS;
-    const n = Number(raw);
-    if (!Number.isFinite(n)) return MAX_MOBILE_OUT_PIXELS;
-    return Math.max(MAX_MOBILE_OUT_PIXELS_MIN, Math.min(MAX_MOBILE_OUT_PIXELS_MAX, Math.round(n)));
-  }
-  // 実効 DPR（isMobile: 0.5..1.5 かつ画素数予算以下 / PC: 従来どおり最大 2）
-  function computeEffectiveDpr(cssW, cssH, rawDpr, mobile, maxMobileOutPixels) {
-    const dpr = Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1;
-    if (!mobile) return Math.min(2, dpr);
-    const area = Math.max(1, cssW * cssH);
-    const budget = Math.sqrt(Math.max(1, maxMobileOutPixels || MAX_MOBILE_OUT_PIXELS) / area);
-    return Math.max(0.5, Math.min(1.5, dpr, budget));
-  }
-
-  // フェーズ10：Audio アイドル休止時間（?audioIdleMs= で 500〜120000ms にクランプ）と SFX リバーブゲート
-  const AUDIO_IDLE_MS_MIN = 500;
-  const AUDIO_IDLE_MS_MAX = 120000;
-  const AUDIO_IDLE_MS_DEFAULT = 10000;
-  const AUDIO_REVERB_GATE_MS = 600;
-  function resolveAudioIdleMs(raw) {
-    if (raw === null || raw === undefined || raw === '') return AUDIO_IDLE_MS_DEFAULT;
-    const n = Number(raw);
-    if (!Number.isFinite(n)) return AUDIO_IDLE_MS_DEFAULT;
-    return Math.max(AUDIO_IDLE_MS_MIN, Math.min(AUDIO_IDLE_MS_MAX, Math.round(n)));
-  }
-
-  // フェーズ10：自動 5 段階品質ティア＆適応解像度エンジンの純粋ロジック
-  // Step 4（初期）: Tier 2 / 1.00 → Step 3: Tier 2 / 0.88 → Step 2: Tier 1 / 0.88 → Step 1: Tier 1 / 0.78 → Step 0: Tier 0 / 0.70
-  // T2 は SSAO・Bloom・MSAA 2x を維持したまま 3D 解像度だけを段階的に下げる（T2 の見栄えを優先）
-  const ADAPTIVE_TIER_PROFILES = [
-    { tier: 0, scale: 0.70 },
-    { tier: 1, scale: 0.78 },
-    { tier: 1, scale: 0.88 },
-    { tier: 2, scale: 0.88 },
-    { tier: 2, scale: 1.00 },
-  ];
+  // フェーズ10〜14：app19 固有のカメラ遷移スパイク保護フレーム定数（DRS 本体は Blood3DHost.drs へ移管済み）
   const ADAPTIVE_SKIP_FRAMES = 18;
   const ADAPTIVE_CAMERA_SKIP_FRAMES = 30;
   const ADAPTIVE_PLAY_ZOOM_SKIP_FRAMES = 54;
   const ADAPTIVE_PAPER_ZOOM_SKIP_FRAMES = 45;
-  const ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS = [3000, 6000, 12000];
-  const ADAPTIVE_SLOW_STREAK = 20;
-  // slow 判定 1 回を +2 として積算するリーキーバケット予算（slow 2 回分 = fast/中間帯 1 回で -1）。
-  // 連続 slow は 20 回目（=40）で降格し、単発のフレーム落ちでは誤降格せず、明確な 30fps 割れの連続負荷だけ降格する。
-  const ADAPTIVE_SLOW_BUDGET = ADAPTIVE_SLOW_STREAK * 2;
-  const ADAPTIVE_FAST_STREAK = 25;
-  const ADAPTIVE_FAST_SLOW_PENALTY = 6;
-  const ADAPTIVE_RECOVER_BASE = 30;
-  const ADAPTIVE_RECOVER_MAX = 600;
-  // 画質優先（最大 60fps / 最低 30fps 合格）のしきい値:
-  // - 38.0ms（約 26.3fps）超のみ slow とみなし、30fps（33.33ms ± ジッタ 35〜36ms）や 40fps 交互では降格させない
-  // - 28.0ms（約 35.7fps）未満を fast とみなし、降格後も 36〜60fps に戻れば速やかに高画質へ復帰する
-  // - 28.0〜38.0ms（30fps 帯）は降格もピンポン昇格もしない安全帯（中間帯）として安定させる
-  const ADAPTIVE_SLOW_MIN_MS = 38.0;
-  const ADAPTIVE_FAST_MIN_MS = 28.0;
-
-  function computeAdaptiveSlowThresholdMs(expectedMs) {
-    const expected = Number.isFinite(Number(expectedMs)) && Number(expectedMs) > 0 ? Number(expectedMs) : 16.67;
-    return Math.max(expected * 1.35, ADAPTIVE_SLOW_MIN_MS);
-  }
-  function computeAdaptiveFastThresholdMs(expectedMs) {
-    const expected = Number.isFinite(Number(expectedMs)) && Number(expectedMs) > 0 ? Number(expectedMs) : 16.67;
-    return Math.max(expected * 1.25, ADAPTIVE_FAST_MIN_MS);
-  }
-
-  function resolveInitialQualityTier(raw) {
-    if (raw === null || raw === undefined || raw === '') return { tier: 2, locked: false };
-    const n = parseInt(String(raw), 10);
-    if (!Number.isFinite(n)) return { tier: 2, locked: false };
-    return { tier: Math.max(0, Math.min(2, n)), locked: true };
-  }
-  function adaptiveProfileForStep(step) {
-    const i = Math.max(0, Math.min(ADAPTIVE_TIER_PROFILES.length - 1, Math.round(Number(step) || 0)));
-    return ADAPTIVE_TIER_PROFILES[i];
-  }
-  // rAF 生間隔（4.0〜20.0ms）からディスプレイ更新周期（60/90/120Hz）を推定する
-  // 20ms 超のコマ落ち（30fps の 33.3ms 等）は 60Hz 端末の 2 vsync 落ちにすぎないため学習しない。
-  // 戻り値は 60Hz（16.67ms）より遅い値へ膨らまないよう 4.0〜16.67ms にクランプする。
-  function estimateDisplayIntervalMs(prevMs, rawRafMs) {
-    const prev = (Number.isFinite(prevMs) && prevMs > 0)
-      ? Math.min(16.67, Math.max(4.0, prevMs))
-      : 16.67;
-    const raw = Number(rawRafMs);
-    if (!(raw >= 4.0 && raw <= 20.0)) return prev;
-    return Math.min(16.67, Math.max(4.0, prev * 0.88 + raw * 0.12));
-  }
-  function computeExpectedFrameMs(displayMs) {
-    const d = (Number.isFinite(displayMs) && displayMs > 0) ? displayMs : 16.67;
-    return Math.max(16.67, Math.ceil(15.5 / d) * d);
-  }
-  // rAF フレームの自前間引き間隔（ms）。0 は間引かない（ブラウザ VSync に任せる）。
-  // 60Hz 端末で 15.5ms 固定にすると rAF ジッタ（15.4ms 等）でフレームを捨て、次フレームが
-  // 32ms 前後になって 30fps 相当の slow 判定を自ら誘発するため、高リフレッシュ端末だけキャップする。
-  const ADAPTIVE_FRAME_CAP_30FPS_MS = 32.5;
-  const ADAPTIVE_FRAME_CAP_60FPS_MS = 14.0;
-  const ADAPTIVE_HIGH_REFRESH_MAX_DISPLAY_MS = 13.5;
-  function computeFrameCapIntervalMs(displayMs, want30) {
-    if (want30) return ADAPTIVE_FRAME_CAP_30FPS_MS;
-    const d = Number(displayMs);
-    if (Number.isFinite(d) && d > 0 && d <= ADAPTIVE_HIGH_REFRESH_MAX_DISPLAY_MS) return ADAPTIVE_FRAME_CAP_60FPS_MS;
-    return 0;
-  }
-  // 静止・スリープがこの時間以上続いたら、降格バックオフと減点を初期化して復帰しやすくする
-  const ADAPTIVE_IDLE_RESET_MS = 3000;
-  function shouldResetAdaptiveBackoffOnIdle(idleMs) {
-    const ms = Number(idleMs);
-    return Number.isFinite(ms) && ms >= ADAPTIVE_IDLE_RESET_MS;
-  }
-  // 3 秒以上の静止・スリープ後に「1 段だけ」試し戻してよいかの判定（armed は降格・ユーザー操作で立てる）
-  function shouldTryIdleStepUp(step, scaleLocked, tierLocked, idleMs, armed) {
-    return armed === true && !scaleLocked && !tierLocked && step < 4 && shouldResetAdaptiveBackoffOnIdle(idleMs);
-  }
-  // 待機放置自動昇格のバックオフ間隔（直近降格回数 0/1→3s, 2→6s, 3回以上→12s）
-  function computeIdleStepUpDelayMs(recentDropCount) {
-    const n = Math.max(0, Math.floor(Number(recentDropCount) || 0));
-    if (n <= 1) return ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS[0];
-    if (n === 2) return ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS[1];
-    return ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS[2];
-  }
-  // 待機放置での自動昇格可否（HUD 表示中・ジャイロ手持ち中であっても無操作＆直近 slow なしなら 1 段ずつ昇格）
-  function shouldRunWaitingStepUp(state) {
-    const s = state || {};
-    if (s.benchActive || s.hidden || s.isPracticing || s.sheetOpen || s.scaleLocked || s.tierLocked) return false;
-    const step = Math.max(0, Math.min(4, Math.round(Number(s.step) || 0)));
-    if (step >= 4) return false;
-    const nowPerf = Number(s.nowPerf);
-    if (!Number.isFinite(nowPerf)) return false;
-    const delayMs = computeIdleStepUpDelayMs(s.recentDropCount);
-    const origins = [
-      s.lastUserInputPerf,
-      s.lastSlowPerf,
-      s.lastStepUpPerf,
-      s.lastSheetClosePerf,
-      s.lastPracticeStopPerf,
-      s.lastVisiblePerf,
-      s.lastDropPerf,
-    ];
-    let latestOrigin = 0;
-    for (let i = 0; i < origins.length; i++) {
-      const v = Number(origins[i]);
-      if (Number.isFinite(v) && v > latestOrigin) latestOrigin = v;
-    }
-    return (nowPerf - latestOrigin) >= delayMs;
-  }
-  // ?autotest=1 の自動送信先判定：ローカル/LAN の http(s) オリジンのみ許可（公開オリジンへは送らない）
-  function canPostAutotestReport(origin) {
-    try {
-      if (typeof origin !== 'string' || !origin) return false;
-      const u = new URL(origin);
-      if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
-      if (u.username || u.password) return false;
-      if (u.pathname !== '/' || u.search || u.hash) return false;
-      const host = String(u.hostname || '').toLowerCase();
-      if (host === 'localhost') return true;
-      const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-      if (!m) return false;
-      const o = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
-      if (o.some((n) => n < 0 || n > 255)) return false;
-      if (o[0] === 127 && o[1] === 0 && o[2] === 0 && o[3] === 1) return true;
-      if (o[0] === 192 && o[1] === 168) return true;
-      if (o[0] === 10) return true;
-      if (o[0] === 172 && o[1] >= 16 && o[1] <= 31) return true;
-      return false;
-    } catch (_) {
-      return false;
-    }
-  }
-  // フェーズ10：FPS 計測は物理 dt(0.05 上限) ではなく実経過時間（0.5〜500ms）から算出し 20fps 未満も正確に保つ
-  function computeInstantFps(elapsedMs) {
-    const raw = Number(elapsedMs);
-    const ms = Number.isFinite(raw) ? Math.max(0.5, Math.min(500, raw)) : 16.67;
-    return 1000 / ms;
-  }
-  // 1 フレーム分の適応判定（純粋関数）。state: step/slowStreak/fastStreak/recoverCooldown/recoverBackoff/skipFrames/
-  // targetFps/interacted/resting/scaleLocked/tierLocked/expectedMs、elapsedMs を入力に次状態を返す
-  function evaluateAdaptiveFrame(state, elapsedMs) {
-    const s = state || {};
-    const step = Math.max(0, Math.min(4, Math.round(Number(s.step) || 0)));
-    let slowStreak = Math.max(0, Number(s.slowStreak) || 0);
-    let fastStreak = Math.max(0, Number(s.fastStreak) || 0);
-    let cooldown = Math.max(0, Number(s.recoverCooldown) || 0);
-    let backoff = Math.max(ADAPTIVE_RECOVER_BASE, Number(s.recoverBackoff) || ADAPTIVE_RECOVER_BASE);
-    let skipFrames = Math.max(0, Number(s.skipFrames) || 0);
-    let nextStep = step;
-    let dropped = false;
-    let recovered = false;
-    if (cooldown > 0) cooldown--;
-    const eligible = (Number(s.targetFps) || 60) === 60 && !!s.interacted && !s.resting && !s.sheetOpen && !s.scaleLocked && !s.tierLocked;
-    if (skipFrames > 0) {
-      skipFrames--;
-    } else if (eligible) {
-      const slowThreshold = computeAdaptiveSlowThresholdMs(s.expectedMs);
-      const fastThreshold = computeAdaptiveFastThresholdMs(s.expectedMs);
-      const em = Number(elapsedMs);
-      if (Number.isFinite(em) && em > slowThreshold) {
-        // slow は +2 加算。30fps を明確に割り込む負荷が連続 20 回（40）続くと 1 段降格する
-        // fastStreak は単発スパイクで全消しせずペナルティ減算（実際に降格したときだけ 0 にリセット）
-        slowStreak += 2;
-        fastStreak = Math.max(0, fastStreak - ADAPTIVE_FAST_SLOW_PENALTY);
-        if (slowStreak >= ADAPTIVE_SLOW_BUDGET && step > 0) {
-          nextStep = step - 1;
-          slowStreak = 0;
-          fastStreak = 0;
-          cooldown = backoff;
-          backoff = Math.min(ADAPTIVE_RECOVER_MAX, backoff * 2);
-          dropped = true;
-        }
-      } else if (Number.isFinite(em) && em < fastThreshold) {
-        // fast（36〜60fps 帯）は slow 予算を 1 だけ減らす（全リセットしない）。強い交互コマ落ちでも降格に到達させる
-        fastStreak++;
-        slowStreak = Math.max(0, slowStreak - 1);
-        if (fastStreak >= ADAPTIVE_FAST_STREAK && cooldown === 0 && step < 4) {
-          nextStep = step + 1;
-          fastStreak = 0;
-          slowStreak = 0;
-          cooldown = ADAPTIVE_RECOVER_BASE;
-          // 復帰できたら膨らんだバックオフを半減して戻す（高いまま固定されないようにする）
-          backoff = Math.max(ADAPTIVE_RECOVER_BASE, Math.floor(backoff / 2));
-          recovered = true;
-        }
-      } else {
-        // 中間帯（30fps 前後の安全帯: 28.0〜38.0ms）は降格もピンポン昇格もせず、リーキーバケットとして 1 ずつ自然減衰させる
-        fastStreak = Math.max(0, fastStreak - 1);
-        slowStreak = Math.max(0, slowStreak - 1);
-      }
-    }
-    const prof = adaptiveProfileForStep(nextStep);
-    return {
-      step: nextStep,
-      tier: prof.tier,
-      renderScale: prof.scale,
-      slowStreak,
-      fastStreak,
-      recoverCooldown: cooldown,
-      recoverBackoff: backoff,
-      skipFrames,
-      changed: nextStep !== step,
-      dropped,
-      recovered,
-    };
-  }
 
   // フェーズ8：共有端末モードの localStorage 隔離対象キーと認証フォーム（パスワードマネージャ）属性
   const SHARED_ISOLATED_STORAGE_KEYS = [
@@ -4044,150 +3712,8 @@
     applyAuthFormAttrs();
   }
 
-  // フェーズ12〜15：紙ズーム閲覧モード（VIEW_PAPER_ZOOM = 6）・3D クォータニオンジャイロ（縦ピッチ＋横「扉ひねり」）・待機覗き込みの純粋ロジック
+  // フェーズ12：紙ズーム閲覧モード（VIEW_PAPER_ZOOM = 6）・待機覗き込みの純粋ロジック（ジャイロ計算は Blood3DHost.gyro へ移管済み）
   const VIEW_PAPER_ZOOM = 6;
-  const GYRO_DEADZONE_DEG = 0.6;
-  const GYRO_CLAMP_DEG = 5.0;
-  const GYRO_CLAMP_RAD = GYRO_CLAMP_DEG * Math.PI / 180;
-  const GYRO_YAW_CLAMP_DEG = 3.0;
-  const GYRO_YAW_CLAMP_RAD = GYRO_YAW_CLAMP_DEG * Math.PI / 180;
-  // ソフトリセンター余裕帯（縦 ±12° / 横 ±6° を超えた分だけ基準クォータニオンを静かに追従させる）
-  const GYRO_RECENTER_PITCH_DEG = 12.0;
-  const GYRO_RECENTER_YAW_DEG = 6.0;
-  // ヒステリシス送信閾値（稼働中追従: 約 0.23° / スリープ起床: 約 0.45°）
-  const GYRO_FOLLOW_THRESHOLD_RAD = 0.23 * Math.PI / 180;
-  const GYRO_WAKE_THRESHOLD_RAD = 0.45 * Math.PI / 180;
-
-  function gyroQuatNorm(q) {
-    const len = Math.hypot(q.w, q.x, q.y, q.z);
-    if (!(len > 1e-12) || !Number.isFinite(len)) return { w: 1, x: 0, y: 0, z: 0 };
-    const inv = 1 / len;
-    return { w: q.w * inv, x: q.x * inv, y: q.y * inv, z: q.z * inv };
-  }
-
-  function gyroQuatMul(a, b) {
-    return {
-      w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
-      x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-      y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-      z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-    };
-  }
-
-  function gyroQuatConj(q) {
-    return { w: q.w, x: -q.x, y: -q.y, z: -q.z };
-  }
-
-  function gyroQuatFromXYRotVec(rx, ry) {
-    const ang = Math.hypot(rx, ry);
-    if (!(ang > 1e-12)) return { w: 1, x: 0, y: 0, z: 0 };
-    const half = ang * 0.5;
-    const s = Math.sin(half) / ang;
-    return { w: Math.cos(half), x: rx * s, y: ry * s, z: 0 };
-  }
-
-  // W3C DeviceOrientationEvent (Z-X'-Y'' 内因性回転) と screenAngle (0/90/180/270°) から画面ローカル姿勢クォータニオンを構成
-  // alpha が null/非有限の環境では alpha=0 として安全にフォールバックする
-  function deviceOrientationToScreenQuat(alpha, beta, gamma, screenAngle) {
-    const deg2rad = Math.PI / 180;
-    const a = (alpha !== null && alpha !== undefined && Number.isFinite(Number(alpha))) ? Number(alpha) * deg2rad : 0;
-    const b = (beta !== null && beta !== undefined && Number.isFinite(Number(beta))) ? Number(beta) * deg2rad : 0;
-    const g = (gamma !== null && gamma !== undefined && Number.isFinite(Number(gamma))) ? Number(gamma) * deg2rad : 0;
-    const ang = ((Math.round((Number(screenAngle) || 0) / 90) * 90) % 360 + 360) % 360;
-    const sRad = -ang * deg2rad;
-
-    const ha = a * 0.5, hb = b * 0.5, hg = g * 0.5, hs = sRad * 0.5;
-    const qz = { w: Math.cos(ha), x: 0, y: 0, z: Math.sin(ha) };
-    const qx = { w: Math.cos(hb), x: Math.sin(hb), y: 0, z: 0 };
-    const qy = { w: Math.cos(hg), x: 0, y: Math.sin(hg), z: 0 };
-    const qs = { w: Math.cos(hs), x: 0, y: 0, z: Math.sin(hs) };
-    const qDev = gyroQuatMul(gyroQuatMul(qz, qx), qy);
-    return gyroQuatNorm(gyroQuatMul(qDev, qs));
-  }
-
-  function applyGyroDeadzoneClamp(rawDeg, dzDeg, clampDeg) {
-    const mag = Math.max(0, Math.abs(rawDeg) - dzDeg);
-    const eff = rawDeg < 0 && mag > 0 ? -mag : mag;
-    const clamped = Math.max(-clampDeg, Math.min(clampDeg, eff));
-    return clamped === 0 ? 0 : clamped;
-  }
-
-  // 3D クォータニオン相対回転（q_rel = conj(q_base) * q_scr）から縦ピッチ（±5°）と横「扉ひねり」（±3°）を算出。
-  // 画面法線回り（ハンドル回し wz）は右 twist 分解（q_rel = q_swing * q_twist）で完全分離・無視し、
-  // 縦や斜めに傾いた状態からハンドルを回しても pitch / yaw へのクロストーク漏れを厳密 0 に抑える。
-  // 余裕帯（縦 ±12° / 横 ±6°）を超えた分だけ基準クォータニオンを静かに追従させる（静止中・余裕帯内は不変）。
-  function computeGyroTiltQuat(alpha, beta, gamma, screenAngle, baseQuat, deadzoneDeg) {
-    const rad2deg = 180 / Math.PI;
-    const deg2rad = Math.PI / 180;
-    const qScr = deviceOrientationToScreenQuat(alpha, beta, gamma, screenAngle);
-    const baseValid = !!(baseQuat && typeof baseQuat === 'object'
-      && Number.isFinite(baseQuat.w) && Number.isFinite(baseQuat.x)
-      && Number.isFinite(baseQuat.y) && Number.isFinite(baseQuat.z));
-    if (!baseValid) {
-      return {
-        pitchRad: 0,
-        yawRad: 0,
-        pitchDeg: 0,
-        yawDeg: 0,
-        rawPitchDeg: 0,
-        rawYawDeg: 0,
-        rawRollDeg: 0,
-        baseQuat: qScr,
-        recentered: false,
-      };
-    }
-    const baseNorm = gyroQuatNorm(baseQuat);
-    let qRel = gyroQuatNorm(gyroQuatMul(gyroQuatConj(baseNorm), qScr));
-    if (qRel.w < 0) qRel = { w: -qRel.w, x: -qRel.x, y: -qRel.y, z: -qRel.z };
-
-    // 右 twist 分解: q_rel = q_swing(X_scr, Y_scr) * q_twist(Z_scr)
-    // 任意の縦・横傾き状態から画面法線回り（ハンドル回し）を行っても pitch / yaw への漏れは厳密 0
-    const twLen = Math.hypot(qRel.w, qRel.z);
-    const qTwist = twLen > 1e-8
-      ? { w: qRel.w / twLen, x: 0, y: 0, z: qRel.z / twLen }
-      : { w: 1, x: 0, y: 0, z: 0 };
-    const rawRollDeg = 2 * Math.atan2(qTwist.z, qTwist.w) * rad2deg;
-    let qSwing = gyroQuatNorm(gyroQuatMul(qRel, gyroQuatConj(qTwist)));
-    if (qSwing.w < 0) qSwing = { w: -qSwing.w, x: -qSwing.x, y: -qSwing.y, z: -qSwing.z };
-
-    const sinHalf = Math.hypot(qSwing.x, qSwing.y, qSwing.z);
-    const scale = sinHalf > 1e-8 ? ((2 * Math.atan2(sinHalf, qSwing.w)) / sinHalf) : 0;
-    const rawPitchDeg = qSwing.x * scale * rad2deg;
-    const rawYawDeg = qSwing.y * scale * rad2deg;
-
-    // ソフトリセンター：余裕帯（縦 ±12° / 横 ±6°）を超えた分だけ基準クォータニオンを追従（帯内・境界の微小丸め誤差では動かさない）
-    let nextBase = baseQuat;
-    let recentered = false;
-    if (Math.abs(rawPitchDeg) > GYRO_RECENTER_PITCH_DEG + 1e-4 || Math.abs(rawYawDeg) > GYRO_RECENTER_YAW_DEG + 1e-4) {
-      const clampedX = Math.max(-GYRO_RECENTER_PITCH_DEG, Math.min(GYRO_RECENTER_PITCH_DEG, rawPitchDeg));
-      const clampedY = Math.max(-GYRO_RECENTER_YAW_DEG, Math.min(GYRO_RECENTER_YAW_DEG, rawYawDeg));
-      const qClampedSwing = gyroQuatFromXYRotVec(clampedX * deg2rad, clampedY * deg2rad);
-      nextBase = gyroQuatNorm(gyroQuatMul(qScr, gyroQuatConj(qClampedSwing)));
-      recentered = true;
-    }
-
-    const dzRaw = Number(deadzoneDeg);
-    const dz = Number.isFinite(dzRaw) ? Math.max(0, Math.abs(dzRaw)) : GYRO_DEADZONE_DEG;
-    const pitchDeg = applyGyroDeadzoneClamp(rawPitchDeg, dz, GYRO_CLAMP_DEG);
-    const yawDeg = applyGyroDeadzoneClamp(rawYawDeg, dz, GYRO_YAW_CLAMP_DEG);
-    return {
-      pitchRad: pitchDeg * deg2rad,
-      yawRad: yawDeg * deg2rad,
-      pitchDeg,
-      yawDeg,
-      rawPitchDeg: rawPitchDeg === 0 ? 0 : rawPitchDeg,
-      rawYawDeg: rawYawDeg === 0 ? 0 : rawYawDeg,
-      rawRollDeg: rawRollDeg === 0 ? 0 : rawRollDeg,
-      baseQuat: nextBase,
-      recentered,
-    };
-  }
-
-  // ジャイロ送信ヒステリシス判定（スリープ中は約 0.45° 超で起床、稼働中は約 0.23° 超で追従送信）
-  function shouldSendGyroTilt(pitchRad, yawRad, lastPitchRad, lastYawRad, isSleeping) {
-    const th = isSleeping ? GYRO_WAKE_THRESHOLD_RAD : GYRO_FOLLOW_THRESHOLD_RAD;
-    return Math.abs(pitchRad - lastPitchRad) > th || Math.abs(yawRad - lastYawRad) > th;
-  }
 
   // 待機通常アングルでは虫眼鏡アイコンでも検索させない（練習中・紙ズーム中のみ検索可）
   function canSearchPaperIcon(state) {
@@ -4209,116 +3735,268 @@
     const st = state || {};
     return !st.isPracticing && st.viewMode !== VIEW_PAPER_ZOOM && !st.anySheetOpen;
   }
+  // TESTABLE-APP19-UI-END
 
-  // iPadOS / iOS 向け傾きセンサー権限行の表示モデルを解決する（requiresPermission 時のみ設定シート内に表示）
-  function resolveGyroPermissionBanner(opts) {
-    const st = opts || {};
-    const requiresPerm = !!st.requiresPermission;
-    const permState = String(st.permissionState || 'idle');
-    const retryBlocked = !!st.retryBlocked;
-    const standalone = !!st.standalone;
-    if (!requiresPerm) {
-      return { visible: false, message: '', showRetry: false, retryLabel: '再確認', hint: '' };
-    }
-    if (permState === 'reduced') {
-      return {
-        visible: true,
-        message: '「視差効果を減らす」がオンのため傾きは無効です',
-        showRetry: false,
-        retryLabel: '再確認',
-        hint: '',
-      };
-    }
-    if (permState === 'granted') {
-      return {
-        visible: true,
-        message: '許可済み',
-        showRetry: false,
-        retryLabel: '再確認',
-        hint: '',
-      };
-    }
-    if (permState === 'idle') {
-      return {
-        visible: true,
-        message: '未確認',
-        showRetry: true,
-        retryLabel: '確認する',
-        hint: '',
-      };
-    }
-    if (permState === 'denied' || permState === 'error') {
-      return {
-        visible: true,
-        message: '傾きの許可がオフです',
-        showRetry: true,
-        retryLabel: '再確認',
-        hint: retryBlocked
-          ? (standalone
-            ? 'アプリを下からスワイプで完全終了し、開き直してください'
-            : 'このタブを閉じて、新しいタブで開き直してください')
-          : '',
-      };
-    }
-    return { visible: false, message: '', showRetry: false, retryLabel: '再確認', hint: '' };
+  // TESTABLE-APP19-BS-REPEAT-START
+  const KEY_BS_IDX = 19;
+  const BS_REPEAT_DELAY_MS = 380;
+  const BS_REPEAT_INTERVAL_MS = 85;
+  const BS_KEY_REPEAT_MIN_MS = 70;
+
+  // マウス右ボタン／中ボタン押下では 3D キー打鍵・BS リピートを開始しない
+  function shouldIgnoreCanvasPointerDown(e) {
+    return !!(e && e.pointerType === 'mouse' && typeof e.button === 'number' && e.button !== 0);
   }
 
-  // 診断 HUD の GYRO 状態ラベル表記を整形する
-  function formatGyroDiagState(permState) {
-    const s = String(permState || 'idle');
-    if (s === 'unsupported') return 'off';
-    return s;
-  }
+  // 3D BS キー長押し（タッチ／マウス）＋物理キーボード Backspace 長押し連続削除コントローラ
+  function createBsRepeatController(deps) {
+    const d = deps || {};
+    const delayMs = Number.isFinite(d.delayMs) ? Math.max(0, d.delayMs) : BS_REPEAT_DELAY_MS;
+    const intervalMs = Number.isFinite(d.intervalMs) ? Math.max(1, d.intervalMs) : BS_REPEAT_INTERVAL_MS;
+    const keyRepeatMinMs = Number.isFinite(d.keyRepeatMinMs) ? Math.max(0, d.keyRepeatMinMs) : BS_KEY_REPEAT_MIN_MS;
+    const nowFn = typeof d.now === 'function' ? d.now : () => performance.now();
+    const setTimeoutFn = typeof d.setTimeout === 'function' ? d.setTimeout : (fn, ms) => setTimeout(fn, ms);
+    const clearTimeoutFn = typeof d.clearTimeout === 'function' ? d.clearTimeout : (id) => clearTimeout(id);
+    const setIntervalFn = typeof d.setInterval === 'function' ? d.setInterval : (fn, ms) => setInterval(fn, ms);
+    const clearIntervalFn = typeof d.clearInterval === 'function' ? d.clearInterval : (id) => clearInterval(id);
 
-  // ジャイロ許可履歴の端末ローカル永続化キー（クラウド同期対象外）
-  const GYRO_GRANTED_STORAGE_KEY = 'app19_gyro_granted_v1';
+    const getBufferLength = typeof d.getBufferLength === 'function' ? d.getBufferLength : () => 0;
+    const isBlocked = typeof d.isBlocked === 'function' ? d.isBlocked : () => false;
+    const isWasmReady = typeof d.isWasmReady === 'function' ? d.isWasmReady : () => true;
+    const pressHeld = typeof d.pressHeld === 'function' ? d.pressHeld : () => {};
+    const releaseHeld = typeof d.releaseHeld === 'function' ? d.releaseHeld : () => {};
+    const fireRepeatKey = typeof d.fireRepeatKey === 'function' ? d.fireRepeatKey : () => {};
+    const fireSingleKey = typeof d.fireSingleKey === 'function' ? d.fireSingleKey : fireRepeatKey;
+    const onWake = typeof d.onWake === 'function' ? d.onWake : () => {};
+    const onCapture = typeof d.onCapture === 'function' ? d.onCapture : () => {};
+    const onReleaseCapture = typeof d.onReleaseCapture === 'function' ? d.onReleaseCapture : () => {};
 
-  // iOS / iPadOS（デスクトップ UA の iPadOS 13+ を含む）の Apple タッチ端末判定
-  function isAppleTouchDevice(nav) {
-    const n = nav || (typeof window !== 'undefined' && window && window.navigator) || (typeof navigator !== 'undefined' ? navigator : null);
-    if (!n) return false;
-    const ua = String(n.userAgent == null ? '' : n.userAgent);
-    const platform = String(n.platform == null ? '' : n.platform);
-    const maxTouchPoints = Number(n.maxTouchPoints) || 0;
-    if (/iPhone|iPad|iPod/i.test(ua)) return true;
-    if ((/Mac/i.test(platform) || /Macintosh/i.test(ua)) && maxTouchPoints > 1) return true;
-    return false;
-  }
+    let activePointerId = null;
+    let pointerHeld = false;
+    let physicalHeld = false;
+    let delayTimer = 0;
+    let intervalTimer = 0;
+    let lastKeyRepeatAt = -Infinity;
 
-  function getGyroGrantStorage(storage) {
-    if (storage) return storage;
-    try {
-      if (typeof window !== 'undefined' && window && window.localStorage) return window.localStorage;
-    } catch (_) {}
-    try {
-      if (typeof localStorage !== 'undefined' && localStorage) return localStorage;
-    } catch (_) {}
-    return null;
-  }
+    function clearTimers() {
+      if (delayTimer) {
+        clearTimeoutFn(delayTimer);
+        delayTimer = 0;
+      }
+      if (intervalTimer) {
+        clearIntervalFn(intervalTimer);
+        intervalTimer = 0;
+      }
+    }
 
-  function hasStoredGyroGrant(storage) {
-    try {
-      const st = getGyroGrantStorage(storage);
-      return !!(st && typeof st.getItem === 'function' && st.getItem(GYRO_GRANTED_STORAGE_KEY) === '1');
-    } catch (_) {
+    function releaseKeyIfNeeded() {
+      if (pointerHeld || physicalHeld) {
+        pointerHeld = false;
+        physicalHeld = false;
+        releaseHeld();
+      }
+    }
+
+    function stopPointer(pointerId) {
+      if (activePointerId === null && !pointerHeld && !delayTimer && !intervalTimer) return false;
+      if (pointerId !== undefined && pointerId !== null && activePointerId !== null && pointerId !== activePointerId) {
+        return false;
+      }
+      const prevId = activePointerId;
+      activePointerId = null;
+      clearTimers();
+      if (prevId !== null) onReleaseCapture(prevId);
+      if (pointerHeld) {
+        pointerHeld = false;
+        if (!physicalHeld) releaseHeld();
+      }
+      return true;
+    }
+
+    function stopAll() {
+      const prevId = activePointerId;
+      activePointerId = null;
+      clearTimers();
+      if (prevId !== null) onReleaseCapture(prevId);
+      releaseKeyIfNeeded();
+    }
+
+    function runRepeatTick() {
+      if (activePointerId === null) {
+        clearTimers();
+        return;
+      }
+      if (!isWasmReady() || isBlocked() || getBufferLength() <= 0) {
+        stopPointer();
+        return;
+      }
+      onWake();
+      fireRepeatKey();
+      if (getBufferLength() <= 0 || isBlocked()) {
+        stopPointer();
+      }
+    }
+
+    function startPointer(pointerId) {
+      stopPointer();
+      if (!isWasmReady() || isBlocked()) return false;
+      if (getBufferLength() <= 0) {
+        // 初回押下時にすでに空：現行互換の単発空打ちのみ行い、空のまま連続リピートしない
+        fireSingleKey();
+        return false;
+      }
+      activePointerId = pointerId !== undefined && pointerId !== null ? pointerId : 0;
+      pointerHeld = true;
+      onCapture(activePointerId);
+      // app_key_held(handle, 19, 1) は初回 1 文字削除＋音＋押し込み保持を 1 回だけ行う（二重発火防止）
+      pressHeld();
+      if (getBufferLength() <= 0 || isBlocked()) {
+        stopPointer();
+        return false;
+      }
+      delayTimer = setTimeoutFn(() => {
+        delayTimer = 0;
+        if (activePointerId === null) return;
+        if (!isWasmReady() || isBlocked() || getBufferLength() <= 0) {
+          stopPointer();
+          return;
+        }
+        onWake();
+        fireRepeatKey();
+        if (getBufferLength() <= 0 || isBlocked()) {
+          stopPointer();
+          return;
+        }
+        intervalTimer = setIntervalFn(runRepeatTick, intervalMs);
+      }, delayMs);
+      return true;
+    }
+
+    function onPointerMove(pointerId, hoverKey) {
+      if (activePointerId === null) return false;
+      if (pointerId !== undefined && pointerId !== null && pointerId !== activePointerId) return false;
+      if ((hoverKey | 0) !== KEY_BS_IDX) {
+        stopPointer();
+        return true;
+      }
       return false;
     }
-  }
 
-  function saveStoredGyroGrant(storage) {
-    try {
-      const st = getGyroGrantStorage(storage);
-      if (st && typeof st.setItem === 'function') st.setItem(GYRO_GRANTED_STORAGE_KEY, '1');
-    } catch (_) {}
-  }
+    function isTrackingPointer(pointerId) {
+      if (activePointerId === null) return false;
+      if (pointerId === undefined || pointerId === null) return true;
+      return activePointerId === pointerId;
+    }
 
-  function clearStoredGyroGrant(storage) {
-    try {
-      const st = getGyroGrantStorage(storage);
-      if (st && typeof st.removeItem === 'function') st.removeItem(GYRO_GRANTED_STORAGE_KEY);
-    } catch (_) {}
+    function isActive() {
+      return activePointerId !== null || pointerHeld || !!delayTimer || !!intervalTimer;
+    }
+
+    function handlePhysicalKeydown(ev) {
+      if (!ev || ev.metaKey || ev.ctrlKey || ev.altKey) {
+        return { handled: false, preventDefault: false, fired: false };
+      }
+      if (ev.repeat) {
+        // 他の文字キーの誤連打防止は維持し、Backspace のみ特例で許可する
+        if (ev.key !== 'Backspace') {
+          return { handled: true, preventDefault: false, fired: false };
+        }
+        if (!isWasmReady() || isBlocked() || getBufferLength() <= 0) {
+          return { handled: true, preventDefault: false, fired: false };
+        }
+        const now = nowFn();
+        if (now - lastKeyRepeatAt < keyRepeatMinMs) {
+          return { handled: true, preventDefault: true, fired: false };
+        }
+        lastKeyRepeatAt = now;
+        if (activePointerId !== null) stopPointer();
+        onWake();
+        fireRepeatKey();
+        return { handled: true, preventDefault: true, fired: true };
+      }
+      if (ev.key !== 'Backspace') {
+        return { handled: false, preventDefault: false, fired: false };
+      }
+      if (!isWasmReady() || isBlocked()) {
+        return { handled: false, preventDefault: false, fired: false };
+      }
+      if (activePointerId !== null) stopPointer();
+      physicalHeld = true;
+      lastKeyRepeatAt = nowFn();
+      pressHeld();
+      return { handled: true, preventDefault: true, fired: true };
+    }
+
+    function handlePhysicalBackspaceUp() {
+      physicalHeld = false;
+      if (!pointerHeld && isWasmReady()) {
+        releaseHeld();
+      }
+    }
+
+    function getState() {
+      return {
+        activePointerId,
+        pointerHeld,
+        physicalHeld,
+        hasDelayTimer: !!delayTimer,
+        hasIntervalTimer: !!intervalTimer,
+      };
+    }
+
+    return {
+      startPointer,
+      stopPointer,
+      stopAll,
+      onPointerMove,
+      isTrackingPointer,
+      isActive,
+      handlePhysicalKeydown,
+      handlePhysicalBackspaceUp,
+      getState,
+    };
   }
-  // TESTABLE-APP19-UI-END
+  // TESTABLE-APP19-BS-REPEAT-END
+
+  const bsRepeat = createBsRepeatController({
+    getBufferLength: () => typedBuffer.length,
+    isBlocked: () => anySheetOpen() || (isPracticing && !!quiz.finished),
+    isWasmReady: () => !!(wasmExports && appHandle),
+    pressHeld: () => {
+      if (!wasmExports || !appHandle) return;
+      if (typeof wasmExports.app_key_held === 'function') wasmExports.app_key_held(appHandle, KEY_BS_IDX, 1);
+      else wasmExports.app_key?.(appHandle, KEY_BS_IDX);
+    },
+    releaseHeld: () => {
+      if (wasmExports?.app_key_held && appHandle) {
+        wasmExports.app_key_held(appHandle, KEY_BS_IDX, 0);
+      }
+    },
+    fireRepeatKey: () => {
+      if (wasmExports?.app_key && appHandle) {
+        wasmExports.app_key(appHandle, KEY_BS_IDX);
+      }
+    },
+    fireSingleKey: () => {
+      if (wasmExports?.app_key && appHandle) {
+        wasmExports.app_key(appHandle, KEY_BS_IDX);
+      }
+    },
+    onWake: () => {
+      markUserInput();
+      wakeLoop(true);
+    },
+    onCapture: (pid) => {
+      try { if (canvas.setPointerCapture) canvas.setPointerCapture(pid); } catch (_) {}
+    },
+    onReleaseCapture: (pid) => {
+      try { if (canvas.releasePointerCapture) canvas.releasePointerCapture(pid); } catch (_) {}
+    },
+  });
+
+  function stopBsRepeat() {
+    bsRepeat.stopAll();
+  }
 
   function getConfirmedLearner() {
     if (isSharedDevice) return '';
@@ -4454,24 +4132,11 @@
   let paperDrag = null;          // pointerdown で用紙にヒットしたときのドラッグ状態
   let pendingMove = null;        // フェーズ10：pointermove を rAF 先頭で最大 1 回に合流させる保留データ
   let paperPointerDebug = null;  // 検証用：直近の用紙ポインタ判定結果
-  // --- フェーズ 12：待機限定ちょい覗き込みドラッグ・紙ズーム紙外タップ・ジャイロ奥行きピッチ ---
+  // --- フェーズ 12：待機限定ちょい覗き込みドラッグ・紙ズーム紙外タップ ---
   let peekDrag = null;           // 待機中の机ドラッグ状態
   let peekLastX = 0;             // 直近送信した peek_x
   let peekLastY = 0;             // 直近送信した peek_y
   let zoomDeskTap = null;        // 紙ズーム中の紙外タップ（ドラッグなしで待機へ戻る）判定
-  let gyroTiltActive = false;    // deviceorientation リスナー有効
-  let gyroBaseQuat = null;       // 初回基準姿勢クォータニオン（ゼロ合わせ・ソフトリセンター対象）
-  let pendingGyroEvent = null;   // 稼働中の deviceorientation を rAF 先頭へ合流させる最新イベント
-  let gyroPermissionAttempted = false; // iOS/iPadOS の requestPermission を 1 セッション 1 回だけ呼ぶ
-  let gyroPermissionState = 'idle';    // 'idle' | 'unsupported' | 'auto' | 'granted' | 'denied' | 'error' | 'reduced'
-  let gyroRetryBlocked = false;        // 手動「再確認」でも拒否／エラーになった場合に true（OS 復帰手順を表示）
-  let storedGyroGestureAttached = false; // 過去許可済み端末の初回操作自動復元リスナー登録状態
-  let gyroLastSentRad = 0;
-  let gyroLastSentYawRad = 0;
-  // 実センサー計測カウンタ（?autotest=1 の傾きレポート用）
-  let gyroRealEvents = 0;
-  let gyroRealLastBeta = null;
-  let gyroRealLastGamma = null;
 
   function getPaperViewOffset() {
     if (wasmExports?.app_get_paper_view && appHandle) {
@@ -5045,10 +4710,8 @@
     interacted = true;
     ensureAudio();
     closeAllSheets();
-    if (diagOpen && !urlDiagInitial) {
-      diagOpen = false;
-      diagEl.classList.remove('open');
-      btnDiag.setAttribute('aria-pressed', 'false');
+    if (diagHud.isOpen() && !urlDiagInitial) {
+      diagHud.setOpen(false);
     }
     // フェーズ12：練習開始時は待機覗き込みを解除し紙ズーム閲覧状態も終了する
     resetPeekTilt();
@@ -5070,6 +4733,7 @@
   }
 
   function stopPractice() {
+    if (typeof stopBsRepeat === 'function') stopBsRepeat();
     isPracticing = false;
     lastPracticeStopPerf = performance.now();
     document.body.classList.remove('is-practicing');
@@ -5136,7 +4800,7 @@
   function renderTapeTexture() {
     if (!isGlReady() || !wasmExports || !appHandle || !tapeCtx) return;
     const texId = wasmExports.app_tape_tex_id ? (wasmExports.app_tape_tex_id(appHandle) >>> 0) : 0;
-    const tex = textures[texId];
+    const tex = webglBridge.getTexture(texId);
     if (!tex) return;
 
     const w = 512, h = 2048;
@@ -5447,7 +5111,7 @@
     if (!paperMipDirty) return;
     if (!isGlReady() || !wasmExports || !appHandle) return;
     const texId = wasmExports.app_paper_tex_id ? (wasmExports.app_paper_tex_id(appHandle) >>> 0) : 0;
-    const tex = textures[texId];
+    const tex = webglBridge.getTexture(texId);
     if (!tex) return;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -5865,7 +5529,7 @@
   function renderPaperTexture(mode) {
     if (!isGlReady() || !wasmExports || !appHandle || !paperCtx) return;
     const texId = wasmExports.app_paper_tex_id ? (wasmExports.app_paper_tex_id(appHandle) >>> 0) : 0;
-    const tex = textures[texId];
+    const tex = webglBridge.getTexture(texId);
     if (!tex) return;
     const h = paperTexConfig.texH;
     if (mode === 'partial' && paperTexAllocated) {
@@ -6216,7 +5880,7 @@
   function renderDocTexture() {
     if (!isGlReady() || !wasmExports || !appHandle || !docCtx) return;
     const texId = wasmExports.app_doc_tex_id ? (wasmExports.app_doc_tex_id(appHandle) >>> 0) : 0;
-    const tex = textures[texId];
+    const tex = webglBridge.getTexture(texId);
     if (!tex) return;
     const w = 512, h = 768;
     const rg = docCtx.createRadialGradient(w * 0.5, h * 0.45, 65, w * 0.5, h * 0.5, 430);
@@ -6307,7 +5971,7 @@
   function renderKeyAtlasTexture() {
     if (!isGlReady() || !wasmExports || !appHandle || !keyCtx) return;
     const texId = wasmExports.app_key_tex_id ? (wasmExports.app_key_tex_id(appHandle) >>> 0) : 0;
-    const tex = textures[texId];
+    const tex = webglBridge.getTexture(texId);
     if (!tex) return;
     const w = 1024, h = 512;
     keyCtx.fillStyle = '#c8bc9e';
@@ -6444,91 +6108,14 @@
     gl.generateMipmap(gl.TEXTURE_2D);
   }
 
-  // Web Audio ＋ オフスレッド Blood PCM 音声合成（全21サウンド・サンプル精度スケジュール・自動再生成防衛付き）
-  const audioState = {
-    ac: null, master: null, sfxBus: null, bgmBus: null, convolver: null, wetGain: null, dryGain: null,
-    comp: null, analyser: null, analyserBuf: new Float32Array(1024),
-    analyserConnected: false, reverbConnected: false, reverbGateTimer: 0,
-    muted: !!store.prefs.muted, peak: 0, ready: 0, total: TOTAL_SOUNDS, rawPcm: [], buffers: [],
-    lastAcTime: -1, stallFrames: 0,
-  };
-  function syncMuteButton() {
-    if (!btnMute) return;
-    btnMute.textContent = audioState.muted ? '音 OFF' : '音 ON';
-    btnMute.setAttribute('aria-pressed', audioState.muted ? 'true' : 'false');
-  }
-  syncMuteButton();
-  // フェーズ7 P7-4：無音 10 秒で AudioContext を自動 suspend するアイドル休止状態
-  // フェーズ10：?audioIdleMs= で 500〜120000ms の範囲にクランプして検証上書き可能
-  const AUDIO_IDLE_SUSPEND_MS = 10000;
-  const audioIdleSuspendMs = resolveAudioIdleMs(urlParamsInit.get('audioIdleMs'));
-  let audioIdleSuspendTimer = 0;
-  let audioIdleSuspended = false;
-
-  // フェーズ10：AnalyserNode は診断 HUD 表示中のみ接続（通常時は comp → destination 直結で DSP を省略）
-  function syncAnalyserConnection(enable) {
-    const ac = audioState.ac;
-    const comp = audioState.comp;
-    const analyser = audioState.analyser;
-    if (!ac || !comp) return;
-    try { comp.disconnect(); } catch (_) {}
-    if (analyser) { try { analyser.disconnect(); } catch (_) {} }
-    try {
-      if (enable && analyser) {
-        comp.connect(analyser);
-        analyser.connect(ac.destination);
-        audioState.analyserConnected = true;
-      } else {
-        comp.connect(ac.destination);
-        audioState.analyserConnected = false;
-      }
-    } catch (_) {
-      audioState.analyserConnected = false;
-      try { comp.connect(ac.destination); } catch (_) {}
-    }
-  }
-
-  // フェーズ10：SFX の ConvolverNode は発音後 AUDIO_REVERB_GATE_MS（600ms）だけ接続し、無発火で自動切断する
-  function closeSfxReverbGate() {
-    if (audioState.reverbGateTimer) {
-      clearTimeout(audioState.reverbGateTimer);
-      audioState.reverbGateTimer = 0;
-    }
-    if (audioState.sfxBus && audioState.convolver && audioState.reverbConnected) {
-      try {
-        audioState.sfxBus.disconnect(audioState.convolver);
-      } catch (_) {
-        try {
-          audioState.sfxBus.disconnect();
-          if (audioState.dryGain) audioState.sfxBus.connect(audioState.dryGain);
-        } catch (_) {}
-      }
-      audioState.reverbConnected = false;
-    }
-  }
-  function openSfxReverbGate() {
-    if (!audioState.sfxBus || !audioState.convolver) return;
-    if (!audioState.reverbConnected) {
-      try {
-        audioState.sfxBus.connect(audioState.convolver);
-        audioState.reverbConnected = true;
-      } catch (_) {}
-    }
-    if (audioState.reverbConnected) {
-      if (audioState.reverbGateTimer) clearTimeout(audioState.reverbGateTimer);
-      audioState.reverbGateTimer = setTimeout(() => {
-        audioState.reverbGateTimer = 0;
-        closeSfxReverbGate();
-      }, AUDIO_REVERB_GATE_MS);
-    }
-  }
-
-  // --- エリック・サティ：ジムノペディ第1番（50単語ごと自動再生・専用 bgmBus 統合） ---
+  // Web Audio ＋ オフスレッド Blood PCM 音声合成（Blood3DHost.audio へ統合・ジムノペディ BGM 連携維持）
+  const audioIdleSuspendMs = hostAudio.resolveAudioIdleMs(urlParamsInit.get('audioIdleMs'), 10000);
   let gymPlayer = null;
   let gymStarting = false;
   let gymPausedByMute = false;
   let gymPausedByHidden = false;
   let gymTriggerCount = 0;
+  let pendingBgmResumeBar = 0;
 
   function isGymnopediePlaying() {
     if (gymStarting) return true;
@@ -6543,10 +6130,135 @@
     btnBgmStop.classList.toggle('playing', active);
   }
 
+  const audioBridge = hostAudio.createAudioBridge({
+    sampleRate: SAMPLE_RATE,
+    totalSounds: TOTAL_SOUNDS,
+    reverbIrId: SND_REVERB_IR,
+    masterGain: 0.94,
+    bgmGain: 0.45,
+    reverbWetGain: 0.14,
+    compressor: { threshold: -8, knee: 12, ratio: 3.5, attack: 0.002, release: 0.08 },
+    analyserFftSize: 1024,
+    reverbGateMs: 600,
+    idleSuspendMs: audioIdleSuspendMs,
+    idleFadeMs: 0,
+    initialMuted: !!store.prefs.muted,
+    getWasmExports: () => wasmExports,
+    getMemory: () => wasmMemory,
+    isBusy: () => (wasmExports && typeof wasmExports.app_is_busy === 'function' && appHandle)
+      ? ((wasmExports.app_is_busy(appHandle) | 0) !== 0)
+      : false,
+    isDiagOpen: () => (typeof diagHud !== 'undefined' && diagHud ? diagHud.isOpen() : false),
+    isInteracted: () => (typeof interacted !== 'undefined' ? !!interacted : false),
+    isExternalAudioActive: () => isGymnopediePlaying() || gymStarting,
+    onBeforeRebuild: () => {
+      const wasBgmPlaying = isGymnopediePlaying() && !audioBridge.isMuted() && !document.hidden;
+      pendingBgmResumeBar = (wasBgmPlaying && gymPlayer && typeof gymPlayer.getState === 'function')
+        ? (gymPlayer.getState().currentBar || 1)
+        : 0;
+      if (gymPlayer && typeof gymPlayer.dispose === 'function') {
+        try { gymPlayer.dispose(); } catch (_) {}
+      }
+      gymPlayer = null;
+      gymStarting = false;
+    },
+    onAfterRebuild: () => {
+      const resumeBar = pendingBgmResumeBar;
+      pendingBgmResumeBar = 0;
+      if (resumeBar > 0) {
+        const nextPlayer = ensureGymPlayer();
+        if (nextPlayer) {
+          gymStarting = true;
+          syncBgmStopButton();
+          nextPlayer.seekToBar(resumeBar);
+          nextPlayer.play().then(() => {
+            gymStarting = false;
+            syncBgmStopButton();
+          }, () => {
+            gymStarting = false;
+            syncBgmStopButton();
+          });
+        }
+      } else {
+        syncBgmStopButton();
+      }
+    },
+    onMuteChange: (muted) => {
+      syncMuteButton();
+      if (muted) {
+        if (isGymnopediePlaying() && gymPlayer && typeof gymPlayer.pause === 'function') {
+          gymPausedByMute = true;
+          gymStarting = false;
+          try { gymPlayer.pause(); } catch (_) {}
+          syncBgmStopButton();
+        }
+      } else if (gymPausedByMute) {
+        gymPausedByMute = false;
+        const player = ensureGymPlayer();
+        if (player) {
+          gymStarting = true;
+          syncBgmStopButton();
+          player.play().then(() => {
+            gymStarting = false;
+            syncBgmStopButton();
+          }, () => {
+            gymStarting = false;
+            syncBgmStopButton();
+          });
+        }
+      }
+    },
+    onVisibilityPause: () => {
+      if (isGymnopediePlaying() && gymPlayer && typeof gymPlayer.pause === 'function') {
+        gymPausedByHidden = true;
+        gymStarting = false;
+        try { gymPlayer.pause(); } catch (_) {}
+        syncBgmStopButton();
+      }
+    },
+    onVisibilityResume: () => {
+      if (gymPausedByHidden && !audioBridge.isMuted()) {
+        gymPausedByHidden = false;
+        const player = ensureGymPlayer();
+        if (player) {
+          gymStarting = true;
+          syncBgmStopButton();
+          player.play().then(() => {
+            gymStarting = false;
+            syncBgmStopButton();
+          }, () => {
+            gymStarting = false;
+            syncBgmStopButton();
+          });
+        }
+      }
+    },
+  });
+  const audioState = audioBridge.state;
+
+  function syncMuteButton() {
+    if (!btnMute) return;
+    btnMute.textContent = audioState.muted ? '音 OFF' : '音 ON';
+    btnMute.setAttribute('aria-pressed', audioState.muted ? 'true' : 'false');
+  }
+  syncMuteButton();
+
+  function ensureAudio() { return audioBridge.ensureAudio(); }
+  // iPadOS Safari で pointerdown が User Activation にならない場合でも、
+  // pointerup / touchend / click で未解禁のときだけ軽量に音声を解禁する
+  function ensureAudioIfNeeded() {
+    if (audioState.muted) return;
+    if (audioState.ac && audioState.ac.state === 'running' && audioState.safariUnlocked) return;
+    interacted = true;
+    ensureAudio();
+  }
+  function playSfx(id, gain, pan, pitch, delaySec = 0) { audioBridge.playSfx(id, gain, pan, pitch, delaySec); }
+  function startWorkerAudio(wasmBytes) { audioBridge.startSynth(wasmBytes); }
+
   function ensureGymPlayer() {
     if (!window.App19Gymnopedie || typeof window.App19Gymnopedie.createPlayer !== 'function') return null;
     if (!audioState.ac || audioState.ac.state === 'closed' || !audioState.bgmBus) {
-      buildAudioGraph();
+      audioBridge.ensureAudio();
     }
     if (!audioState.ac || !audioState.bgmBus) return null;
     if (!gymPlayer) {
@@ -6561,7 +6273,7 @@
             gymPausedByHidden = false;
             syncBgmStopButton();
             // 曲の自然終了後は無音になるためアイドル休止タイマーを再開する
-            scheduleAudioIdleSuspend();
+            audioBridge.scheduleIdleSuspend();
           },
         })
       );
@@ -6574,8 +6286,7 @@
     if (isGymnopediePlaying()) return false;
     ensureAudio();
     // フェーズ7 P7-4：アイドル休止中でも BGM 開始で即時復帰（再生中は休止タイマーを止める）
-    audioIdleSuspended = false;
-    clearAudioIdleSuspendTimer();
+    audioBridge.clearIdleSuspendTimer();
     const player = ensureGymPlayer();
     if (!player) return false;
     gymTriggerCount++;
@@ -6608,7 +6319,7 @@
       try { gymPlayer.stop(); } catch (_) {}
     }
     syncBgmStopButton();
-    scheduleAudioIdleSuspend();
+    audioBridge.scheduleIdleSuspend();
   }
 
   function resetGymnopedieSession() {
@@ -6634,706 +6345,8 @@
     };
   }
 
-  function pcmToAudioBuffer(ac, f32) {
-    const frames = Math.max(1, f32.length >> 1);
-    const ab = ac.createBuffer(2, frames, SAMPLE_RATE);
-    const chL = ab.getChannelData(0), chR = ab.getChannelData(1);
-    for (let i = 0; i < frames; i++) { chL[i] = f32[i * 2]; chR[i] = f32[i * 2 + 1]; }
-    return ab;
-  }
-
-  function buildAudioGraph() {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    // フェーズ10：グラフ再構築前に旧 SFX リバーブ接続とタイマーを確実に切断・破棄する
-    closeSfxReverbGate();
-    // AudioContext 再生成前にジムノペディの再生状態と小節位置を退避する
-    const wasBgmPlaying = isGymnopediePlaying() && !audioState.muted && !document.hidden;
-    const resumeBar = (wasBgmPlaying && gymPlayer && typeof gymPlayer.getState === 'function')
-      ? (gymPlayer.getState().currentBar || 1)
-      : 0;
-    if (gymPlayer && typeof gymPlayer.dispose === 'function') {
-      try { gymPlayer.dispose(); } catch (_) {}
-    }
-    gymPlayer = null;
-    gymStarting = false;
-    if (audioState.ac) {
-      try { audioState.ac.close(); } catch (_) {}
-    }
-    const ac = new AC({ sampleRate: SAMPLE_RATE });
-    const master = ac.createGain(); master.gain.value = audioState.muted ? 0 : 0.94;
-    const sfxBus = ac.createGain();
-    const bgmBus = ac.createGain(); bgmBus.gain.value = 0.45;
-    const dry = ac.createGain();
-    const conv = ac.createConvolver();
-    const wet = ac.createGain(); wet.gain.value = 0.14;
-    const comp = ac.createDynamicsCompressor();
-    comp.threshold.value = -8;
-    comp.knee.value = 12;
-    comp.ratio.value = 3.5;
-    comp.attack.value = 0.002;
-    comp.release.value = 0.08;
-    const analyser = ac.createAnalyser(); analyser.fftSize = 1024;
-    // フェーズ10：SFX リバーブは未接続で開始し playSfx 発火時のみ 600ms 接続（乾声は常時直結）
-    sfxBus.connect(dry); dry.connect(master);
-    conv.connect(wet); wet.connect(master);
-    bgmBus.connect(master);
-    master.connect(comp);
-    Object.assign(audioState, {
-      ac, master, sfxBus, bgmBus, convolver: conv, wetGain: wet, dryGain: dry, comp, analyser,
-      analyserConnected: false, reverbConnected: false, reverbGateTimer: 0,
-      lastAcTime: ac.currentTime, stallFrames: 0,
-    });
-    // 診断 HUD（diagOpen）が開いているときだけ Analyser を経由して destination へ接続する
-    syncAnalyserConnection(diagOpen);
-    audioIdleSuspended = false;
-    for (let i = 0; i < audioState.total; i++) {
-      if (audioState.rawPcm[i]) audioState.buffers[i] = pcmToAudioBuffer(ac, audioState.rawPcm[i]);
-    }
-    if (audioState.buffers[SND_REVERB_IR]) conv.buffer = audioState.buffers[SND_REVERB_IR];
-    // 再生成前にジムノペディ再生中だった場合は新しい bgmBus へ再接続して直前小節から自動再開
-    if (wasBgmPlaying && resumeBar > 0) {
-      const nextPlayer = ensureGymPlayer();
-      if (nextPlayer) {
-        gymStarting = true;
-        syncBgmStopButton();
-        nextPlayer.seekToBar(resumeBar);
-        nextPlayer.play().then(() => {
-          gymStarting = false;
-          syncBgmStopButton();
-        }, () => {
-          gymStarting = false;
-          syncBgmStopButton();
-        });
-      }
-    } else {
-      syncBgmStopButton();
-    }
-    if (!audioIdleSuspended && !audioState.muted) scheduleAudioIdleSuspend();
-  }
-
-  // フェーズ7 P7-4：無音時の AudioContext 自動休止（10秒）と復帰の管理
-  function clearAudioIdleSuspendTimer() {
-    if (audioIdleSuspendTimer) {
-      clearTimeout(audioIdleSuspendTimer);
-      audioIdleSuspendTimer = 0;
-    }
-  }
-
-  function scheduleAudioIdleSuspend() {
-    clearAudioIdleSuspendTimer();
-    if (audioIdleSuspended) return;
-    audioIdleSuspendTimer = setTimeout(() => {
-      audioIdleSuspendTimer = 0;
-      tryAudioIdleSuspend();
-    }, audioIdleSuspendMs);
-  }
-
-  function tryAudioIdleSuspend() {
-    const appBusy = (wasmExports && typeof wasmExports.app_is_busy === 'function' && appHandle)
-      ? (wasmExports.app_is_busy(appHandle) | 0)
-      : 0;
-    if (!shouldIdleSuspendAudio({
-      muted: audioState.muted,
-      acState: audioState.ac ? audioState.ac.state : 'idle',
-      bgmPlaying: isGymnopediePlaying() || gymStarting,
-      diagOpen,
-      hidden: document.hidden,
-      alreadySuspended: audioIdleSuspended,
-      appBusy,
-    })) return;
-    closeSfxReverbGate();
-    audioIdleSuspended = true;
-    audioState.stallFrames = 0;
-    try {
-      const p = audioState.ac.suspend();
-      if (p && typeof p.catch === 'function') p.catch(() => { audioIdleSuspended = false; });
-    } catch (_) {
-      audioIdleSuspended = false;
-    }
-  }
-
-  // 連打時の不要なプロパティ代入を避けるため audioSession.type の設定は初回のみ行う
-  let audioSessionTypeConfigured = false;
-
-  function ensureAudio() {
-    try {
-      if (!audioSessionTypeConfigured && navigator.audioSession) {
-        navigator.audioSession.type = 'playback';
-        audioSessionTypeConfigured = true;
-      }
-    } catch (_) {}
-    if (!audioState.unlockedWav) {
-      audioState.unlockedWav = true;
-      try {
-        // Safari 無音スイッチ回避用の極小無音 WAV 覚醒
-        const a = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
-        a.volume = 0.001; a.play().catch(() => {});
-      } catch (_) {}
-    }
-    if (!audioState.ac || audioState.ac.state === 'closed') {
-      buildAudioGraph();
-    }
-    if (audioState.ac && !audioState.muted && (audioState.ac.state === 'suspended' || audioState.ac.state === 'interrupted')) {
-      // フェーズ7 P7-4：アイドル休止・ミュート休止・バックグラウンド休止から即時復帰
-      // フェーズ10：iPadOS の Audio Session 'interrupted' 状態にも対応
-      if (muteSuspendTimer) {
-        clearTimeout(muteSuspendTimer);
-        muteSuspendTimer = 0;
-      }
-      audioIdleSuspended = false;
-      audioState.lastAcTime = -1;
-      audioState.stallFrames = 0;
-      audioState.ac.resume().catch(() => {});
-    } else if (audioState.ac && !audioState.muted && audioState.ac.state === 'running') {
-      audioIdleSuspended = false;
-    }
-    // 復帰時・操作時にアイドル休止タイマーを張り直す
-    if (audioState.ac && !audioState.muted) scheduleAudioIdleSuspend();
-  }
-
-  function updateAudioPeak() {
-    if (!audioState.analyser || !audioState.ac) return;
-    // running のまま currentTime が進まないブラウザスタックを検知し安全に再生成
-    // フェーズ7 P7-4：アイドル休止で意図的に停止中はスタル検出を必ずスキップする
-    if (audioState.ac.state === 'running' && !audioIdleSuspended) {
-      const ct = audioState.ac.currentTime;
-      if (Math.abs(ct - audioState.lastAcTime) < 1e-6) {
-        audioState.stallFrames++;
-        if (audioState.stallFrames > 90 && interacted && !audioState.muted) {
-          buildAudioGraph();
-          audioState.ac?.resume?.().catch(() => {});
-          return;
-        }
-      } else {
-        audioState.lastAcTime = ct;
-        audioState.stallFrames = 0;
-      }
-    }
-    if (!diagOpen) return;
-    audioState.analyser.getFloatTimeDomainData(audioState.analyserBuf);
-    let pk = 0;
-    for (let i = 0; i < audioState.analyserBuf.length; i++) {
-      const a = Math.abs(audioState.analyserBuf[i]);
-      if (a > pk) pk = a;
-    }
-    audioState.peak = Math.max(pk, audioState.peak * 0.92);
-  }
-
-  function fireSfxNow(id, gain, pan, pitch, delaySec) {
-    if (audioState.muted || !audioState.ac || audioState.ac.state !== 'running') return;
-    // フェーズ7 P7-4：SFX 発音時はアイドル休止を解除しタイマーを張り直す
-    audioIdleSuspended = false;
-    scheduleAudioIdleSuspend();
-    const buf = audioState.buffers[id >>> 0];
-    if (!buf) return;
-    try {
-      const src = audioState.ac.createBufferSource();
-      src.buffer = buf;
-      src.playbackRate.value = Math.max(0.5, Math.min(2.0, pitch || 1.0));
-      const g = audioState.ac.createGain(); g.gain.value = gain || 0.8;
-      src.connect(g);
-      if (typeof audioState.ac.createStereoPanner === 'function') {
-        const p = audioState.ac.createStereoPanner();
-        p.pan.value = Math.max(-1, Math.min(1, pan || 0));
-        g.connect(p); p.connect(audioState.sfxBus);
-      } else {
-        g.connect(audioState.sfxBus);
-      }
-      const when = delaySec > 0 ? audioState.ac.currentTime + delaySec : 0;
-      src.start(when);
-    } catch (_) {}
-  }
-
-  // テスト・検証用：直近の AudioHost.sfx 発火 ID 履歴（最大 400 件・リング）
-  const sfxHistory = [];
-  function recordSfxHistory(id) {
-    if (sfxHistory.length >= 400) sfxHistory.shift();
-    sfxHistory.push(id >>> 0);
-  }
-
-  function playSfx(id, gain, pan, pitch, delaySec = 0) {
-    if (audioState.muted) return;
-    if (!audioState.ac) ensureAudio();
-    if (!audioState.ac) return;
-    // フェーズ10：SFX 発火時だけ ConvolverNode を接続し、600ms 無発火で自動切断する
-    openSfxReverbGate();
-    // 初回クリック時の resume() 完了を待って確実に1音目から発音する！
-    if (audioState.ac.state === 'suspended' || audioState.ac.state === 'interrupted') {
-      audioIdleSuspended = false;
-      audioState.lastAcTime = -1;
-      audioState.stallFrames = 0;
-      audioState.ac.resume().then(() => fireSfxNow(id, gain, pan, pitch, delaySec)).catch(() => {});
-      return;
-    }
-    fireSfxNow(id, gain, pan, pitch, delaySec);
-  }
-
-  function storePcm(id, f32) {
-    const idx = id >>> 0;
-    if (idx >= audioState.total || audioState.rawPcm[idx]) return;
-    audioState.rawPcm[idx] = f32;
-    audioState.ready++;
-    if (audioState.ac) {
-      audioState.buffers[idx] = pcmToAudioBuffer(audioState.ac, f32);
-      if (idx === SND_REVERB_IR && audioState.convolver) audioState.convolver.buffer = audioState.buffers[SND_REVERB_IR];
-    }
-  }
-
-  function startWorkerAudio(wasmBytes) {
-    const fallback = () => {
-      let i = 0;
-      const step = () => {
-        if (i >= audioState.total) return;
-        if (!audioState.rawPcm[i] && wasmExports?.app_sound) wasmExports.app_sound(i);
-        i++; setTimeout(step, 10);
-      };
-      setTimeout(step, 20);
-    };
-    if (typeof Worker !== 'function') { fallback(); return; }
-    const src = `self.onmessage = async (e) => { try {
-      let mem = null; const noop = () => 0;
-      const env = { gl_program:noop, gl_use:noop, gl_floats:noop, gl_bind:noop, gl_mesh:noop, gl_draw:noop,
-        gl_image:noop, gl_table:noop, gl_target:noop, gl_bake_target:noop, gl_bake_mips:noop, gl_free:noop, gl_into:noop, gl_resolve:noop, gl_state:noop, gl_full:noop,
-        host_sfx:noop, host_layer:noop, host_status:noop,
-        host_pcm(id, ptr, len) {
-          const copy = new Float32Array(new Float32Array(mem.buffer, (ptr >>> 0), len >>> 0));
-          self.postMessage({ t:'pcm', id:id>>>0, b:copy.buffer }, [copy.buffer]);
-        }
-      };
-      const { instance } = await WebAssembly.instantiate(e.data, { env });
-      const ex = instance.exports; mem = ex.memory;
-      if (ex.__wasm_call_ctors) ex.__wasm_call_ctors();
-      const tot = ex.app_sound_count ? (ex.app_sound_count() >>> 0) : ${TOTAL_SOUNDS};
-      for (let i = 0; i < tot; i++) ex.app_sound(i);
-      self.postMessage({ t:'done' });
-    } catch (err) { self.postMessage({ t:'err' }); } };`;
-    try {
-      const url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
-      const w = new Worker(url);
-      w.onmessage = (ev) => {
-        if (ev.data.t === 'pcm') storePcm(ev.data.id, new Float32Array(ev.data.b));
-        else { w.terminate(); URL.revokeObjectURL(url); if (ev.data.t === 'err') fallback(); }
-      };
-      w.onerror = () => { w.terminate(); URL.revokeObjectURL(url); fallback(); };
-      const copy = wasmBytes.slice(0);
-      w.postMessage(copy, [copy.buffer]);
-    } catch (_) { fallback(); }
-  }
-
-  const envImports = {
-    gl_program(vsPtr, vsLen, fsPtr, fsLen) {
-      if (!isGlReady()) return 0;
-      const vs = compileShader(gl.VERTEX_SHADER, readStr(vsPtr, vsLen));
-      const fs = compileShader(gl.FRAGMENT_SHADER, readStr(fsPtr, fsLen));
-      if (!vs || !fs) return 0;
-      const p = gl.createProgram();
-      gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
-      gl.deleteShader(vs); gl.deleteShader(fs);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-        recordError('Program link error:\n' + gl.getProgramInfoLog(p));
-        gl.deleteProgram(p); return 0;
-      }
-      const id = programs.length; programs.push(p);
-      const uMap = new Map();
-      const numU = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
-      for (let i = 0; i < numU; i++) {
-        const info = gl.getActiveUniform(p, i);
-        if (!info) continue;
-        const uname = info.name.replace(/\[0\]$/, '');
-        const isInt = info.type === gl.SAMPLER_2D || info.type === gl.INT || info.type === gl.BOOL;
-        uMap.set(uname, { loc: gl.getUniformLocation(p, uname), isInt });
-      }
-      uniformLocs.push(uMap);
-      return id;
-    },
-    gl_use(prog) { if (isGlReady() && programs[prog >>> 0]) gl.useProgram(programs[prog >>> 0]); },
-    gl_floats(prog, namePtr, nameLen, dataPtr, dataLen) {
-      if (!isGlReady()) return;
-      const pid = prog >>> 0, p = programs[pid]; if (!p) return;
-      const name = readStaticStr(namePtr, nameLen);
-      const cache = uniformLocs[pid];
-      let e = cache.get(name);
-      if (e === undefined) { e = { loc: gl.getUniformLocation(p, name), isInt: false }; cache.set(name, e); }
-      if (!e.loc) return;
-      const n = dataLen >>> 0, off = (dataPtr >>> 0) >> 2;
-      const arr = memF32().subarray(off, off + n);
-      if (e.isInt) { gl.uniform1i(e.loc, arr[0] | 0); return; }
-      if (n === 1) gl.uniform1f(e.loc, arr[0]);
-      else if (n === 2) gl.uniform2fv(e.loc, arr);
-      else if (n === 3) gl.uniform3fv(e.loc, arr);
-      else if (n === 4) gl.uniform4fv(e.loc, arr);
-      else if (n === 16) gl.uniformMatrix4fv(e.loc, false, arr);
-      else if (n === 32) gl.uniform1fv(e.loc, arr);
-      else if (n === 112) gl.uniform4fv(e.loc, arr);
-    },
-    gl_bind(unit, texId) {
-      if (!isGlReady()) return;
-      gl.activeTexture(gl.TEXTURE0 + (unit >>> 0));
-      gl.bindTexture(gl.TEXTURE_2D, lookupTex(texId));
-    },
-    gl_mesh(vertsPtr, vertsLen, idxPtr, idxLen) {
-      if (!isGlReady()) return 0;
-      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-      const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-      gl.bufferData(gl.ARRAY_BUFFER, memF32().subarray((vertsPtr >>> 0) >> 2, ((vertsPtr >>> 0) >> 2) + (vertsLen >>> 0)), gl.STATIC_DRAW);
-      const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, memU32().subarray((idxPtr >>> 0) >> 2, ((idxPtr >>> 0) >> 2) + (idxLen >>> 0)), gl.STATIC_DRAW);
-      const stride = 14 * 4;
-      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
-      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
-      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, stride, 24);
-      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 3, gl.FLOAT, false, stride, 32);
-      gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, stride, 44);
-      gl.bindVertexArray(null);
-      const id = meshes.length; meshes.push({ vao, vbo, ibo, count: idxLen >>> 0 });
-      return id;
-    },
-    gl_draw(meshId, instCount) {
-      if (!isGlReady()) return;
-      const m = meshes[meshId >>> 0]; if (!m) return;
-      gl.bindVertexArray(m.vao);
-      const ic = instCount >>> 0;
-      if (ic > 1) gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0, ic);
-      else gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
-      drawCalls++;
-    },
-    gl_image(texId, w, h, fmt, pxPtr, pxLen) {
-      if (!isGlReady()) return 0;
-      const tw = w >>> 0, th = h >>> 0;
-      const bytes = memU8().subarray(pxPtr >>> 0, (pxPtr >>> 0) + (pxLen >>> 0));
-      let id = texId >>> 0, tex = id > 0 ? textures[id] : null;
-      const isNew = !tex;
-      if (isNew) { tex = gl.createTexture(); id = textures.length; textures.push(tex); }
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      if (isNew) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-      else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, tw, th, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      const wrap = (fmt >>> 0) === 0 ? gl.REPEAT : gl.CLAMP_TO_EDGE;
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
-      // タイプ用紙テクスチャ（1024x1024 RGBA8・bake_paper_tex）だけモバイル時も 4x を許可する
-      const aniso = (isMobile && tw === 1024 && th === 1024 && (fmt >>> 0) === 1) ? anisoPaper : anisoStatic;
-      if (extAniso && aniso > 1) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
-      return id;
-    },
-    // GPU 事前ベイク用カラー専用 FBO ターゲット（kind: 0=HDR env LUT / 1=RGBA8 desk / 2=RGBA8 wood REPEAT）
-    gl_bake_target(w, h, kind) {
-      if (!isGlReady()) return 0;
-      const tw = Math.max(1, w >>> 0), th = Math.max(1, h >>> 0), k = kind >>> 0;
-      const fbo = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      let colorTex = null;
-      let ok = false;
-      let fmtName = '';
-      if (k === 0) {
-        // HDR カラー専用（env LUT）：R11F_G11F_B10F → RGBA16F → RGBA8
-        const cands = [];
-        if (extColorFloat) cands.push({ name: 'R11F_G11F_B10F', fmt: gl.R11F_G11F_B10F, texFmt: gl.RGB, type: gl.UNSIGNED_INT_10F_11F_11F_REV });
-        if (hdrColorSupported) cands.push({ name: 'RGBA16F', fmt: gl.RGBA16F, texFmt: gl.RGBA, type: gl.HALF_FLOAT });
-        cands.push({ name: 'RGBA8', fmt: gl.RGBA8, texFmt: gl.RGBA, type: gl.UNSIGNED_BYTE });
-        for (const c of cands) {
-          if (colorTex) { gl.deleteTexture(colorTex); colorTex = null; }
-          colorTex = gl.createTexture();
-          gl.bindTexture(gl.TEXTURE_2D, colorTex);
-          gl.texImage2D(gl.TEXTURE_2D, 0, c.fmt, tw, th, 0, c.texFmt, c.type, null);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
-          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) { ok = true; fmtName = c.name; break; }
-        }
-      } else {
-        // RGBA8 カラー専用（k=1: desk alb/nrm CLAMP / k=2: wood REPEAT）
-        colorTex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, colorTex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-        const wrap = (k === 2) ? gl.REPEAT : gl.CLAMP_TO_EDGE;
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
-        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) { ok = true; fmtName = 'RGBA8'; }
-      }
-      if (!ok) {
-        if (colorTex) gl.deleteTexture(colorTex);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.deleteFramebuffer(fbo);
-        recordError('Bake framebuffer incomplete (kind=' + k + ')');
-        return 0;
-      }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      const id = targets.length;
-      targets.push({ fbo, colorTex, depthTex: null, colorRb: null, depthRb: null, w: tw, h: th, kind: 16 + k, hdrFmt: fmtName });
-      return id;
-    },
-    gl_bake_mips(targetId) {
-      if (!isGlReady()) return;
-      const t = targets[targetId >>> 0];
-      if (!t || !t.colorTex) return;
-      gl.bindTexture(gl.TEXTURE_2D, t.colorTex);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      const aniso = (t.kind === 18) ? anisoStatic : 0;
-      if (extAniso && aniso > 1) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
-    },
-    gl_table() { return 0; },
-    gl_target(w, h, kind) {
-      if (!isGlReady()) return 0;
-      const tw = Math.max(1, w >>> 0), th = Math.max(1, h >>> 0), k = kind >>> 0;
-      const fbo = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      let colorTex = null, depthTex = null, colorRb = null, depthRb = null;
-
-      const clearAttachments = () => {
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, null, 0);
-        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, null);
-        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
-        if (colorTex) { gl.deleteTexture(colorTex); colorTex = null; }
-        if (depthTex) { gl.deleteTexture(depthTex); depthTex = null; }
-        if (colorRb) { gl.deleteRenderbuffer(colorRb); colorRb = null; }
-        if (depthRb) { gl.deleteRenderbuffer(depthRb); depthRb = null; }
-      };
-
-      let ok = false;
-      let lastSt = 0;
-
-      if (k === 0) {
-        // シャドウマップ：DEPTH_COMPONENT24 → DEPTH_COMPONENT16 フォールバック
-        const depthCands = [
-          { ifmt: gl.DEPTH_COMPONENT24, type: gl.UNSIGNED_INT },
-          { ifmt: gl.DEPTH_COMPONENT16, type: gl.UNSIGNED_SHORT },
-        ];
-        for (const dc of depthCands) {
-          clearAttachments();
-          depthTex = gl.createTexture();
-          gl.bindTexture(gl.TEXTURE_2D, depthTex);
-          gl.texImage2D(gl.TEXTURE_2D, 0, dc.ifmt, tw, th, 0, gl.DEPTH_COMPONENT, dc.type, null);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
-          gl.drawBuffers([gl.NONE]);
-          gl.readBuffer(gl.NONE);
-          lastSt = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-          if (lastSt === gl.FRAMEBUFFER_COMPLETE) { ok = true; break; }
-        }
-      } else if (k === 1) {
-        // MSAA メインターゲット：R11F_G11F_B10F (maxSamples→2→0) → RGBA16F → RGBA8 段階フォールバック
-        // 32bit HDR（帯域半分・LINEAR 標準対応）を最優先し、失敗時は従来どおり RGBA16F → RGBA8 へ落とす
-        const cands = [];
-        const addForFmt = (name, isHdr, fmt, texFmt, type, linearAlways) => {
-          const sList = [];
-          if (maxSamples >= 4) sList.push(4);
-          if (maxSamples >= 2) sList.push(2);
-          sList.push(0);
-          for (const samples of sList) cands.push({ name, isHdr, fmt, texFmt, type, linearAlways, samples });
-        };
-        if (extColorFloat) addForFmt('R11F_G11F_B10F', true, gl.R11F_G11F_B10F, gl.RGB, gl.UNSIGNED_INT_10F_11F_11F_REV, true);
-        if (hdrColorSupported) addForFmt('RGBA16F', true, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, false);
-        addForFmt('RGBA8', false, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, false);
-
-        for (const c of cands) {
-          clearAttachments();
-          if (c.samples >= 2) {
-            colorRb = gl.createRenderbuffer();
-            gl.bindRenderbuffer(gl.RENDERBUFFER, colorRb);
-            gl.renderbufferStorageMultisample(gl.RENDERBUFFER, c.samples, c.fmt, tw, th);
-            gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colorRb);
-            depthRb = gl.createRenderbuffer();
-            gl.bindRenderbuffer(gl.RENDERBUFFER, depthRb);
-            gl.renderbufferStorageMultisample(gl.RENDERBUFFER, c.samples, gl.DEPTH_COMPONENT24, tw, th);
-            gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
-          } else {
-            const flt = (c.isHdr && !c.linearAlways && !halfLinear && !floatLinear) ? gl.NEAREST : gl.LINEAR;
-            colorTex = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, colorTex);
-            gl.texImage2D(gl.TEXTURE_2D, 0, c.fmt, tw, th, 0, c.texFmt, c.type, null);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, flt);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, flt);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
-            depthTex = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, depthTex);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, tw, th, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
-          }
-          lastSt = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-          if (lastSt === gl.FRAMEBUFFER_COMPLETE) {
-            if (!c.isHdr) hdrColorSupported = false;
-            activeSamples = c.samples;
-            activeHdrFmt = c.name;
-            ok = true;
-            break;
-          }
-        }
-      } else {
-        // Resolved (k===2) / Bloom (k===3)：R11F_G11F_B10F → RGBA16F → RGBA8 フォールバック
-        const fmtCands = [];
-        if (extColorFloat) {
-          fmtCands.push({
-            name: 'R11F_G11F_B10F', isHdr: true, fmt: gl.R11F_G11F_B10F, texFmt: gl.RGB,
-            type: gl.UNSIGNED_INT_10F_11F_11F_REV, linearAlways: true,
-          });
-        }
-        if (hdrColorSupported) {
-          fmtCands.push({ name: 'RGBA16F', isHdr: true, fmt: gl.RGBA16F, texFmt: gl.RGBA, type: gl.HALF_FLOAT, linearAlways: false });
-        }
-        fmtCands.push({ name: 'RGBA8', isHdr: false, fmt: gl.RGBA8, texFmt: gl.RGBA, type: gl.UNSIGNED_BYTE, linearAlways: false });
-        for (const c of fmtCands) {
-          clearAttachments();
-          const flt = (c.isHdr && !c.linearAlways && !halfLinear && !floatLinear) ? gl.NEAREST : gl.LINEAR;
-          colorTex = gl.createTexture();
-          gl.bindTexture(gl.TEXTURE_2D, colorTex);
-          gl.texImage2D(gl.TEXTURE_2D, 0, c.fmt, tw, th, 0, c.texFmt, c.type, null);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, flt);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, flt);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
-          if (k === 2) {
-            depthTex = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, depthTex);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, tw, th, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
-          }
-          lastSt = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-          if (lastSt === gl.FRAMEBUFFER_COMPLETE) {
-            if (!c.isHdr) { hdrColorSupported = false; activeHdrFmt = 'RGBA8'; } else { activeHdrFmt = c.name; }
-            ok = true;
-            break;
-          }
-        }
-      }
-      if (!ok && isGlReady()) {
-        recordError('Framebuffer incomplete (kind=' + k + ', status=0x' + lastSt.toString(16) + ')');
-      }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      const id = targets.length; targets.push({ fbo, colorTex, depthTex, colorRb, depthRb, w: tw, h: th, kind: k });
-      return id;
-    },
-    gl_free(kind, id) {
-      if (!isGlReady()) return;
-      const k = kind >>> 0, i = id >>> 0;
-      if (k === 0 && targets[i]) {
-        const t = targets[i];
-        if (t.fbo) gl.deleteFramebuffer(t.fbo);
-        if (t.colorTex) gl.deleteTexture(t.colorTex);
-        if (t.depthTex) gl.deleteTexture(t.depthTex);
-        if (t.colorRb) gl.deleteRenderbuffer(t.colorRb);
-        if (t.depthRb) gl.deleteRenderbuffer(t.depthRb);
-        targets[i] = null;
-      } else if (k === 1 && textures[i]) {
-        // フェーズ7 P7-2：テクスチャハンドルの解放（描画リセット時など）
-        gl.deleteTexture(textures[i]);
-        textures[i] = null;
-      }
-    },
-    gl_into(targetId, w, h, clearFlags) {
-      if (!isGlReady()) return;
-      const t = (targetId >>> 0) === 0 ? null : targets[targetId >>> 0];
-      if (t && t.kind === 2) lastResolvedTarget = targetId >>> 0;
-      // 最終 Composite パス（既定フレームバッファへ描画）の開始：Tier 0/1 は深度を読まないため描画後に破棄する
-      if (!t) compositeInvalidateTarget = (qualityTier <= 1) ? lastResolvedTarget : 0;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null);
-      gl.viewport(0, 0, w >>> 0, h >>> 0);
-      let mask = 0;
-      if (clearFlags & 1) { gl.clearColor(0.05, 0.032, 0.018, 1.0); mask |= gl.COLOR_BUFFER_BIT; }
-      if (clearFlags & 2) { gl.depthMask(true); gl.clearDepth(1.0); mask |= gl.DEPTH_BUFFER_BIT; }
-      if (mask) gl.clear(mask);
-    },
-    gl_resolve(srcId, dstId, w, h, flags) {
-      if (!isGlReady()) return;
-      const s = targets[srcId >>> 0], d = targets[dstId >>> 0];
-      if (!s || !d) return;
-      const tw = w >>> 0, th = h >>> 0;
-      const withDepth = ((flags >>> 0) & 1) !== 0;
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.fbo);
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, d.fbo);
-      gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-      if (withDepth && (s.depthRb || s.depthTex)) gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-      if (s.colorRb) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
-      // Tier 1（深度 blit なし）の resolved 深度は Composite でも読まないため破棄し、TBDR の無駄な書き戻しを防ぐ
-      if (!withDepth && d.depthTex) gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-    },
-    gl_state(flags) {
-      if (!isGlReady()) return;
-      const f = flags >>> 0;
-      if (f & 1) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } else gl.disable(gl.DEPTH_TEST);
-      gl.depthMask((f & 2) !== 0);
-      if (f & 4) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
-      else gl.disable(gl.BLEND);
-      if (f & 16) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); } else gl.disable(gl.CULL_FACE);
-    },
-    gl_full() {
-      if (!isGlReady()) return;
-      gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); drawCalls++;
-      // Composite 描画後：Tier 0/1 の resolved 深度を破棄（次フレームで不要なタイル書き戻しを避ける）
-      if (compositeInvalidateTarget) {
-        const rid = compositeInvalidateTarget;
-        compositeInvalidateTarget = 0;
-        const rt = targets[rid];
-        if (rt && rt.depthTex && qualityTier <= 1) {
-          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, rt.fbo);
-          gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
-          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-        }
-      }
-    },
-    host_pcm(id, ptr, len) { storePcm(id >>> 0, new Float32Array(memF32().subarray((ptr >>> 0) >> 2, ((ptr >>> 0) >> 2) + (len >>> 0)))); },
-    host_sfx(id, gain, pan, pitch) { const sid = id >>> 0; recordSfxHistory(sid); playSfx(sid, gain, pan, pitch); },
-    host_layer() {},
-    host_status(kind, a) {
-      // 3D大判29丸キー／物理キーボード／古書・原稿束クリックの全イベントを統合処理！
-      if ((kind | 0) !== 1) return;
-      const idx = a | 0;
-      if (idx === 31) { openCourseSheet(); return; }
-      if (idx === 32) { openKarteSheet('summary'); return; }
-      const IDX_CHAR = [
-        'Q','W','E','R','T','Y','U','I','O','P',
-        'A','S','D','F','G','H','J','K','L','',
-        'Z','X','C','V','B','N','M','',''
-      ];
-      if (idx === 19) {
-        typedBuffer = typedBuffer.slice(0, -1);
-      } else if (idx === 30) {
-        // 密着配置した右側印刷機のクランクハンドルを直接クリック → スキップ＆次の単語を印刷口（一番上）へ印字！
-        advancePrompt(true);
-        return;
-      } else if (idx === 28 || idx === 29) {
-        submitCurrentInput();
-        return;
-      } else if (idx === 27) {
-        typedBuffer = (typedBuffer + ' ').slice(0, 22);
-      } else if (idx >= 0 && idx < IDX_CHAR.length && IDX_CHAR[idx]) {
-        typedBuffer = (typedBuffer + IDX_CHAR[idx]).slice(0, 22);
-      } else {
-        return;
-      }
-      // フェーズ7 P7-5：通常入力は現在行帯域の部分更新＋400ms 保存デバウンス
-      markPaperPartialDirty();
-      if (isPracticing) scheduleSaveSessionSnapshot(400);
-    },
-  };
+  // FFI 契約 v1: WebGL2 / Audio 共通ホストインポート合成
+  const envImports = Object.assign({}, webglBridge.imports, audioBridge.imports);
 
   // --- さくらレンタルサーバー（PHP + SQLite3）ハイブリッド同期クライアント ---
   // 生PINはJSメモリ上の sessionPlainPin のみに保持し、localStorage には絶対に保存しない
@@ -9127,6 +8140,7 @@
   }
 
   function advancePrompt(isSkip) {
+    if (typeof stopBsRepeat === 'function') stopBsRepeat();
     if (!isPracticing) return;
     if (quiz.finished) { startPractice(null, false); return; }
     // おまかせモード：スキップ確定時（初回未消化のみ）も 1 問消化として cursor を進め、クラウド同期を予約
@@ -9169,6 +8183,7 @@
     const normalized = typedBuffer.trim().replace(/\s+/g, ' ');
     const answer = normalized.toUpperCase();
     typedBuffer = '';
+    if (typeof stopBsRepeat === 'function') stopBsRepeat();
 
     // 待機モード中は自由に試し打ち＆空ENTER連打でも物理紙送りと完全同期して全文字が上へ移動！
     if (!isPracticing) {
@@ -9352,6 +8367,7 @@
 
   function finishSession() {
     quiz.finished = true;
+    if (typeof stopBsRepeat === 'function') stopBsRepeat();
     // 書斎俯瞰へ滑らかにズームアウトして、伸びた紙＆ロール紙の全体像＋右下メニューを復帰
     stopPractice();
     const durMs = Math.max(1000, performance.now() - quiz.startedAt);
@@ -9536,6 +8552,7 @@
     if (wasAnyOpen) lastSheetClosePerf = performance.now();
     // フェーズ12：シート開閉で覗き込みドラッグを確実に定位置復帰
     resetPeekTilt();
+    if (typeof stopBsRepeat === 'function') stopBsRepeat();
     // フェーズ7 P7-3：モーダルを閉じた瞬間に 3D 描画ループを確実に復帰させる
     wakeLoop(true);
   }
@@ -9967,7 +8984,7 @@
     syncSimpleModeButtons(simpleMode, btnSimple, btnSimplePlay);
     syncLowercaseModeButtons(lowercaseMode, btnCase);
     syncMuteButton();
-    if (btnDiag) btnDiag.setAttribute('aria-pressed', diagOpen ? 'true' : 'false');
+    if (btnDiag) btnDiag.setAttribute('aria-pressed', diagHud.isOpen() ? 'true' : 'false');
     applyClassroomUiMode(isClassroomLoggedIn);
     if (sheetSettings) sheetSettings.classList.add('open');
     wakeLoop(true);
@@ -10544,78 +9561,208 @@
   btnFullscreenPlay?.addEventListener('click', () => { toggleFullscreen(); });
   document.addEventListener('fullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(true); });
   document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(true); });
-  const onOrientationReset = () => { gyroBaseQuat = null; pendingGyroEvent = null; scheduleSyncSize(); };
+  const onOrientationReset = () => { gyroBridge.resetBase(); scheduleSyncSize(); };
   window.addEventListener('orientationchange', onOrientationReset);
   try { screen.orientation?.addEventListener?.('change', onOrientationReset); } catch (_) {}
   window.visualViewport?.addEventListener('resize', () => { scheduleSyncSize(); });
   window.addEventListener('pointerup', () => releaseSheetClickGuardOnPointerEnd());
   window.addEventListener('pointercancel', () => releaseSheetClickGuardOnPointerEnd());
 
+  // --- Blood3DHost.drs 適応品質・学習キャッシュ（共有端末は storageEnabled: false で完全隔離） ---
+  const PERF_STORAGE_KEY = 'gakusyu-app19-perf-v1';
+  const APP19_DRS_TIERS = [
+    {
+      tier: 2,
+      scaleMin: 0.88,
+      scaleMax: 1.00,
+      entryScale: 1.00,
+      scaleSteps: [1.00, 0.88],
+      slowFloorMs: 38.0,
+      slowMultiplier: 1.35,
+      heavyMs: 38.0,
+      severeMs: 52.0,
+      fastMultiplier: 1.25,
+      fastFloorMs: 28.0,
+      want30: false,
+      allowCap30: false,
+      isStrongLimit: false,
+    },
+    {
+      tier: 1,
+      scaleMin: 0.78,
+      scaleMax: 0.88,
+      entryScale: 0.88,
+      scaleSteps: [0.88, 0.78],
+      slowFloorMs: 38.0,
+      slowMultiplier: 1.35,
+      heavyMs: 38.0,
+      severeMs: 52.0,
+      fastMultiplier: 1.25,
+      fastFloorMs: 28.0,
+      want30: false,
+      allowCap30: false,
+      isStrongLimit: false,
+    },
+    {
+      tier: 0,
+      scaleMin: 0.70,
+      scaleMax: 0.70,
+      entryScale: 0.70,
+      scaleSteps: [0.70],
+      slowFloorMs: 38.0,
+      slowMultiplier: 1.35,
+      heavyMs: 38.0,
+      severeMs: 52.0,
+      fastMultiplier: 1.25,
+      fastFloorMs: 28.0,
+      want30: false,
+      allowCap30: true,
+      isStrongLimit: true,
+    },
+  ];
+
+  function stepFromDrsState(st) {
+    if (!st) return 4;
+    if (st.tier >= 2) return st.renderScale >= 0.94 ? 4 : 3;
+    if (st.tier === 1) return st.renderScale >= 0.83 ? 2 : 1;
+    return 0;
+  }
+
+  function mapDrsTransitionReason(reason) {
+    if (!reason) return 'unknown';
+    if (reason.indexOf('demote') === 0 || reason === 'perfCap30') return 'drop';
+    if (reason.indexOf('idle_step_up') === 0) return 'idle_step_up';
+    if (reason.indexOf('recover') === 0 || reason === 'cap30_recover') return 'recover';
+    return reason;
+  }
+
   let outW = 1, outH = 1, renW = 1, renH = 1, renderScale = 1.0;
-  // フェーズ10：自動 3 段階品質ティア＆適応解像度エンジンの状態（?tier= / ?maxPx= / ?diag= / ?audioIdleMs= 対応）
-  const initTierInfo = resolveInitialQualityTier(urlParamsInit.get('tier'));
-  let qualityTier = initTierInfo.tier;
-  let tierLocked = initTierInfo.locked;
-  let scaleLocked = false;
-  let adaptiveStep = adaptiveStepForTier(qualityTier);
-  let adaptiveSkipFrames = ADAPTIVE_SKIP_FRAMES;
-  let maxMobileOutPixels = resolveMaxMobileOutPixels(urlParamsInit.get('maxPx'));
-  let displayIntervalMs = 16.67;
-  let expectedMs = computeExpectedFrameMs(displayIntervalMs);
+  let appliedDpr = 1, baseDpr = 1;
+  let qualityTier = 2;
+  let lastObservedStep = 4;
+  let lastMeasuredMs = 16.67;
+  let maxMobileOutPixels = hostWebgl.resolveMaxMobileOutPixels(isMobile, urlParamsInit.get('maxPx'));
   let lastRafTs = 0;
-  let frameCounter = 0;
-  let diagHudImmediate = true;
   let sizeDirty = true;
   let lastDevicePixelRatio = window.devicePixelRatio || 1;
   let lastTs = 0, lastDrawTs = 0, fpsEma = 60, cpuMs = 0, worstFrameMs = 16.7, resting = false, viewMode = 0;
   // ?diag=1 は検証用に起動時から診断 HUD を表示し、練習開始時も閉じない
   const urlDiagInitial = urlParamsInit.get('diag') === '1';
-  let diagOpen = urlDiagInitial;
   let lastInputTs = performance.now();
   let targetFps = 60;
   let prevTargetFps = 60;
   let rafId = 0;
-  let muteSuspendTimer = 0;
-  let interacted = false, prevInteracted = false, slowStreak = 0, fastStreak = 0, recoverCooldown = 0, recoverBackoff = ADAPTIVE_RECOVER_BASE;
-  // 静止・スリープ後の 1 段試し戻しを許可するフラグ（降格またはユーザー操作で立てる）
-  let idleStepUpArmed = false;
-  // 待機放置昇格のフラッピング防止バックオフ・起算時刻群（HUD 表示中・ジャイロ手持ち中も対象）
-  let recentAdaptiveDropCount = 0;
-  let lastAdaptiveSlowPerf = 0;
-  let lastIdleStepUpPerf = 0;
-  let lastDropPerf = 0;
+  let interacted = false, prevInteracted = false;
   let lastSheetClosePerf = 0;
   let lastPracticeStopPerf = 0;
   let lastVisiblePerf = 0;
   // フェーズ7 P7-3：rAF 完全スリープ状態と復帰管理・リサイズデバウンス
   let loopSleeping = false;
   let loopStarted = false;
-  // 静止継続・スリープ継続の計測用（performance.now）。降格バックオフの自動リセットに使う
-  let loopSleepStartPerf = 0;
-  let restingSincePerf = 0;
   let idleStepUpTimerId = null;
   let syncSizeCssW = 0, syncSizeCssH = 0;
   let syncSizeDebounceTimer = 0;
   let lastSimpleStackedViewport = null;
-  // WASM 側へ app_resize を実際に適用済みか（未適用の間は早期 return / デバウンスを行わない）
+  // WASM 側へ app_apply_view_config / app_resize を実際に適用済みか（未適用の間は早期 return / デバウンスを行わない）
   let wasmResizeApplied = false;
   const VIEW_NAMES = ['視点: 俯瞰', '視点: 斜め', '視点: キー', '視点: 印刷機', '視点: ランプ', '視点: 練習', '視点: 紙ズーム'];
-  if (diagOpen) {
-    diagEl.classList.add('open');
-    btnDiag.setAttribute('aria-pressed', 'true');
+
+  const drs = hostDrs.createDrsController({
+    tiers: APP19_DRS_TIERS,
+    isMobile,
+    desktopTierDemote: true,
+    storageEnabled: !isSharedDevice,
+    storageKey: PERF_STORAGE_KEY,
+    storageVersion: 1,
+    initialSkipFrames: ADAPTIVE_SKIP_FRAMES,
+    resizeSkipFrames: ADAPTIVE_SKIP_FRAMES,
+    wakeSkipFrames: ADAPTIVE_SKIP_FRAMES,
+    onStateChange: (st, reason) => {
+      qualityTier = st.tier;
+      renderScale = st.renderScale;
+      sizeDirty = true;
+      const nextStep = stepFromDrsState(st);
+      if (autotestMonitor && nextStep !== lastObservedStep) {
+        autotestMonitor.onTransition(lastObservedStep, nextStep, mapDrsTransitionReason(reason), lastMeasuredMs);
+      }
+      lastObservedStep = nextStep;
+    },
+  });
+  {
+    const initSt = drs.initFromCache({
+      tier: urlParamsInit.get('tier'),
+      scale: urlParamsInit.get('scale'),
+      mobile: urlParamsInit.get('mobile'),
+    });
+    qualityTier = initSt.tier;
+    renderScale = initSt.renderScale;
+    lastObservedStep = stepFromDrsState(initSt);
   }
+
+  // Blood3DHost.diag 診断 HUD（6F 間引き描画・トグル時 AnalyserNode オンデマンド接続）
+  const diagHud = hostDiag.createDiagHud({
+    panelEl: diagEl,
+    textEl: diagText,
+    toggleBtn: btnDiag,
+    initialOpen: urlDiagInitial,
+    updateEvery: 6,
+    onToggle: (open) => {
+      audioBridge.syncAnalyser(open);
+    },
+    getSnapshot: () => {
+      const ds = drs.getState();
+      const gs = webglBridge.getStats();
+      return {
+        fps: fpsEma,
+        worstMs: worstFrameMs,
+        cpuMs,
+        renW,
+        renH,
+        outW,
+        outH,
+        renderScale: ds.renderScale,
+        qualityTier: ds.tier,
+        tierLocked: ds.tierLocked,
+        isMobile,
+        targetFps,
+        perfCap30: ds.perfCap30,
+        expectedMs: ds.expectedMs,
+        activeHdrFmt: gs.activeHdrFmt,
+        activeSamples: ds.tier === 0 ? 1 : gs.activeSamples,
+        drawCalls: gs.drawCalls,
+        appliedDpr,
+        baseDpr,
+        resting,
+        loopSleeping,
+        audioReady: audioState.ready,
+        audioTotal: audioState.total,
+        audioState: audioState.ac?.state || 'idle',
+        audioPeak: audioState.peak,
+        errorCount: errors.length,
+      };
+    },
+    getExtraLines: () => {
+      const syncDiagLine = (syncState === 'offline' && lastSyncError && lastSyncError.code)
+        ? `SYNC: ${syncState} (${lastSyncError.code}, dirty:${dirtyWordIds.size})`
+        : `SYNC: ${syncState} (dirty:${dirtyWordIds.size})`;
+      const gSt = (typeof gyroBridge !== 'undefined' && gyroBridge) ? gyroBridge.getState() : { permissionState: 'idle' };
+      return [
+        syncDiagLine,
+        `GYRO: ${hostGyro.formatGyroDiagState(gSt.permissionState)}`,
+      ];
+    },
+  });
 
   // フェーズ10〜14：FBO 再生成・品質ティア変更・カメラ遷移・可視復帰後はスパイクフレームを判定から除外する
   function markAdaptiveSkipFrames(count) {
     const n = (typeof count === 'number' && Number.isFinite(count) && count > 0)
       ? Math.round(count)
       : ADAPTIVE_SKIP_FRAMES;
-    adaptiveSkipFrames = Math.max(adaptiveSkipFrames, n);
+    drs.markSkipFrames(n);
   }
-  // カメラ遷移時の負荷スパイクを広く保護し、持ち越していた slowStreak もクリアする
+  // カメラ遷移時の負荷スパイクを広く保護する
   function markAdaptiveCameraTransition(frames = ADAPTIVE_CAMERA_SKIP_FRAMES) {
     markAdaptiveSkipFrames(frames);
-    slowStreak = 0;
   }
   function clearIdleStepUpTimer() {
     if (idleStepUpTimerId !== null) {
@@ -10623,47 +9770,28 @@
       idleStepUpTimerId = null;
     }
   }
-  // 一時的なスパイクで降格・バックオフが積み上がっても、静止やスリープで十分落ち着いたら
-  // 次の操作時にすぐ元の解像度へ復帰できるよう、待ち時間と減点を初期化する
-  function resetAdaptiveBackoffState() {
-    recoverCooldown = 0;
-    recoverBackoff = ADAPTIVE_RECOVER_BASE;
-    slowStreak = 0;
-  }
-  function adaptiveStepForTier(tier) {
-    if (tier >= 2) return 4;
-    if (tier === 1) return 2;
-    return 0;
-  }
-  // 品質ティアを即時適用（WASM 側の FBO 構成も同期して切り替える）
-  function applyQualityTier(tier) {
+  // 品質ティアを即時適用（次フレームまたは syncSize で app_apply_view_config により 1 回で反映）
+  function applyQualityTier(tier, lock) {
     const nt = Math.max(0, Math.min(2, Math.round(Number(tier) || 0)));
-    qualityTier = nt;
-    if (wasmExports && typeof wasmExports.app_set_quality_tier === 'function' && appHandle) {
-      wasmExports.app_set_quality_tier(appHandle, nt);
-    }
+    drs.setQualityTier(nt, lock);
+    const st = drs.getState();
+    qualityTier = st.tier;
+    renderScale = st.renderScale;
     sizeDirty = true;
     markAdaptiveSkipFrames();
   }
-  // 5 段階プロファイルの適用（Tier と renderScale を同時に切り替える）
-  function applyAdaptiveStep(step, reason, elapsedMs) {
-    const prevStep = adaptiveStep;
-    adaptiveStep = Math.max(0, Math.min(4, Math.round(Number(step) || 0)));
-    const prof = adaptiveProfileForStep(adaptiveStep);
-    if (qualityTier !== prof.tier) {
-      qualityTier = prof.tier;
-      if (wasmExports && typeof wasmExports.app_set_quality_tier === 'function' && appHandle) {
-        wasmExports.app_set_quality_tier(appHandle, prof.tier);
-      }
-    }
-    if (renderScale !== prof.scale) {
-      renderScale = prof.scale;
-      sizeDirty = true;
-    }
-    markAdaptiveSkipFrames();
-    if (autotestMonitor && adaptiveStep !== prevStep) {
-      autotestMonitor.onTransition(prevStep, adaptiveStep, reason || 'unknown', elapsedMs);
-    }
+  // 学習キャッシュと画質状態を初期状態（Tier 2 / scale 1.00 / cap30 解除）へ戻す
+  function resetPerfProfile() {
+    const st = drs.resetPerfProfile();
+    qualityTier = st.tier;
+    renderScale = st.renderScale;
+    lastObservedStep = stepFromDrsState(st);
+    sizeDirty = true;
+    syncSize(true);
+    wakeLoop(true);
+    if (diagHud.isOpen()) diagHud.render(null, null, true);
+    showToast('画質設定を初期状態に戻しました');
+    return st;
   }
 
   // フェーズ7 P7-3：スリープ中から即座に 1 フレーム目で再開する統一入口
@@ -10681,26 +9809,12 @@
     lastTs = 0;
     lastDrawTs = 0;
     if (wasSleeping) {
-      // スリープ復帰直後は無描画だった時間のズレを適応解像度の判定に乗せない
-      markAdaptiveSkipFrames();
-      restingSincePerf = 0;
-      const sleepIdleMs = loopSleepStartPerf ? (performance.now() - loopSleepStartPerf) : 0;
-      if (loopSleepStartPerf && shouldResetAdaptiveBackoffOnIdle(sleepIdleMs)) {
-        resetAdaptiveBackoffState();
-        // 十分な休止後は 1 段だけ試し戻す（armed は消費して無限昇格を防ぐ）
-        if (shouldTryIdleStepUp(adaptiveStep, scaleLocked, tierLocked, sleepIdleMs, idleStepUpArmed)) {
-          idleStepUpArmed = false;
-          lastIdleStepUpPerf = performance.now();
-          applyAdaptiveStep(Math.min(4, adaptiveStep + 1), 'idle_step_up');
-        }
-      }
-      loopSleepStartPerf = 0;
+      drs.wakeLoop(false, performance.now());
     }
     if (!rafId) rafId = requestAnimationFrame(loop);
   }
 
   // 静止フレーム（またはモーダル表示中の静止）で rAF を完全に止める
-  // （直接の GL コマンドは発行しない。保留中の用紙ミップだけはスリープ直前に 1 回確定させる）
   function enterLoopSleep() {
     flushPaperMipIfDirty();
     if (rafId) {
@@ -10708,21 +9822,16 @@
       rafId = 0;
     }
     loopSleeping = true;
-    loopSleepStartPerf = performance.now();
+    drs.enterSleep(performance.now());
+    const ds = drs.getState();
     // 省電力スリープを維持しつつ、降格中のままならバックオフ時間（3s→6s→12s）後に静かに 1 段だけ戻して 1 回再描画する
-    if (!benchActive && adaptiveStep < 4 && !scaleLocked && !tierLocked && idleStepUpTimerId === null) {
-      const stepUpDelayMs = (typeof computeIdleStepUpDelayMs === 'function')
-        ? computeIdleStepUpDelayMs(typeof recentAdaptiveDropCount === 'number' ? recentAdaptiveDropCount : 0)
-        : ADAPTIVE_IDLE_RESET_MS;
+    if (!benchActive && (stepFromDrsState(ds) < 4 || ds.perfCap30) && !ds.scaleLocked && !ds.tierLocked && idleStepUpTimerId === null) {
+      const stepUpDelayMs = hostDrs.computeIdleStepUpDelayMs(ds.recentDropCount);
       idleStepUpTimerId = setTimeout(() => {
         idleStepUpTimerId = null;
         if (!loopSleeping || document.hidden || benchActive) return;
-        if ((typeof isPracticing !== 'undefined' && isPracticing) || (typeof anySheetOpen === 'function' && anySheetOpen())) return;
-        if (adaptiveStep < 4 && !scaleLocked && !tierLocked) {
-          resetAdaptiveBackoffState();
-          if (typeof lastIdleStepUpPerf === 'number') lastIdleStepUpPerf = performance.now();
-          applyAdaptiveStep(Math.min(4, adaptiveStep + 1), 'idle_step_up');
-          idleStepUpArmed = false;
+        if (isPracticing || anySheetOpen()) return;
+        if (drs.tryIdleStepUp(performance.now(), { force: true, benchActive, hidden: document.hidden, isPracticing, sheetOpen: anySheetOpen() })) {
           wakeLoop(true);
         }
       }, stepUpDelayMs);
@@ -10730,10 +9839,11 @@
   }
 
   function markUserInput() {
-    lastInputTs = performance.now();
+    const nowPerf = performance.now();
+    lastInputTs = nowPerf;
     lastActivityAt = Date.now();
     targetFps = 60;
-    idleStepUpArmed = true;
+    drs.markUserInput(nowPerf);
     wakeLoop(false);
     if (isSharedDevice) scheduleSharedAutoLogoutTimer();
   }
@@ -10784,31 +9894,40 @@
   }
 
   function syncSize(forceImmediate) {
-    // WASM 準備完了前のリサイズイベント（visualViewport.resize / orientationchange）で
-    // JS 側サイズ変数や canvas が先行更新され、app_resize が永久にスキップされる事故を防ぐ
+    // WASM 準備完了前のリサイズイベントで JS サイズ変数・canvas が先行更新され app_apply_view_config がスキップされる事故を防ぐ
     if (!isGlReady() || !wasmExports || !appHandle) return;
-    // フェーズ10：sizeDirty キャッシュ（変化イベント時のみ同期し毎フレームのレイアウト読み取りを廃止）
-    if (!sizeDirty && wasmResizeApplied && !forceImmediate) return;
+    const ds = drs.getState();
+    const needApply = sizeDirty || ds.dirty;
+    if (!needApply && wasmResizeApplied && !forceImmediate) return;
     const cssW = Math.max(1, Math.round(window.innerWidth));
     const cssH = Math.max(1, Math.round(window.innerHeight));
-    // フェーズ10：モバイル／タブレットは画素数予算（既定 1.10M px）内へ実効 DPR を抑制、PC は従来どおり最大 2
-    const dpr = isMobile
-      ? Math.max(0.5, Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(maxMobileOutPixels / Math.max(1, cssW * cssH))))
-      : Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(1, Math.round(cssW * dpr));
-    const h = Math.max(1, Math.round(cssH * dpr));
-    const rw = Math.max(1, Math.round(w * renderScale));
-    const rh = Math.max(1, Math.round(h * renderScale));
+    const dims = hostWebgl.computeCanvasDimensions({
+      cssW,
+      cssH,
+      dpr: window.devicePixelRatio || 1,
+      isMobile,
+      maxMobileOutPixels,
+      renderScale: ds.renderScale,
+      outMatchesRender: true,
+    });
+    const w = dims.outW;
+    const h = dims.outH;
+    const rw = dims.renW;
+    const rh = dims.renH;
+    appliedDpr = dims.appliedDpr;
+    baseDpr = dims.baseDpr;
     sizeDirty = false;
-    if (wasmResizeApplied && w === outW && h === outH && rw === renW && rh === renH) return;
-    // フェーズ7 P7-3：幅不変＆高さ差分 80px 未満（スマホ URL バー伸縮等）は 150ms デバウンスで FBO 再生成を抑止
-    // （wasmResizeApplied が false の初回適用まではデバウンスせず即時適用する）
-    if (wasmResizeApplied && !forceImmediate && shouldDebounceSyncSize(syncSizeCssW, syncSizeCssH, cssW, cssH)) {
+    if (wasmResizeApplied && !ds.qualityDirty && w === outW && h === outH && rw === renW && rh === renH) {
+      drs.consumeDirty();
+      return;
+    }
+    // 幅不変＆高さ差分 80px 未満（スマホ URL バー伸縮等）は 150ms デバウンスで FBO 再生成を抑止
+    if (wasmResizeApplied && !forceImmediate && !ds.qualityDirty && hostDrs.shouldDebounceSyncSize(syncSizeCssW, syncSizeCssH, cssW, cssH, 80)) {
       if (!syncSizeDebounceTimer) {
         syncSizeDebounceTimer = setTimeout(() => {
           syncSizeDebounceTimer = 0;
           syncSize(true);
-        }, SYNC_SIZE_DEBOUNCE_MS);
+        }, hostDrs.DEFAULT_SYNC_SIZE_DEBOUNCE_MS);
       }
       return;
     }
@@ -10817,8 +9936,8 @@
       syncSizeDebounceTimer = 0;
     }
     outW = w; outH = h; renW = rw; renH = rh;
-    // リサイズ直後は診断 HUD の Res/Out を次フレームで即時同期する（6F 間引きを待たない）
-    diagHudImmediate = true;
+    qualityTier = ds.tier;
+    renderScale = ds.renderScale;
     syncSizeCssW = cssW; syncSizeCssH = cssH;
     // スマホ縦 2 段レイアウト境界（aspect < 0.65、renderer.blood と統一）をまたいだ際に用紙全面を再描画する
     if (typeof isSimpleStackedViewport === 'function' && typeof markPaperFullDirty === 'function') {
@@ -10833,15 +9952,24 @@
         lastSimpleStackedViewport = nextStackedViewport;
       }
     }
-    // renderScale 変更だけで outW/outH が不変のときはバックバッファを再確保しない
     if (canvas.width !== outW) canvas.width = outW;
     if (canvas.height !== outH) canvas.height = outH;
-    if (wasmExports.app_resize && appHandle) {
+    // FFI 契約 v1：ティアと解像度が同時変化しても FBO を 1 回のみ再構築する
+    if (typeof wasmExports.app_apply_view_config === 'function') {
+      wasmExports.app_apply_view_config(appHandle, rw, rh, w, h, qualityTier);
+      wasmResizeApplied = true;
+      drs.consumeDirty();
+      markAdaptiveSkipFrames();
+    } else if (wasmExports.app_resize) {
+      if (typeof wasmExports.app_set_quality_tier === 'function') {
+        wasmExports.app_set_quality_tier(appHandle, qualityTier);
+      }
       wasmExports.app_resize(appHandle, rw, rh, w, h);
       wasmResizeApplied = true;
-      // FBO 再生成直後のスパイクフレームを適応判定から除外する
-      if (typeof markAdaptiveSkipFrames === 'function') markAdaptiveSkipFrames();
+      drs.consumeDirty();
+      markAdaptiveSkipFrames();
     }
+    if (diagHud.isOpen()) diagHud.render(null, null, true);
     // WASM 側 rest_frames = 0 + 最低 1 回のフル描画を保証（初回起動時の未描画防止）
     wakeLoop(true);
   }
@@ -10926,398 +10054,50 @@
     return true;
   }
 
-  // --- フェーズ12〜15：3D クォータニオンジャイロ（スイッチ不要・reduced-motion 自動抑止・rAF 合流＋起床ヒステリシス） ---
-  let reducedMotionMql = null;
-  let reducedMotionCached = false;
-  let reducedMotionInitialized = false;
-
-  function requiresGyroPermission() {
-    return typeof window.DeviceOrientationEvent !== 'undefined'
-      && typeof window.DeviceOrientationEvent.requestPermission === 'function';
-  }
-
-  function updateGyroPermissionUi() {
-    diagHudImmediate = true;
-    if (!tiltPermBoxEl) return;
-    const banner = resolveGyroPermissionBanner({
-      requiresPermission: requiresGyroPermission(),
-      permissionState: gyroPermissionState,
-      retryBlocked: gyroRetryBlocked,
-      standalone: isStandaloneDisplayMode(),
-    });
-    tiltPermBoxEl.hidden = !banner.visible;
-    if (!banner.visible) {
-      if (tiltPermHintEl) {
-        tiltPermHintEl.hidden = true;
-        tiltPermHintEl.textContent = '';
-      }
-      return;
-    }
-    if (tiltPermMsgEl) tiltPermMsgEl.textContent = banner.message;
-    if (btnTiltPermRetry) {
-      btnTiltPermRetry.hidden = !banner.showRetry;
-      if (banner.showRetry && banner.retryLabel) btnTiltPermRetry.textContent = banner.retryLabel;
-    }
-    if (tiltPermHintEl) {
-      tiltPermHintEl.hidden = !banner.hint;
-      tiltPermHintEl.textContent = banner.hint;
-    }
-  }
-
-  function isReducedMotionPreferred() {
-    if (!reducedMotionInitialized) {
-      reducedMotionInitialized = true;
+  // --- Blood3DHost.gyro（3D クォータニオンジャイロ・Chrome 151+ 自動許可・iPadOS 案 A トリガー） ---
+  const gyroBridge = hostGyro.createGyroBridge({
+    storageEnabled: !isSharedDevice,
+    storageKey: 'app19_gyro_granted_v1',
+    isSleeping: () => loopSleeping,
+    isStandalone: () => isStandaloneDisplayMode(),
+    onTilt: (pitchRad, yawRad) => {
       try {
-        if (window.matchMedia) {
-          reducedMotionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
-          reducedMotionCached = !!(reducedMotionMql && reducedMotionMql.matches);
-          if (reducedMotionMql && typeof reducedMotionMql.addEventListener === 'function') {
-            reducedMotionMql.addEventListener('change', (ev) => {
-              reducedMotionCached = !!(ev && ev.matches);
-              if (reducedMotionCached) {
-                detachStoredGyroGrantGestureListeners();
-                if (gyroPermissionState !== 'idle' && gyroPermissionState !== 'unsupported') {
-                  gyroPermissionState = 'reduced';
-                  gyroRetryBlocked = false;
-                }
-              } else if (gyroPermissionState === 'reduced') {
-                if (!requiresGyroPermission() || !isAppleTouchDevice()) {
-                  autoEnableGyroTilt();
-                  return;
-                }
-                gyroPermissionState = gyroTiltActive ? 'granted' : (gyroPermissionAttempted ? 'denied' : 'idle');
-                if (gyroPermissionState === 'idle') attachStoredGyroGrantGestureListeners();
-              }
-              updateGyroPermissionUi();
-            });
-          }
-        }
-      } catch (_) {
-        reducedMotionCached = false;
-      }
-    }
-    return reducedMotionCached;
-  }
-
-  function currentScreenAngle() {
-    try {
-      if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number') {
-        return window.screen.orientation.angle;
-      }
-      if (typeof window.orientation === 'number') return window.orientation;
-    } catch (_) {}
-    return 0;
-  }
-
-  function applyGyroEvent(ev, isSleeping) {
-    if (!ev || !gyroTiltActive) return;
-    if (isReducedMotionPreferred()) {
-      if (gyroLastSentRad !== 0 || gyroLastSentYawRad !== 0) {
-        gyroLastSentRad = 0;
-        gyroLastSentYawRad = 0;
-        try { wasmExports?.app_set_gyro_tilt_xy?.(appHandle, 0, 0); } catch (_) {}
-      }
-      return;
-    }
-    const ang = currentScreenAngle();
-    const res = computeGyroTiltQuat(ev.alpha, ev.beta, ev.gamma, ang, gyroBaseQuat);
-    gyroBaseQuat = res.baseQuat;
-    if (shouldSendGyroTilt(res.pitchRad, res.yawRad, gyroLastSentRad, gyroLastSentYawRad, isSleeping)) {
-      gyroLastSentRad = res.pitchRad;
-      gyroLastSentYawRad = res.yawRad;
-      try {
-        if (wasmExports?.app_set_gyro_tilt_xy) wasmExports.app_set_gyro_tilt_xy(appHandle, res.pitchRad, res.yawRad);
-        else wasmExports?.app_set_gyro_tilt?.(appHandle, res.pitchRad);
+        if (wasmExports?.app_set_gyro_tilt_xy) wasmExports.app_set_gyro_tilt_xy(appHandle, pitchRad, yawRad);
+        else wasmExports?.app_set_gyro_tilt?.(appHandle, pitchRad);
       } catch (_) {}
-      // スリープ中の大きな傾き（約 0.45° 超）でのみ起床させる（稼働中は rest_frames=0 でそのまま描画し昇格タイマー等を乱さない）
-      if (isSleeping) wakeLoop(true);
-    }
-  }
-
-  function flushPendingGyro() {
-    const ev = pendingGyroEvent;
-    if (!ev) return;
-    pendingGyroEvent = null;
-    applyGyroEvent(ev, false);
-  }
-
-  function onDeviceOrientation(e) {
-    if (!gyroTiltActive) return;
-    gyroRealEvents++;
-    gyroRealLastBeta = Number.isFinite(Number(e && e.beta)) ? Number(e.beta) : null;
-    gyroRealLastGamma = Number.isFinite(Number(e && e.gamma)) ? Number(e.gamma) : null;
-    if (isReducedMotionPreferred()) {
-      pendingGyroEvent = null;
-      if (gyroLastSentRad !== 0 || gyroLastSentYawRad !== 0) {
-        gyroLastSentRad = 0;
-        gyroLastSentYawRad = 0;
-        try { wasmExports?.app_set_gyro_tilt_xy?.(appHandle, 0, 0); } catch (_) {}
-      }
-      return;
-    }
-    const sample = {
-      alpha: e ? e.alpha : null,
-      beta: e ? e.beta : null,
-      gamma: e ? e.gamma : null,
-    };
-    if (loopSleeping) {
-      // スリープ中は rAF 停止中のため起床ヒステリシス閾値（約 0.45°）のみ判定する
-      applyGyroEvent(sample, true);
-      return;
-    }
-    // 稼働中は最新サンプルだけを保持し、rAF 先頭の flushPendingGyro() でフレームあたり最大 1 回に合流する
-    pendingGyroEvent = sample;
-  }
-
-  function enableGyroTilt() {
-    if (gyroTiltActive) return;
-    if (isReducedMotionPreferred()) return;
-    if (typeof window.DeviceOrientationEvent === 'undefined') return;
-    try {
-      window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true });
-      gyroTiltActive = true;
-      gyroBaseQuat = null;
-      pendingGyroEvent = null;
-      detachStoredGyroGrantGestureListeners();
-    } catch (_) {}
-  }
-
-  // 過去許可済み端末の初回ユーザー操作で同期的にジャイロ許可を自動復元するフック
-  function handleStoredGyroGrantGesture(ev) {
-    if (gyroTiltActive || gyroPermissionAttempted || !requiresGyroPermission()) {
-      detachStoredGyroGrantGestureListeners();
-      return;
-    }
-    if (!hasStoredGyroGrant()) {
-      detachStoredGyroGrantGestureListeners();
-      return;
-    }
-    const target = ev && ev.target;
-    if (target && typeof target.closest === 'function' && target.closest('#btn-tilt-perm-retry')) {
-      return;
-    }
-    detachStoredGyroGrantGestureListeners();
-    requestGyroTiltPermission();
-  }
-
-  function attachStoredGyroGrantGestureListeners() {
-    if (storedGyroGestureAttached) return;
-    if (typeof document === 'undefined' || !document || typeof document.addEventListener !== 'function') return;
-    if (gyroTiltActive || gyroPermissionAttempted || !requiresGyroPermission() || !hasStoredGyroGrant()) return;
-    if (isReducedMotionPreferred()) return;
-    storedGyroGestureAttached = true;
-    document.addEventListener('touchend', handleStoredGyroGrantGesture, true);
-    document.addEventListener('click', handleStoredGyroGrantGesture, true);
-  }
-
-  function detachStoredGyroGrantGestureListeners() {
-    if (!storedGyroGestureAttached) return;
-    storedGyroGestureAttached = false;
-    if (typeof document === 'undefined' || !document || typeof document.removeEventListener !== 'function') return;
-    document.removeEventListener('touchend', handleStoredGyroGrantGesture, true);
-    document.removeEventListener('click', handleStoredGyroGrantGesture, true);
-  }
-
-  // Android 等（requestPermission なし・および Chrome 151+ 等の非 Apple タッチ端末）はページ起動時に自動リスナー登録
-  function autoEnableGyroTilt() {
-    if (typeof window.DeviceOrientationEvent === 'undefined') {
-      gyroPermissionState = 'unsupported';
-      updateGyroPermissionUi();
-      return;
-    }
-    if (isReducedMotionPreferred()) {
-      gyroPermissionState = 'reduced';
-      updateGyroPermissionUi();
-      return;
-    }
-    if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
-      if (isAppleTouchDevice()) {
-        // iPadOS / iOS では起動直後の無操作 requestPermission() を叩かない（NotAllowedError / OS 拒否回避）
-        attachStoredGyroGrantGestureListeners();
-        updateGyroPermissionUi();
-        return;
-      }
-      // 非 Apple タッチ端末（Android Chrome 151+ 等）：起動時にサイレント許可を 1 回試みる
-      // gyroPermissionAttempted は消費せず、要操作／拒否時は操作トリガーへ安全にフォールバックする
-      let request;
-      try {
-        request = window.DeviceOrientationEvent.requestPermission();
-      } catch (_) {
-        attachStoredGyroGrantGestureListeners();
-        updateGyroPermissionUi();
-        return;
-      }
-      if (request && typeof request.then === 'function') {
-        request.then((response) => {
-          if (isReducedMotionPreferred()) {
-            gyroPermissionState = 'reduced';
-          } else if (response === 'granted') {
-            gyroPermissionState = 'granted';
-            gyroRetryBlocked = false;
-            enableGyroTilt();
-            saveStoredGyroGrant();
-          } else if (response === 'denied') {
-            if (!gyroTiltActive) clearStoredGyroGrant();
-          } else if (!gyroTiltActive) {
-            attachStoredGyroGrantGestureListeners();
-          }
-          updateGyroPermissionUi();
-        }, () => {
-          if (!gyroTiltActive) attachStoredGyroGrantGestureListeners();
-          updateGyroPermissionUi();
-        });
-      } else if (request === 'granted') {
-        gyroPermissionState = 'granted';
-        gyroRetryBlocked = false;
-        enableGyroTilt();
-        saveStoredGyroGrant();
-        updateGyroPermissionUi();
-      } else {
-        if (request === 'denied') {
-          clearStoredGyroGrant();
-        } else {
-          attachStoredGyroGrantGestureListeners();
+    },
+    onWake: () => wakeLoop(true),
+    onUiUpdate: (banner) => {
+      if (diagHud.isOpen()) diagHud.render(null, null, true);
+      if (!tiltPermBoxEl) return;
+      tiltPermBoxEl.hidden = !banner.visible;
+      if (!banner.visible) {
+        if (tiltPermHintEl) {
+          tiltPermHintEl.hidden = true;
+          tiltPermHintEl.textContent = '';
         }
-        updateGyroPermissionUi();
+        return;
       }
-      return;
-    }
-    enableGyroTilt();
-    gyroPermissionState = gyroTiltActive ? 'auto' : 'unsupported';
-    updateGyroPermissionUi();
-  }
+      if (tiltPermMsgEl) tiltPermMsgEl.textContent = banner.message;
+      if (btnTiltPermRetry) {
+        btnTiltPermRetry.hidden = !banner.showRetry;
+        if (banner.showRetry && banner.retryLabel) btnTiltPermRetry.textContent = banner.retryLabel;
+      }
+      if (tiltPermHintEl) {
+        tiltPermHintEl.hidden = !banner.hint;
+        tiltPermHintEl.textContent = banner.hint;
+      }
+    },
+    onRetryGranted: () => {
+      showToast('傾きセンサーを許可しました');
+    },
+  });
 
-  // iPadOS / iOS Safari：ユーザー操作の同期イベント内で 1 セッション 1 回だけ許可を要求（拒否・例外でも練習開始は妨げない）
-  function requestGyroTiltPermission() {
-    try {
-      if (typeof window.DeviceOrientationEvent === 'undefined') {
-        gyroPermissionState = 'unsupported';
-        updateGyroPermissionUi();
-        return;
-      }
-      if (typeof window.DeviceOrientationEvent.requestPermission !== 'function') {
-        if (isReducedMotionPreferred()) {
-          gyroPermissionState = 'reduced';
-        } else {
-          enableGyroTilt();
-          gyroPermissionState = gyroTiltActive ? 'auto' : 'unsupported';
-        }
-        updateGyroPermissionUi();
-        return;
-      }
-      if (gyroTiltActive) return;
-      if (gyroPermissionAttempted) return;
-      gyroPermissionAttempted = true;
-      detachStoredGyroGrantGestureListeners();
-      if (isReducedMotionPreferred()) {
-        gyroPermissionState = 'reduced';
-        updateGyroPermissionUi();
-        return;
-      }
-      let request;
-      try {
-        request = window.DeviceOrientationEvent.requestPermission();
-      } catch (_) {
-        gyroPermissionState = 'error';
-        updateGyroPermissionUi();
-        return;
-      }
-      if (request && typeof request.then === 'function') {
-        request.then((response) => {
-          if (response === 'granted') {
-            gyroPermissionState = 'granted';
-            gyroRetryBlocked = false;
-            enableGyroTilt();
-            saveStoredGyroGrant();
-          } else {
-            gyroPermissionState = 'denied';
-            clearStoredGyroGrant();
-          }
-          updateGyroPermissionUi();
-        }, () => {
-          gyroPermissionState = 'error';
-          updateGyroPermissionUi();
-        });
-      } else if (request === 'granted') {
-        gyroPermissionState = 'granted';
-        gyroRetryBlocked = false;
-        enableGyroTilt();
-        saveStoredGyroGrant();
-        updateGyroPermissionUi();
-      } else {
-        gyroPermissionState = 'denied';
-        clearStoredGyroGrant();
-        updateGyroPermissionUi();
-      }
-    } catch (_) {
-      gyroPermissionState = 'error';
-      updateGyroPermissionUi();
-    }
-  }
-
-  // コース設定シート内の手動「再確認」ボタン用：同期 click ハンドラ直下で requestPermission を再実行する
-  function retryGyroTiltPermission() {
-    try {
-      if (!requiresGyroPermission()) {
-        updateGyroPermissionUi();
-        return;
-      }
-      if (isReducedMotionPreferred()) {
-        gyroPermissionState = 'reduced';
-        gyroRetryBlocked = false;
-        updateGyroPermissionUi();
-        return;
-      }
-      gyroPermissionAttempted = true;
-      detachStoredGyroGrantGestureListeners();
-      let request;
-      try {
-        request = window.DeviceOrientationEvent.requestPermission();
-      } catch (_) {
-        gyroPermissionState = 'error';
-        gyroRetryBlocked = true;
-        updateGyroPermissionUi();
-        return;
-      }
-      if (request && typeof request.then === 'function') {
-        request.then((response) => {
-          if (response === 'granted') {
-            gyroPermissionState = 'granted';
-            gyroRetryBlocked = false;
-            enableGyroTilt();
-            saveStoredGyroGrant();
-            updateGyroPermissionUi();
-            showToast('傾きセンサーを許可しました');
-          } else {
-            gyroPermissionState = 'denied';
-            gyroRetryBlocked = true;
-            clearStoredGyroGrant();
-            updateGyroPermissionUi();
-          }
-        }, () => {
-          gyroPermissionState = 'error';
-          gyroRetryBlocked = true;
-          updateGyroPermissionUi();
-        });
-      } else if (request === 'granted') {
-        gyroPermissionState = 'granted';
-        gyroRetryBlocked = false;
-        enableGyroTilt();
-        saveStoredGyroGrant();
-        updateGyroPermissionUi();
-        showToast('傾きセンサーを許可しました');
-      } else {
-        gyroPermissionState = 'denied';
-        gyroRetryBlocked = true;
-        clearStoredGyroGrant();
-        updateGyroPermissionUi();
-      }
-    } catch (_) {
-      gyroPermissionState = 'error';
-      gyroRetryBlocked = true;
-      updateGyroPermissionUi();
-    }
-  }
+  function updateGyroPermissionUi() { return gyroBridge.updateUi(); }
+  function autoEnableGyroTilt() { return gyroBridge.autoEnable(); }
+  function requestGyroTiltPermission() { return gyroBridge.requestPermission(); }
+  function retryGyroTiltPermission() { return gyroBridge.retryPermission(); }
+  function flushPendingGyro() { return gyroBridge.flushPending(); }
 
   // フェーズ10：pendingMove に合流した最新の pointermove を rAF 先頭でフレームあたり最大 1 回だけ処理する
   function flushPendingMove() {
@@ -11386,6 +10166,9 @@
     }
     if (wasmExports?.app_hover && appHandle) {
       const hoverKey = wasmExports.app_hover(appHandle) | 0;
+      if (bsRepeat.isTrackingPointer(e.pointerId)) {
+        bsRepeat.onPointerMove(e.pointerId, hoverKey);
+      }
       const zoomMode = viewMode === VIEW_PAPER_ZOOM;
       let cursor = 'default';
       if (!isPracticing && !zoomMode) {
@@ -11468,6 +10251,7 @@
   }
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (shouldIgnoreCanvasPointerDown(e)) return;
     interacted = true;
     // 何もない机部分の連打で無駄な 3D 描画を起こさないよう、ここでは wakeLoop(false)（markUserInput 内）に留める。
     // 実際のキー押下・ホバー変化・用紙ドラッグ時だけ app_pointer / app_set_paper_view 側で rest_frames を解除する。
@@ -11528,14 +10312,26 @@
         };
         return;
       }
-      // 3D キー／小物ヒット時は従来のタップ押下
+      // 3D キー／小物ヒット時は従来のタップ押下（BS キーは長押し連続削除を開始）
+      if (hitNow === KEY_BS_IDX) {
+        bsRepeat.startPointer(e.pointerId);
+        return;
+      }
       wasmExports.app_pointer(appHandle, 1, nx, ny, rad);
       if (anySheetOpen()) {
         armSheetClickGuard();
       }
       return;
     }
-    // 3D キー打鍵判定（用紙外の通常タップ）
+    // 3D キー打鍵判定（用紙外の通常タップ：BS キーのみ長押し連続削除ルートへ分岐し二重発火を防ぐ）
+    if (!wasOpen && wasmExports?.app_pointer && appHandle) {
+      wasmExports.app_pointer(appHandle, 0, nx, ny, rad);
+      const hitKey = wasmExports.app_hover ? (wasmExports.app_hover(appHandle) | 0) : -1;
+      if (hitKey === KEY_BS_IDX) {
+        bsRepeat.startPointer(e.pointerId);
+        return;
+      }
+    }
     wasmExports?.app_pointer?.(appHandle, 1, nx, ny, rad);
     if (!wasOpen && anySheetOpen()) {
       armSheetClickGuard();
@@ -11544,9 +10340,16 @@
   canvas.addEventListener('pointermove', (e) => {
     // フェーズ7 P7-3：ドラッグ中または非タッチのホバー操作でスリープから即時復帰
     // フェーズ10：最新座標だけを保留し、実処理は rAF 先頭の flushPendingMove() で最大 1 回に合流
-    if ((paperDrag && e.pointerId === paperDrag.pointerId) || (peekDrag && e.pointerId === peekDrag.pointerId) || e.pointerType !== 'touch') {
+    const trackingBs = bsRepeat.isTrackingPointer(e.pointerId);
+    if ((paperDrag && e.pointerId === paperDrag.pointerId) || (peekDrag && e.pointerId === peekDrag.pointerId) || trackingBs || e.pointerType !== 'touch') {
       markUserInput();
       wakeLoop(true);
+    }
+    if (trackingBs && wasmExports?.app_pointer && appHandle) {
+      const [nx, ny, rad] = pointerToNdc(e);
+      wasmExports.app_pointer(appHandle, 0, nx, ny, rad);
+      const hoverKey = wasmExports.app_hover ? (wasmExports.app_hover(appHandle) | 0) : -1;
+      bsRepeat.onPointerMove(e.pointerId, hoverKey);
     }
     pendingMove = {
       clientX: e.clientX,
@@ -11555,8 +10358,30 @@
       pointerType: e.pointerType,
     };
   });
+  // iPadOS Safari で pointerdown が User Activation にならない場合でも pointerup / touchend / click で音声を解禁する
+  canvas.addEventListener('pointerup', ensureAudioIfNeeded);
   canvas.addEventListener('pointerup', (e) => { finishZoomDeskTap(e, false); finishPeekDrag(e, false); finishPaperDrag(e, false); });
   canvas.addEventListener('pointercancel', (e) => { finishZoomDeskTap(e, true); finishPeekDrag(e, true); finishPaperDrag(e, true); });
+  // 3D BS 長押し終了・解放（既存リスナと分離して固着を確実に防ぐ）
+  canvas.addEventListener('pointerup', (e) => { bsRepeat.stopPointer(e.pointerId); });
+  canvas.addEventListener('pointercancel', (e) => { bsRepeat.stopPointer(e.pointerId); });
+  canvas.addEventListener('lostpointercapture', (e) => { bsRepeat.stopPointer(e.pointerId); });
+  window.addEventListener('pointerup', (e) => { bsRepeat.stopPointer(e.pointerId); });
+  window.addEventListener('pointercancel', (e) => { bsRepeat.stopPointer(e.pointerId); });
+  // 3D キー長押し時の右クリック扱い（コンテキストメニュー）・選択・ドラッグを抑止（シート内入力欄には影響させない）
+  canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+  canvas.addEventListener('selectstart', (e) => { e.preventDefault(); });
+  canvas.addEventListener('dragstart', (e) => { e.preventDefault(); });
+  // 3D BS 長押し中のタッチ規定動作を抑止（通常タップ時は bsRepeat.isActive()=false のため click 経路の音声解禁・ジャイロ許可を維持）
+  canvas.addEventListener('touchstart', (e) => {
+    if (!anySheetOpen() && bsRepeat.isActive()) e.preventDefault();
+  }, { passive: false });
+  // 3D BS 長押し中に指ズレ等で canvas 外へ contextmenu が飛ぶケースも抑止（通常時のシート内入力欄右クリックは維持）
+  window.addEventListener('contextmenu', (e) => {
+    if (bsRepeat.isActive()) e.preventDefault();
+  });
+  canvas.addEventListener('touchend', ensureAudioIfNeeded, { passive: true });
+  canvas.addEventListener('click', ensureAudioIfNeeded);
   // 3D キャンバスのクリック／タップ・覗き込み指離し時の同期ハンドラでジャイロ許可を要求
   function onCanvasGyroGesture() {
     if (anySheetOpen()) return;
@@ -11589,7 +10414,19 @@
     'z':20,'x':21,'c':22,'v':23,'b':24,'n':25,'m':26,' ':27,'-':27,'Enter':28
   };
   window.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.repeat) {
+      if (e.key !== 'Backspace') return;
+      const tag = document.activeElement?.tagName;
+      if (anySheetOpen() || tag === 'INPUT' || tag === 'TEXTAREA') return;
+      const res = bsRepeat.handlePhysicalKeydown(e);
+      if (res.preventDefault) e.preventDefault();
+      if (res.fired) {
+        interacted = true;
+        ensureAudio();
+      }
+      return;
+    }
     markUserInput();
     wakeLoop(true);
     if (e.key === 'Escape' && anySheetOpen()) { closeAllSheets(); return; }
@@ -11604,6 +10441,11 @@
       revealHintChar();
       return;
     }
+    if (e.key === 'Backspace' && wasmExports && appHandle) {
+      const res = bsRepeat.handlePhysicalKeydown(e);
+      if (res.preventDefault) e.preventDefault();
+      return;
+    }
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (k in KEY_MAP && wasmExports && appHandle) {
       e.preventDefault();
@@ -11615,6 +10457,10 @@
   window.addEventListener('keyup', (e) => {
     // シートが開いた直後の keyup も必ず WASM へ届けて 3D キーの押しっぱなし固着を防ぐ
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === 'Backspace') {
+      bsRepeat.handlePhysicalBackspaceUp();
+      return;
+    }
     if (k in KEY_MAP && wasmExports?.app_key_held && appHandle) {
       wasmExports.app_key_held(appHandle, KEY_MAP[k], 0);
     }
@@ -11641,55 +10487,7 @@
 
   function setAudioMuted(nextMuted, opts = null) {
     const o = opts || {};
-    audioState.muted = !!nextMuted;
-    syncMuteButton();
-    if (muteSuspendTimer) {
-      clearTimeout(muteSuspendTimer);
-      muteSuspendTimer = 0;
-    }
-    clearAudioIdleSuspendTimer();
-    if (audioState.muted) {
-      // フェーズ10：ミュート時は SFX リバーブ接続とタイマーを必ず切断する
-      closeSfxReverbGate();
-      if (isGymnopediePlaying() && gymPlayer && typeof gymPlayer.pause === 'function') {
-        gymPausedByMute = true;
-        gymStarting = false;
-        try { gymPlayer.pause(); } catch (_) {}
-        syncBgmStopButton();
-      }
-      if (audioState.master && audioState.ac) {
-        audioState.master.gain.setTargetAtTime(0.0, audioState.ac.currentTime, 0.015);
-      }
-      // フェード後に AudioContext を suspend して Web Audio DSP 消費を完全停止
-      muteSuspendTimer = setTimeout(() => {
-        muteSuspendTimer = 0;
-        if (audioState.muted && audioState.ac && audioState.ac.state === 'running') {
-          audioState.ac.suspend().catch(() => {});
-        }
-      }, 60);
-    } else {
-      if (o.userGesture || audioState.ac) {
-        ensureAudio();
-      }
-      if (audioState.master && audioState.ac) {
-        audioState.master.gain.setTargetAtTime(0.94, audioState.ac.currentTime, 0.015);
-      }
-      if (gymPausedByMute) {
-        gymPausedByMute = false;
-        const player = ensureGymPlayer();
-        if (player) {
-          gymStarting = true;
-          syncBgmStopButton();
-          player.play().then(() => {
-            gymStarting = false;
-            syncBgmStopButton();
-          }, () => {
-            gymStarting = false;
-            syncBgmStopButton();
-          });
-        }
-      }
-    }
+    audioBridge.setMuted(nextMuted, o);
     if (!o.skipSync && typeof commitUserPrefChange === 'function') {
       commitUserPrefChange({ muted: audioState.muted });
     }
@@ -11723,12 +10521,15 @@
   });
   btnDiag.addEventListener('click', () => {
     markUserInput();
-    diagOpen = !diagOpen;
-    diagEl.classList.toggle('open', diagOpen);
-    btnDiag.setAttribute('aria-pressed', diagOpen ? 'true' : 'false');
-    diagHudImmediate = true;
-    // フェーズ10：診断 HUD を開いている間だけ AnalyserNode を音声グラフへ接続する
-    syncAnalyserConnection(diagOpen);
+    diagHud.toggle();
+  });
+  btnPerfReset?.addEventListener('click', () => {
+    markUserInput();
+    resetPerfProfile();
+  });
+  btnSettingsPerfReset?.addEventListener('click', () => {
+    markUserInput();
+    resetPerfProfile();
   });
   btnTestTone.addEventListener('click', () => {
     markUserInput();
@@ -11742,92 +10543,63 @@
     playSfx(SND_BELL, 0.78, -0.06, 1.0, 0.24);
   });
 
-  // WebGL2 コンテキスト喪失・自動復帰（スマホのバックグラウンド遷移／省電力復帰対応）
-  canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    contextLost = true;
-  });
-  canvas.addEventListener('webglcontextrestored', () => {
-    if (!gl || !wasmExports || !appHandle) return;
-    try {
-      initGlState(gl);
-      contextLost = false;
-      wasmExports.app_reset_render?.(appHandle);
-      wasmExports.app_set_quality?.(appHandle, isMobile ? 1 : 0);
-      wasmExports.app_set_quality_tier?.(appHandle, qualityTier);
-      wasmExports.app_set_simple_mode?.(appHandle, simpleMode ? 1 : 0);
-      wasmExports.app_set_paper_config?.(appHandle, paperTexConfig.texH, paperTexConfig.spanDist);
-      wasmExports.app_bake(appHandle, 0);
-      wasmExports.app_bake(appHandle, 1);
-      wasmExports.app_bake(appHandle, 2);
-      renderKeyAtlasTexture();
-      renderDocTexture();
-      markPaperFullDirty();
-      markTapeDirty();
-      sizeDirty = true;
-      outW = 0; outH = 0; renW = 0; renH = 0;
-      wasmResizeApplied = false;
-      syncSize();
-      markAdaptiveSkipFrames();
-      restoreCount++;
-      stepFrame(0.016);
-      wakeLoop(true);
-    } catch (err) {
-      contextLost = true;
-      recordError('WebGL2 コンテキスト復帰エラー: ' + (err?.stack || err));
-    }
+  // WebGL2 コンテキスト喪失・自動復帰・bfcache 監視（Blood3DHost.webgl 統合）
+  webglBridge.attachLifecycleListeners({
+    canvas,
+    win: window,
+    onContextRestored: () => {
+      if (!gl || !wasmExports || !appHandle) return;
+      try {
+        webglBridge.initGlState(gl);
+        wasmExports.app_reset_render?.(appHandle);
+        wasmExports.app_set_quality?.(appHandle, isMobile ? 1 : 0);
+        wasmExports.app_set_quality_tier?.(appHandle, qualityTier);
+        wasmExports.app_set_simple_mode?.(appHandle, simpleMode ? 1 : 0);
+        wasmExports.app_set_paper_config?.(appHandle, paperTexConfig.texH, paperTexConfig.spanDist);
+        wasmExports.app_bake(appHandle, 0);
+        wasmExports.app_bake(appHandle, 1);
+        wasmExports.app_bake(appHandle, 2);
+        renderKeyAtlasTexture();
+        renderDocTexture();
+        markPaperFullDirty();
+        markTapeDirty();
+        sizeDirty = true;
+        outW = 0; outH = 0; renW = 0; renH = 0;
+        wasmResizeApplied = false;
+        syncSize(true);
+        markAdaptiveSkipFrames();
+        stepFrame(0.016);
+        wakeLoop(true);
+      } catch (err) {
+        recordError('WebGL2 コンテキスト復帰エラー: ' + (err?.stack || err));
+      }
+    },
   });
 
-  // バックグラウンド休止（タブ非表示・画面オフ時にスナップショット保存＋rAF・AudioContext・ジムノペディを一時停止）
+  // バックグラウンド休止・フォーカス喪失（BS 長押し固着防止＋スナップショット保存＋rAF・AudioContext・ジムノペディ一時停止）
+  window.addEventListener('blur', () => {
+    stopBsRepeat();
+  });
   window.addEventListener('pagehide', () => {
+    stopBsRepeat();
     saveSessionSnapshot();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      stopBsRepeat();
       clearIdleStepUpTimer();
       saveSessionSnapshot();
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
       }
-      if (isGymnopediePlaying() && gymPlayer && typeof gymPlayer.pause === 'function') {
-        gymPausedByHidden = true;
-        gymStarting = false;
-        try { gymPlayer.pause(); } catch (_) {}
-        syncBgmStopButton();
-      }
-      clearAudioIdleSuspendTimer();
-      closeSfxReverbGate();
-      if (audioState.ac && audioState.ac.state === 'running') {
-        audioState.ac.suspend().catch(() => {});
-      }
+      audioBridge.onVisibilityChange(true);
     } else {
       // フェーズ7 P7-3：可視復帰時はスリープ状態から即座に描画ループを再開
       lastVisiblePerf = performance.now();
       wakeLoop(true);
       markAdaptiveSkipFrames();
-      if (!audioState.muted && audioState.ac && (audioState.ac.state === 'suspended' || audioState.ac.state === 'interrupted')) {
-        audioIdleSuspended = false;
-        audioState.lastAcTime = -1;
-        audioState.stallFrames = 0;
-        audioState.ac.resume().catch(() => {});
-      }
-      if (audioState.ac && !audioState.muted) scheduleAudioIdleSuspend();
-      if (gymPausedByHidden && !audioState.muted) {
-        gymPausedByHidden = false;
-        const player = ensureGymPlayer();
-        if (player) {
-          gymStarting = true;
-          syncBgmStopButton();
-          player.play().then(() => {
-            gymStarting = false;
-            syncBgmStopButton();
-          }, () => {
-            gymStarting = false;
-            syncBgmStopButton();
-          });
-        }
-      }
+      audioBridge.onVisibilityChange(false);
       if (isSharedDevice && (store.learner?.nickname || '').trim()) {
         const elapsed = Math.max(0, Date.now() - lastActivityAt);
         if (elapsed >= SHARED_AUTO_LOGOUT_MS) {
@@ -11852,6 +10624,7 @@
     const measuredMs = (typeof frameElapsedMs === 'number' && Number.isFinite(frameElapsedMs) && frameElapsedMs > 0)
       ? frameElapsedMs
       : Math.max(0.1, (typeof dt === 'number' && Number.isFinite(dt) ? dt : 0.016) * 1000);
+    lastMeasuredMs = measuredMs;
     if (measuredMs > worstFrameMs) worstFrameMs = measuredMs;
     else worstFrameMs = worstFrameMs * 0.992 + measuredMs * 0.008;
     // 初回操作（interacted が false -> true へ遷移した直後）はシェーダ初回実行・練習開始直後のスパイクを除外する
@@ -11859,53 +10632,29 @@
       prevInteracted = interacted;
       if (interacted) markAdaptiveSkipFrames();
     }
-    // フェーズ10：5 段階自動品質プロファイル（60/90/120Hz の expectedMs 基準・バックオフ・スパイク除外）
-    // resting は前フレームの実描画有無（drew === 0）。静止スキップやスリープ復帰直後は eligible から外れ、
-    // 実描画フレームだけが slow/fast の評価対象になる
+    const perfNowStep = performance.now();
+    // Blood3DHost.drs 適応品質・perfCap30 復帰
     if (!benchActive) {
-      const adv = evaluateAdaptiveFrame({
-        step: adaptiveStep,
-        slowStreak,
-        fastStreak,
-        recoverCooldown,
-        recoverBackoff,
-        skipFrames: adaptiveSkipFrames,
+      const dsBefore = drs.getState();
+      if (dsBefore.perfCap30) {
+        drs.updateCap30Recovery(measuredMs, { resting, drawWorkMs: cpuMs });
+      }
+      drs.updateAdaptive(measuredMs, {
+        nowMs: perfNowStep,
         targetFps,
         interacted,
         resting,
-        scaleLocked,
-        tierLocked,
         sheetOpen: anySheetOpen(),
-        expectedMs,
-      }, measuredMs);
-      const slowThresholdNow = computeAdaptiveSlowThresholdMs(expectedMs);
-      if (Number.isFinite(measuredMs) && measuredMs > slowThresholdNow) {
-        lastAdaptiveSlowPerf = performance.now();
-      }
-      slowStreak = adv.slowStreak;
-      fastStreak = adv.fastStreak;
-      recoverCooldown = adv.recoverCooldown;
-      recoverBackoff = adv.recoverBackoff;
-      adaptiveSkipFrames = adv.skipFrames;
-      if (adv.dropped) {
-        idleStepUpArmed = true;
-        recentAdaptiveDropCount++;
-        const nowDrop = performance.now();
-        lastDropPerf = nowDrop;
-        lastAdaptiveSlowPerf = nowDrop;
-      }
-      if (adv.recovered && adv.step >= 4) {
-        recentAdaptiveDropCount = 0;
-      }
-      if (adv.changed) applyAdaptiveStep(adv.step, adv.dropped ? 'drop' : (adv.recovered ? 'recover' : 'unknown'), measuredMs);
+        benchActive,
+      });
     }
-    // フェーズ10：DPR 変化と sizeDirty のときだけリサイズ同期（毎フレームのレイアウト読み取りを廃止）
+    // DPR 変化と sizeDirty / drs.dirty のときだけリサイズ同期（毎フレームのレイアウト読み取りを廃止）
     const dprNow = window.devicePixelRatio || 1;
     if (dprNow !== lastDevicePixelRatio) {
       lastDevicePixelRatio = dprNow;
       sizeDirty = true;
     }
-    if (sizeDirty) syncSize();
+    if (sizeDirty || drs.getState().dirty) syncSize();
     flushPendingWasmOps();
     // フェーズ6：巻き戻し位置に応じた紙テクスチャ基準行の自動リベース（描画前に同期）
     syncPaperViewBase();
@@ -11917,7 +10666,7 @@
         wasmExports.app_set_view(appHandle, vm);
       }
     }
-    drawCalls = 0;
+    webglBridge.resetDrawCalls();
     const t0 = performance.now();
     const drew = wasmExports.app_frame(appHandle, dt, 1) >>> 0;
     cpuMs = performance.now() - t0;
@@ -11926,67 +10675,32 @@
     if (benchMonitor) benchMonitor.recordFrame(measuredMs, cpuMs, drew);
     // 待機放置での自動昇格（HUD 表示中・ジャイロ手持ち中など rAF 稼働継続時でも無操作＆直近 slow なしなら 1 段ずつ昇格）
     if (!benchActive) {
-      const perfNowStep = performance.now();
-      if (resting) {
-        if (!restingSincePerf) restingSincePerf = perfNowStep;
-        if (shouldResetAdaptiveBackoffOnIdle(perfNowStep - restingSincePerf)) {
-          resetAdaptiveBackoffState();
-        }
-      } else {
-        restingSincePerf = 0;
-      }
+      const nowAfter = performance.now();
+      drs.trackRestingIdle(resting, nowAfter, {
+        benchActive,
+        hidden: document.hidden,
+        isPracticing,
+        sheetOpen: anySheetOpen(),
+      });
       if (!loopSleeping) {
-        if (adaptiveStep >= 4) {
-          if (recentAdaptiveDropCount > 0 && (perfNowStep - Math.max(lastAdaptiveSlowPerf, lastDropPerf)) >= ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS[2]) {
-            recentAdaptiveDropCount = 0;
-          }
-        } else if (shouldRunWaitingStepUp({
+        if (drs.tryIdleStepUp(nowAfter, {
+          waitingMode: true,
           benchActive,
           hidden: document.hidden,
           isPracticing,
           sheetOpen: anySheetOpen(),
-          scaleLocked,
-          tierLocked,
-          step: adaptiveStep,
-          recentDropCount: recentAdaptiveDropCount,
-          nowPerf: perfNowStep,
-          lastUserInputPerf: lastInputTs,
-          lastSlowPerf: lastAdaptiveSlowPerf,
-          lastStepUpPerf: lastIdleStepUpPerf,
           lastSheetClosePerf,
           lastPracticeStopPerf,
           lastVisiblePerf,
-          lastDropPerf,
         })) {
-          resetAdaptiveBackoffState();
-          applyAdaptiveStep(Math.min(4, adaptiveStep + 1), 'idle_step_up');
-          lastIdleStepUpPerf = perfNowStep;
-          idleStepUpArmed = false;
           if (wasmExports?.app_wake && appHandle) {
             try { wasmExports.app_wake(appHandle); } catch (_) {}
           }
         }
       }
     }
-    updateAudioPeak();
-    frameCounter++;
-    if (diagOpen) {
-      // フェーズ10：診断 HUD は 6 フレームに 1 回だけ更新（開いた直後は即時更新）
-      if (diagHudImmediate || frameCounter % 6 === 0) {
-        diagHudImmediate = false;
-        const shownSamples = qualityTier === 0 ? 1 : activeSamples;
-        const syncDiagLine = (syncState === 'offline' && lastSyncError && lastSyncError.code)
-          ? `SYNC: ${syncState} (${lastSyncError.code}, dirty:${dirtyWordIds.size})`
-          : `SYNC: ${syncState} (dirty:${dirtyWordIds.size})`;
-        diagText.textContent =
-          `FPS: ${fpsEma.toFixed(1)} | T${qualityTier}${tierLocked ? ' (lock)' : ''} | ${isMobile ? 'mobile' : 'desktop'} | Worst: ${worstFrameMs.toFixed(1)}ms | CPU: ${cpuMs.toFixed(2)}ms\n` +
-          `Res: ${renW}x${renH} / Out: ${outW}x${outH} (scale ${renderScale.toFixed(2)})\n` +
-          `Cap: ${targetFps}fps | Expect: ${expectedMs.toFixed(1)}ms | FBO: ${activeHdrFmt} ${shownSamples}x | Draws: ${drawCalls}\n` +
-          `Rest: ${resting ? 'YES' : 'NO'} | Audio: ${audioState.ready}/${audioState.total} (${audioState.ac?.state || 'idle'}) Peak: ${audioState.peak.toFixed(3)}\n` +
-          `${syncDiagLine}\n` +
-          `GYRO: ${formatGyroDiagState(gyroPermissionState)}`;
-      }
-    }
+    audioBridge.pollTelemetry(perfNowStep);
+    diagHud.render();
     return drew;
   }
 
@@ -11995,31 +10709,29 @@
     if (document.hidden) return;
     if (loopSleeping) return;
     rafId = requestAnimationFrame(loop);
-    if (contextLost || (gl && gl.isContextLost())) {
+    if (!isGlReady()) {
       lastTs = ts;
       lastDrawTs = ts;
       lastRafTs = ts;
       return;
     }
-    // フェーズ10：rAF 生間隔（4.0〜20.0ms）からディスプレイ更新周期（60/90/120Hz）を推定する
-    // 20ms 超のコマ落ち（30fps の 33.3ms 等）は推定に取り込まない（30fps 誤学習の防止）
+    const dsBefore = drs.getState();
+    // rAF 生間隔（4.0〜20.0ms）からディスプレイ更新周期を EMA 平滑化で推定する
     if (lastRafTs) {
       const rawRafMs = ts - lastRafTs;
-      if (rawRafMs >= 4.0 && rawRafMs <= 20.0) {
-        displayIntervalMs = estimateDisplayIntervalMs(displayIntervalMs, rawRafMs);
-        expectedMs = computeExpectedFrameMs(displayIntervalMs);
-      }
+      drs.updateDisplay(rawRafMs, dsBefore.want30);
     }
     lastRafTs = ts;
-    // フェーズ10〜15：合流した pointermove / deviceorientation を rAF 先頭でフレームあたり最大 1 回だけ処理する
+    // 合流した pointermove / deviceorientation を rAF 先頭でフレームあたり最大 1 回だけ処理する
     flushPendingMove();
     flushPendingGyro();
 
-    // 120Hz/90Hz端末も最大60fpsキャップ＋無入力2.5秒＆落ち着き状態（またはモーダル表示中）で30fps自動省電力化
+    // 120Hz/90Hz 端末も最大 60fps キャップ＋無入力 2.5 秒＆落ち着き状態（またはモーダル表示中）または perfCap30 で 30fps 自動省電力化
     const isBusy = (wasmExports && typeof wasmExports.app_is_busy === 'function' && appHandle)
       ? (wasmExports.app_is_busy(appHandle) | 0)
       : 1;
-    const want30 = !benchActive && ((isBusy === 0) || anySheetOpen()) && ((ts - lastInputTs) >= 2500);
+    const dsNow = drs.getState();
+    const want30 = !benchActive && (dsNow.perfCap30 || (((isBusy === 0) || anySheetOpen()) && ((ts - lastInputTs) >= 2500)));
     const nextTargetFps = want30 ? 30 : 60;
     // 30fps 待機から 60fps へ復帰した直後は、間引いていたフレームの間隔を評価しない（誤降格防止）
     if (prevTargetFps < 60 && nextTargetFps === 60) {
@@ -12027,35 +10739,36 @@
     }
     targetFps = nextTargetFps;
     prevTargetFps = nextTargetFps;
-    // 60Hz 端末は自前で間引かない（15.5ms 固定だと rAF ジッタで 32ms 相当の自爆スキップが起きる）
-    const minIntervalMs = computeFrameCapIntervalMs(displayIntervalMs, want30);
+    // 28.0ms 閾値＋30Hz 以下二重間引き無効化（60Hz の 60fps 時は VSync 委譲で自爆スキップなし）
+    const minIntervalMs = hostDrs.computeFrameCapIntervalMs(dsNow.displayIntervalMs, want30);
 
     if (minIntervalMs > 0 && lastDrawTs && (ts - lastDrawTs) < minIntervalMs) {
       return;
     }
 
-    const elapsedMs = lastDrawTs ? (ts - lastDrawTs) : expectedMs;
+    const elapsedMs = lastDrawTs ? (ts - lastDrawTs) : dsNow.expectedMs;
     // 物理ステップ用 dt は従来どおり 0.05 上限クランプを維持
     const dt = Math.min(0.05, Math.max(0.001, elapsedMs * 0.001));
     lastTs = ts;
     lastDrawTs = ts;
-    // フェーズ10：FPS はクランプ前の実フレーム経過時間（0.5〜500ms）から算出し 20fps 未満も正確に計測
-    fpsEma = fpsEma * 0.9 + computeInstantFps(elapsedMs) * 0.1;
+    fpsEma = fpsEma * 0.9 + hostDrs.computeInstantFps(elapsedMs, dsNow.displayIntervalMs) * 0.1;
     const drew = stepFrame(dt, elapsedMs);
-    // フェーズ7 P7-3：完全静止（app_frame==0）またはモーダル表示中の静止で rAF を完全スリープ
-    // （診断パネル表示中は FPS 表示更新のため継続。入力・シート開閉・リサイズ等の wakeLoop で即復帰）
+    // 完全静止（app_frame==0）またはモーダル表示中の静止で rAF を完全スリープ
     if (!benchActive) {
-      if (!diagOpen && (drew === 0 || (anySheetOpen() && resting))) {
-        // ミップは部分更新時に即時転送済みのため、静止時は追加の描画フレームを待たずスリープする
+      if (!diagHud.isOpen() && (drew === 0 || (anySheetOpen() && resting))) {
         enterLoopSleep();
       }
     }
   }
 
   async function boot() {
-    const ctx = tryGetWebGL2();
+    const ctx = await hostWebgl.acquireWebGL2WithRetry(
+      canvas,
+      { powerPreference: isMobile ? 'default' : 'high-performance' },
+      4
+    );
     if (!ctx) { recordError('WebGL2 を初期化できませんでした。'); return; }
-    initGlState(ctx);
+    webglBridge.initGlState(ctx);
 
     const wasmBytes = decodeBase64(WASM_B64);
     const { instance } = await WebAssembly.instantiate(wasmBytes, { env: envImports });
@@ -12077,9 +10790,9 @@
     // フェーズ7 P7-1：OS の「視覚効果を減らす」設定を 3D 静止スキップ閾値へ接続
     const reducedMotionInit = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     appHandle = wasmExports.app_init(handle, 192601, reducedMotionInit ? 1 : 0) >>> 0;
-    // フェーズ12：Android 等（DeviceOrientationEvent あり・requestPermission なし）はページ起動時に自動リスナー登録
+    // ジャイロ自動有効化（非 Apple Chrome 151+ 含むサイレント自動許可／iPadOS 過去許可復元）
     autoEnableGyroTilt();
-    // モバイル品質プロファイル・品質ティア（?tier= 初期値）＆簡易モード（既定 ON）を app_bake 前に適用
+    // モバイル品質プロファイル・品質ティア・簡易モード・紙設定を app_bake 前に適用
     if (typeof wasmExports.app_set_quality === 'function') {
       wasmExports.app_set_quality(appHandle, isMobile ? 1 : 0);
     }
@@ -12092,9 +10805,10 @@
     if (typeof wasmExports.app_set_paper_config === 'function') {
       wasmExports.app_set_paper_config(appHandle, paperTexConfig.texH, paperTexConfig.spanDist);
     }
-    wasmExports.app_bake(appHandle, 0);
-    wasmExports.app_bake(appHandle, 1);
-    wasmExports.app_bake(appHandle, 2);
+    // GPU 事前ベイク（app_bake 0..2）を setTimeout(0) 分割で非同期段階実行する
+    await hostWebgl.bakeStagesAsync(3, (step) => {
+      wasmExports.app_bake(appHandle, step);
+    });
     renderKeyAtlasTexture();
     renderDocTexture();
     // 初期状態は「待機モード（書斎全体俯瞰・右側印刷機ロール紙は完全白紙・右下スタートメニュー表示）」
@@ -12401,7 +11115,7 @@
       },
       openWordSearch: () => { openKarteSheet('search'); },
       runWordSearch: (query, opts) => searchWordList(collectLoadedWordsForSearch(), Object.assign({ query }, opts || {})),
-      sfxHistory: () => sfxHistory.slice(),
+      sfxHistory: () => audioState.sfxHistory.slice(),
       paperPointerDebug: () => (paperPointerDebug ? Object.assign({}, paperPointerDebug) : null),
       lastOpenedSearchUrl: '',
       saveSessionSnapshot: () => saveSessionSnapshot(),
@@ -12438,10 +11152,9 @@
       freezeStrike(k) { wasmExports.app_freeze_strike?.(appHandle, k); stepFrame(0.016); },
       setScale(sc) {
         if (sc === null || sc === undefined) {
-          scaleLocked = false;
+          drs.setScale(renderScale, false);
         } else {
-          renderScale = Math.max(0.5, Math.min(1.0, Number(sc) || 0.5));
-          scaleLocked = true;
+          renderScale = drs.setScale(Math.max(0.5, Math.min(1.0, Number(sc) || 0.5)), true);
           sizeDirty = true;
           syncSize(true);
         }
@@ -12449,15 +11162,15 @@
       },
       setTier(tier) {
         if (tier === null || tier === undefined) {
-          tierLocked = false;
+          drs.setQualityTier(qualityTier, false);
         } else {
-          tierLocked = true;
           const nt = Math.max(0, Math.min(2, Math.round(Number(tier) || 0)));
-          adaptiveStep = adaptiveStepForTier(nt);
-          applyQualityTier(nt);
+          applyQualityTier(nt, true);
+          syncSize(true);
         }
         stepFrame(0.016);
       },
+      resetPerfProfile: () => resetPerfProfile(),
       tapeLines: () => tapeLines.map((t) => typeof t === 'string' ? t : t.text),
       paperHistory: () => paperHistory.map((h) => h.text),
       paperLineFeeds: () => paperHistory.length,
@@ -12558,17 +11271,23 @@
       hoverKey: () => (wasmExports?.app_hover && appHandle) ? (wasmExports.app_hover(appHandle) | 0) : -1,
       errors: () => errors.slice(),
       stats: () => {
-        updateAudioPeak();
+        audioBridge.pollTelemetry(performance.now());
         const isBusy = (wasmExports && typeof wasmExports.app_is_busy === 'function' && appHandle)
           ? (wasmExports.app_is_busy(appHandle) | 0)
           : 0;
+        const ds = drs.getState();
+        const gs = webglBridge.getStats();
         return {
-          fps: fpsEma, worstFrameMs, cpuMs, drawCalls, renW, renH, outW, outH, renderScale, resting, viewMode, isPracticing,
-          isMobile, targetFps, isBusy, rafActive: rafId !== 0, contextLost, restoreCount,
-          activeSamples: qualityTier === 0 ? 1 : activeSamples, activeHdrFmt,
-          qualityTier, tierLocked, scaleLocked, adaptiveStep, adaptiveSkipFrames,
-          maxMobileOutPixels, displayIntervalMs, expectedMs,
-          slowStreak, fastStreak, recoverCooldown, recoverBackoff,
+          fps: fpsEma, worstFrameMs, cpuMs, drawCalls: gs.drawCalls, renW, renH, outW, outH,
+          renderScale: ds.renderScale, resting, viewMode, isPracticing,
+          isMobile, targetFps, perfCap30: ds.perfCap30, isBusy, rafActive: rafId !== 0,
+          contextLost: gs.contextLost, restoreCount: gs.restoreCount,
+          activeSamples: ds.tier === 0 ? 1 : gs.activeSamples, activeHdrFmt: gs.activeHdrFmt,
+          qualityTier: ds.tier, tierLocked: ds.tierLocked, scaleLocked: ds.scaleLocked,
+          adaptiveStep: stepFromDrsState(ds), adaptiveSkipFrames: ds.adaptiveSkipFrames,
+          maxMobileOutPixels, displayIntervalMs: ds.displayIntervalMs, expectedMs: ds.expectedMs,
+          slowStreak: ds.slowScore, fastStreak: ds.fastFrames,
+          recoverCooldown: ds.recoverCooldown, recoverBackoff: ds.recoverBackoff,
           wasmViewMode: wasmExports?.app_view_mode ? (wasmExports.app_view_mode(appHandle) >>> 0) : -1,
           audioReady: audioState.ready,
           audioTotal: audioState.total,
@@ -12579,7 +11298,7 @@
           reverbConnected: !!audioState.reverbConnected,
           simpleMode,
           loopSleeping,
-          audioIdleSuspended,
+          audioIdleSuspended: !!audioState.idleSuspended,
           paperPartialUpdates,
           paperPartialMipUploads,
           paperFullUpdates,
@@ -12591,55 +11310,40 @@
       // フェーズ7 省電力状態の観測フック（読み取り専用・スリープを起こさない）
       getPowerState() {
         const bgmState = (gymPlayer && typeof gymPlayer.getState === 'function') ? gymPlayer.getState() : null;
+        const ds = drs.getState();
         return {
           loopSleeping,
           rafActive: rafId !== 0,
-          audioIdleSuspended,
+          audioIdleSuspended: !!audioState.idleSuspended,
           audioState: audioState.ac ? audioState.ac.state : 'idle',
           paperPartialUpdates,
           paperPartialMipUploads,
           paperFullUpdates,
           paperMipDirty,
           bgmOutputConnected: !!(bgmState && bgmState.outputConnected),
-          diagOpen,
+          diagOpen: diagHud.isOpen(),
           resting,
           anySheetOpen: anySheetOpen(),
           wasmResizeApplied,
-          qualityTier,
-          adaptiveSkipFrames,
+          qualityTier: ds.tier,
+          adaptiveSkipFrames: ds.adaptiveSkipFrames,
           analyserConnected: !!audioState.analyserConnected,
           reverbConnected: !!audioState.reverbConnected,
         };
       },
       // ジャイロ権限状態の観測フック（読み取り専用・スリープを起こさない）
       getGyroState() {
-        return {
-          permissionState: gyroPermissionState,
-          retryBlocked: !!gyroRetryBlocked,
-          permissionAttempted: !!gyroPermissionAttempted,
-          listenerActive: !!gyroTiltActive,
-          requiresPermission: requiresGyroPermission(),
-          reducedMotion: isReducedMotionPreferred(),
-          standalone: isStandaloneDisplayMode(),
-          appleTouchDevice: isAppleTouchDevice(),
-          storedGrant: hasStoredGyroGrant(),
-        };
+        return gyroBridge.getState();
       },
       // テスト用：ジャイロ権限フロー・UI 表示の検証フック
       requestGyroTiltPermission: () => requestGyroTiltPermission(),
       retryGyroTiltPermission: () => retryGyroTiltPermission(),
       updateGyroPermissionUi: () => updateGyroPermissionUi(),
       setGyroTestState(patch) {
-        const p = patch || {};
-        if (typeof p.permissionState === 'string') gyroPermissionState = p.permissionState;
-        if (typeof p.retryBlocked === 'boolean') gyroRetryBlocked = p.retryBlocked;
-        if (typeof p.permissionAttempted === 'boolean') gyroPermissionAttempted = p.permissionAttempted;
-        updateGyroPermissionUi();
-        return this.getGyroState();
+        return gyroBridge.setTestState(patch);
       },
     };
-    // フェーズ7 P7-3：デバッグ・自動テスト経由の操作でもスリープから即時復帰させる
-    // （状態観測専用の読み取り系フックは起こさない）
+    // Blood3DHost.diag.wrapAppTestMethods：操作系フック呼出前に rAF スリープを即時解除（読み取り専用は除外）
     const testReadOnlyKeys = new Set([
       'getPowerState', 'getGyroState', 'stats', 'getBgmState', 'typedBuffer', 'paperHistory', 'paperViewOffset',
       'paperViewTarget', 'paperViewBase', 'paperPointerDebug', 'sfxHistory', 'errors', 'manifest',
@@ -12647,16 +11351,9 @@
       'getCarriageX', 'hoverKey', 'currentWord', 'queue', 'isPracticing', 'isSimpleMode',
       'getLowercaseMode', 'isRetryMode', 'tapeLines', 'paperLineFeeds', 'getRawPcm', 'soundSummary',
       'getPaperSearchHitboxes', 'pickPaperPx', 'pickPaperDist', 'renderTapeDataUrl', 'renderPaperDataUrl',
-      'getLearnerAccent', 'getPaperConfig',
+      'getLearnerAccent', 'getPaperConfig', 'isSharedDevice', 'getSharedIdleState', 'targetCount', 'omakaseCycles',
     ]);
-    for (const key of Object.keys(window.__appTest)) {
-      if (testReadOnlyKeys.has(key) || typeof window.__appTest[key] !== 'function') continue;
-      const orig = window.__appTest[key];
-      window.__appTest[key] = function (...args) {
-        wakeLoop(true);
-        return orig.apply(this, args);
-      };
-    }
+    hostDiag.wrapAppTestMethods(window.__appTest, () => wakeLoop(true), testReadOnlyKeys);
     window.__app19Debug = window.__appTest;
     window.addEventListener('resize', () => { sizeDirty = true; syncSize(); });
     // bfcache 復帰（モバイルの戻る／進む）時のサイズ不整合・スリープ固着を解消
@@ -12766,6 +11463,7 @@
       const sum = sorted.reduce((a, b) => a + b, 0);
       const pct = (p) => n ? sorted[Math.min(n - 1, Math.max(0, Math.ceil(n * p) - 1))] : 0;
       const cpuSum = c.cpus.reduce((a, b) => a + b, 0);
+      const ds = drs.getState();
       const phase = {
         name: c.name,
         durationMs,
@@ -12785,11 +11483,11 @@
         startTier: c.startTier,
         minTier: c.minTier,
         endTier: qualityTier,
-        endStep: adaptiveStep,
-        endSlowStreak: slowStreak,
-        endFastStreak: fastStreak,
-        endCooldown: recoverCooldown,
-        endBackoff: recoverBackoff,
+        endStep: stepFromDrsState(ds),
+        endSlowStreak: ds.slowScore,
+        endFastStreak: ds.fastFrames,
+        endCooldown: ds.recoverCooldown,
+        endBackoff: ds.recoverBackoff,
         endResting: !!resting,
         endLoopSleeping: !!loopSleeping,
       };
@@ -12798,6 +11496,7 @@
     }
     function onTransition(fromStep, toStep, reason, elapsedMs) {
       trackMin();
+      const ds = drs.getState();
       const em = (Number.isFinite(elapsedMs) && elapsedMs > 0) ? elapsedMs : lastElapsedMs;
       transitions.push({
         tMs: tNow(),
@@ -12808,14 +11507,17 @@
         tier: qualityTier,
         reason: reason || 'unknown',
         elapsedMs: +(Number.isFinite(em) ? em : 0).toFixed(2),
-        slowStreak,
-        fastStreak,
-        cooldown: recoverCooldown,
-        backoff: recoverBackoff,
+        slowStreak: ds.slowScore,
+        fastStreak: ds.fastFrames,
+        cooldown: ds.recoverCooldown,
+        backoff: ds.recoverBackoff,
       });
     }
     function buildReport() {
       trackMin();
+      const ds = drs.getState();
+      const glSt = webglBridge.getStats();
+      const gSt = gyroBridge.getState();
       const dropCount = transitions.filter((t) => t.reason === 'drop').length;
       const recoverCount = transitions.filter((t) => t.reason === 'recover').length;
       const idleStepUpCount = transitions.filter((t) => t.reason === 'idle_step_up').length;
@@ -12828,17 +11530,26 @@
       const gyroPhase = phases.filter((p) => p.name === 'gyro_tilt')[0] || null;
       const gyroDropCount = transitions.filter((t) => t.phase === 'gyro_tilt' && t.reason === 'drop').length;
       const gs = autotestGyroStats || createAutotestGyroStats();
+      const screenAngle = (() => {
+        try {
+          if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number') {
+            return window.screen.orientation.angle;
+          }
+          if (typeof window.orientation === 'number') return window.orientation;
+        } catch (_) {}
+        return 0;
+      })();
       const gyroReport = {
         supported: typeof window.DeviceOrientationEvent !== 'undefined',
-        requiresPermission: !!(typeof window.DeviceOrientationEvent !== 'undefined' && typeof window.DeviceOrientationEvent.requestPermission === 'function'),
-        permissionAttempted: !!gyroPermissionAttempted,
-        permissionState: gyroPermissionState,
-        listenerActive: !!gyroTiltActive,
-        reducedMotion: isReducedMotionPreferred(),
-        screenAngle: currentScreenAngle(),
-        realEventsReceived: gyroRealEvents,
-        realLastBeta: gyroRealLastBeta,
-        realLastGamma: gyroRealLastGamma,
+        requiresPermission: !!gSt.requiresPermission,
+        permissionAttempted: !!gSt.permissionAttempted,
+        permissionState: gSt.permissionState,
+        listenerActive: !!gSt.listenerActive,
+        reducedMotion: !!gSt.reducedMotion,
+        screenAngle,
+        realEventsReceived: gSt.realEventsReceived,
+        realLastBeta: gSt.realLastBeta,
+        realLastGamma: gSt.realLastGamma,
         simStepsSent: gs.simStepsSent,
         simPitchMinRad: gs.simPitchMinRad,
         simPitchMaxRad: gs.simPitchMaxRad,
@@ -12868,11 +11579,11 @@
           isMobile: !!isMobile,
           simpleMode: !!simpleMode,
           standalone: !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone),
-          activeHdrFmt,
-          activeSamples: qualityTier === 0 ? 1 : activeSamples,
-          displayIntervalMs,
-          expectedMs,
-          diagOpen: !!diagOpen,
+          activeHdrFmt: glSt.activeHdrFmt,
+          activeSamples: qualityTier === 0 ? 1 : glSt.activeSamples,
+          displayIntervalMs: ds.displayIntervalMs,
+          expectedMs: ds.expectedMs,
+          diagOpen: diagHud.isOpen(),
         },
         phases: phases.slice(),
         transitions: transitions.slice(),
@@ -13061,13 +11772,15 @@
       await autotestWait(120);
       const autotestDeg2Rad = Math.PI / 180;
       const tiltSweepDeg = [];
+      const gyroClampDeg = hostGyro.GYRO_CLAMP_DEG;
+      const gyroYawClampDeg = hostGyro.GYRO_YAW_CLAMP_DEG;
       // 縦（pitch ±5°）のみ 8 ステップ
-      for (const k of [0.25, 0.5, 0.75, 1.0, -0.25, -0.5, -0.75, -1.0]) tiltSweepDeg.push([k * GYRO_CLAMP_DEG, 0]);
+      for (const k of [0.25, 0.5, 0.75, 1.0, -0.25, -0.5, -0.75, -1.0]) tiltSweepDeg.push([k * gyroClampDeg, 0]);
       // 横（yaw ±3°）のみ 8 ステップ
-      for (const k of [0.25, 0.5, 0.75, 1.0, -0.25, -0.5, -0.75, -1.0]) tiltSweepDeg.push([0, k * GYRO_YAW_CLAMP_DEG]);
+      for (const k of [0.25, 0.5, 0.75, 1.0, -0.25, -0.5, -0.75, -1.0]) tiltSweepDeg.push([0, k * gyroYawClampDeg]);
       // 斜め：+5°/+3° → -5°/-3° → 0/0（各 4 ステップ・計 12 ステップ）
-      for (let i = 0; i < 4; i++) tiltSweepDeg.push([GYRO_CLAMP_DEG, GYRO_YAW_CLAMP_DEG]);
-      for (let i = 0; i < 4; i++) tiltSweepDeg.push([-GYRO_CLAMP_DEG, -GYRO_YAW_CLAMP_DEG]);
+      for (let i = 0; i < 4; i++) tiltSweepDeg.push([gyroClampDeg, gyroYawClampDeg]);
+      for (let i = 0; i < 4; i++) tiltSweepDeg.push([-gyroClampDeg, -gyroYawClampDeg]);
       for (let i = 0; i < 4; i++) tiltSweepDeg.push([0, 0]);
       for (const step of tiltSweepDeg) {
         const pitchRad = step[0] * autotestDeg2Rad;
@@ -13104,23 +11817,7 @@
     if (scenarioError) report.error = scenarioError;
     autotestReport = report;
     window.__app19AutotestResult = report;
-    const origin = location.origin;
-    const allowed = canPostAutotestReport(origin);
-    const payload = JSON.stringify(report);
-    const delivery = { origin, allowed, sent: false, status: allowed ? 'sending' : 'skipped(origin)' };
-    if (allowed) {
-      try {
-        const res = await fetch(origin + '/__autotest_report', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payload,
-        });
-        delivery.sent = !!(res && res.ok);
-        delivery.status = (res && res.ok) ? 'sent' : ('http ' + (res ? res.status : 0));
-      } catch (_) {
-        delivery.status = 'failed';
-      }
-    }
+    const delivery = await diagHud.postReport('/__autotest_report', report, { currentOrigin: location.origin });
     report.delivery = delivery;
     window.__app19AutotestResult = report;
     updateAutotestBannerDone(report);
@@ -13190,7 +11887,8 @@
         else if (v <= 36) hist.b31_36++;
         else hist.gt36++;
       }
-      const effSamples = ((stepCfg && stepCfg.msaa === 0) || qualityTier === 0) ? 1 : activeSamples;
+      const glSt = webglBridge.getStats();
+      const effSamples = ((stepCfg && stepCfg.msaa === 0) || qualityTier === 0) ? 1 : glSt.activeSamples;
       return {
         name: c.name,
         durationMs,
@@ -13204,7 +11902,7 @@
         cpuMax: c.cpus.length ? +Math.max(...c.cpus).toFixed(2) : 0,
         outW, outH, renW, renH,
         activeSamples: effSamples,
-        activeHdrFmt,
+        activeHdrFmt: glSt.activeHdrFmt,
         hist,
       };
     }
@@ -13253,16 +11951,13 @@
   }
   function applyBenchStep(step) {
     benchSetOverlaysHidden(!!step.hide);
-    tierLocked = true;
-    adaptiveStep = adaptiveStepForTier(2);
-    applyQualityTier(2);
+    applyQualityTier(2, true);
     if (wasmExports && appHandle) {
       if (typeof wasmExports.app_set_bench_mask === 'function') wasmExports.app_set_bench_mask(appHandle, step.mask | 0);
       if (typeof wasmExports.app_set_bench_msaa === 'function') wasmExports.app_set_bench_msaa(appHandle, (step.msaa === undefined ? -1 : step.msaa) | 0);
     }
     const sc = (typeof step.scale === 'number') ? step.scale : 1.0;
-    renderScale = Math.max(0.5, Math.min(1.0, sc));
-    scaleLocked = true;
+    renderScale = drs.setScale(Math.max(0.5, Math.min(1.0, sc)), true);
     sizeDirty = true;
     syncSize(true);
     markAdaptiveSkipFrames();
@@ -13328,14 +12023,15 @@
       }
     } catch (_) {}
     try {
-      if (renderScale !== 1.0) { renderScale = 1.0; sizeDirty = true; }
-      scaleLocked = false;
-      tierLocked = false;
-      adaptiveStep = adaptiveStepForTier(qualityTier);
+      renderScale = drs.setScale(1.0, false);
+      drs.setQualityTier(qualityTier, false);
+      sizeDirty = true;
       syncSize(true);
     } catch (_) {}
     benchActive = false;
     benchMonitor = null;
+    const dsFinal = drs.getState();
+    const glFinal = webglBridge.getStats();
     const baseStep = steps.find((s) => s.name === 'full_t2_msaa2') || null;
     const baselineP50 = baseStep ? baseStep.elapsedP50 : 0;
     const baselineCpuAvg = baseStep ? baseStep.cpuAvg : 0;
@@ -13354,11 +12050,11 @@
         isMobile: !!isMobile,
         simpleMode: !!simpleMode,
         standalone: !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone),
-        activeHdrFmt,
-        activeSamples: qualityTier === 0 ? 1 : activeSamples,
-        displayIntervalMs,
-        expectedMs,
-        diagOpen: !!diagOpen,
+        activeHdrFmt: glFinal.activeHdrFmt,
+        activeSamples: qualityTier === 0 ? 1 : glFinal.activeSamples,
+        displayIntervalMs: dsFinal.displayIntervalMs,
+        expectedMs: dsFinal.expectedMs,
+        diagOpen: diagHud.isOpen(),
         steps: AUTOTEST_BENCH_STEPS.map((s) => ({ name: s.name, mask: s.mask, msaa: s.msaa, scale: s.scale, hide: !!s.hide })),
       },
       steps,
@@ -13368,22 +12064,7 @@
     if (benchError) result.error = benchError;
     benchReport = result;
     window.__app19BenchResult = result;
-    const origin = location.origin;
-    const allowed = canPostAutotestReport(origin);
-    const delivery = { origin, allowed, sent: false, status: allowed ? 'sending' : 'skipped(origin)' };
-    if (allowed) {
-      try {
-        const res = await fetch(origin + '/__autotest_report', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(result),
-        });
-        delivery.sent = !!(res && res.ok);
-        delivery.status = (res && res.ok) ? 'sent' : ('http ' + (res ? res.status : 0));
-      } catch (_) {
-        delivery.status = 'failed';
-      }
-    }
+    const delivery = await diagHud.postReport('/__autotest_report', result, { currentOrigin: location.origin });
     result.delivery = delivery;
     window.__app19BenchResult = result;
     try { showBenchResultCard(result); } catch (_) {}

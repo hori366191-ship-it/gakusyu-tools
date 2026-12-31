@@ -70,15 +70,29 @@ pub fn app_init(handle: u32, seed: u32, reduced: u32) -> u32 {
     handle
 }
 
-// 品質ティア設定（0=PC High / 1=Tier 0 / 2=Tier 1 / 3=Tier 2）。app_bake 前でも後でも呼べる
+// モバイル品質プロファイル設定（mobile != 0 で mobile_mode を設定。quality_tier は独立保持）
 @export("app_set_quality")
-pub fn app_set_quality(handle: u32, quality: u32) {
+pub fn app_set_quality(handle: u32, mobile: u32) {
     if handle == 0 { return }
     provide { WasmEnv, GlLive } {
         provide { std.Unsafe } {
             let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
             let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
-            app18.app.app_set_quality(mut st, quality)
+            app18.app.app_set_quality(mut st, mobile != 0)
+            std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+        }
+    }
+}
+
+// 品質ティア設定（FFI 契約 v1: 2=標準 / 1=軽量 / 0=30FPS防衛最軽量、0..2 へクランプ）
+@export("app_set_quality_tier")
+pub fn app_set_quality_tier(handle: u32, tier: i32) {
+    if handle == 0 { return }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+            app18.app.app_set_quality_tier(mut st, tier)
             std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
         }
     }
@@ -147,15 +161,15 @@ pub fn app_resize(handle: u32, rw: u32, rh: u32, ow: u32, oh: u32) {
     }
 }
 
-// 品質ティアと解像度をまとめて適用する（ティア＋解像度同時変更時の FBO 二重再生成を防ぐ）
+// 解像度と品質ティアを 1 回の FBO 再構築で一括適用する（FFI 契約 v1）
 @export("app_apply_view_config")
-pub fn app_apply_view_config(handle: u32, quality: u32, rw: u32, rh: u32, ow: u32, oh: u32) {
+pub fn app_apply_view_config(handle: u32, rw: u32, rh: u32, ow: u32, oh: u32, tier: i32) {
     if handle == 0 { return }
     provide { WasmEnv, GlLive } {
         provide { std.Unsafe } {
             let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
             let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
-            app18.app.app_apply_view_config(mut st, quality, rw, rh, ow, oh)
+            app18.app.app_apply_view_config(mut st, rw, rh, ow, oh, tier)
             std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
         }
     }

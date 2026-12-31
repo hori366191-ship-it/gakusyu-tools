@@ -21,6 +21,13 @@ const BUILT_PATH = path.join(ROOT, 'site', 'app19', 'index.html');
 const APP_MANIFEST_PATH = path.join(ROOT, 'site', 'app19', 'app-manifest.json');
 const DATA_MANIFEST_PATH = path.join(ROOT, 'site', 'app19', 'data', 'manifest.json');
 
+const HOST_DIR = path.join(ROOT, 'site-src', '_shared', 'blood3d-host');
+const hostDrs = require(path.join(HOST_DIR, 'drs.js'));
+const hostWebgl = require(path.join(HOST_DIR, 'webgl-bridge.js'));
+const hostAudio = require(path.join(HOST_DIR, 'audio-bridge.js'));
+const hostDiag = require(path.join(HOST_DIR, 'diag-hud.js'));
+const hostGyro = require(path.join(HOST_DIR, 'optional', 'gyro-bridge.js'));
+
 const TEMPLATE_HTML = fs.readFileSync(TEMPLATE_PATH, 'utf8');
 const BUILT_HTML = fs.readFileSync(BUILT_PATH, 'utf8');
 
@@ -244,40 +251,17 @@ function createUiHarness(opts = {}) {
       evaluatePaperDragMove,
       resolvePaperTapAction,
       VIEW_PAPER_ZOOM,
-      GYRO_DEADZONE_DEG,
-      GYRO_CLAMP_DEG,
-      GYRO_CLAMP_RAD,
-      GYRO_YAW_CLAMP_DEG,
-      GYRO_YAW_CLAMP_RAD,
-      GYRO_RECENTER_PITCH_DEG,
-      GYRO_RECENTER_YAW_DEG,
-      GYRO_FOLLOW_THRESHOLD_RAD,
-      GYRO_WAKE_THRESHOLD_RAD,
-      deviceOrientationToScreenQuat,
-      computeGyroTiltQuat,
-      shouldSendGyroTilt,
       canSearchPaperIcon,
       resolvePaperSurfaceTap,
       isPeekDragAllowed,
-      resolveGyroPermissionBanner,
-      formatGyroDiagState,
-      GYRO_GRANTED_STORAGE_KEY,
-      isAppleTouchDevice,
-      hasStoredGyroGrant,
-      saveStoredGyroGrant,
-      clearStoredGyroGrant,
       computePaperViewRebase,
       getGradeWordStats,
       getGradeCumulativeCount,
       formatWordCount,
-      SYNC_SIZE_DEBOUNCE_MS,
-      SYNC_SIZE_SMALL_HEIGHT_PX,
-      shouldDebounceSyncSize,
       PAPER_BAND_MAX_H,
       PAPER_BAND_TOP_OFFSET,
       computePaperActiveBand,
       isPaperPartialEligible,
-      shouldIdleSuspendAudio,
       SHARED_CONFIRM_IDLE_MS,
       SHARED_AUTO_LOGOUT_MS,
       resolveSharedIdleAction,
@@ -293,40 +277,10 @@ function createUiHarness(opts = {}) {
       appendSessionSeparatorIfNeeded,
       formatPaperSessionLabel,
       resolveAuthFormAttrs,
-      MAX_MOBILE_OUT_PIXELS,
-      resolveMaxMobileOutPixels,
-      computeEffectiveDpr,
-      detectMobileDevice,
-      resolveInitialQualityTier,
-      ADAPTIVE_TIER_PROFILES,
       ADAPTIVE_SKIP_FRAMES,
       ADAPTIVE_CAMERA_SKIP_FRAMES,
       ADAPTIVE_PLAY_ZOOM_SKIP_FRAMES,
       ADAPTIVE_PAPER_ZOOM_SKIP_FRAMES,
-      ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS,
-      ADAPTIVE_SLOW_MIN_MS,
-      ADAPTIVE_FAST_MIN_MS,
-      computeAdaptiveSlowThresholdMs,
-      computeAdaptiveFastThresholdMs,
-      ADAPTIVE_FAST_STREAK,
-      ADAPTIVE_FAST_SLOW_PENALTY,
-      ADAPTIVE_RECOVER_BASE,
-      ADAPTIVE_RECOVER_MAX,
-      ADAPTIVE_SLOW_BUDGET,
-      adaptiveProfileForStep,
-      estimateDisplayIntervalMs,
-      computeExpectedFrameMs,
-      computeFrameCapIntervalMs,
-      ADAPTIVE_IDLE_RESET_MS,
-      shouldResetAdaptiveBackoffOnIdle,
-      shouldTryIdleStepUp,
-      computeIdleStepUpDelayMs,
-      shouldRunWaitingStepUp,
-      canPostAutotestReport,
-      computeInstantFps,
-      evaluateAdaptiveFrame,
-      resolveAudioIdleMs,
-      AUDIO_REVERB_GATE_MS,
       WORD_ID_MIGRATION,
       normalizeMigrationArg,
       canonicalizeWordId,
@@ -1802,7 +1756,7 @@ test('P7-3 static contract: rAF 完全スリープ＆統一復帰 wakeLoop・syn
     assert.match(html, /let loopSleeping = false;/);
     assert.match(html, /function wakeLoop\(wakeWasm\) \{/);
     assert.match(html, /function enterLoopSleep\(\) \{/);
-    assert.match(html, /if \(!diagOpen && \(drew === 0 \|\| \(anySheetOpen\(\) && resting\)\)\) \{/);
+    assert.match(html, /if \(!diagHud\.isOpen\(\) && \(drew === 0 \|\| \(anySheetOpen\(\) && resting\)\)\) \{/);
     assert.match(html, /if \(loopSleeping\) return;/);
     // enterLoopSleep は直接の GL コマンドを発行せず、保留中の用紙ミップだけを flushPaperMipIfDirty() で確定する
     const sleepBody = /function enterLoopSleep\(\) \{([\s\S]*?)\n  \}/.exec(html);
@@ -1831,137 +1785,114 @@ test('P7-3 static contract: rAF 完全スリープ＆統一復帰 wakeLoop・syn
     assert.match(html, /function markPaperFullDirty\(\) \{[\s\S]*?wakeLoop\(true\);/);
     assert.match(html, /function markPaperPartialDirty\(\) \{[\s\S]*?wakeLoop\(true\);/);
     assert.match(html, /function markTapeDirty\(\) \{[\s\S]*?wakeLoop\(true\);/);
-    // syncSize デバウンス
-    assert.match(html, /const SYNC_SIZE_DEBOUNCE_MS = 150;/);
-    assert.match(html, /const SYNC_SIZE_SMALL_HEIGHT_PX = 80;/);
-    assert.match(html, /function shouldDebounceSyncSize\(prevCssW, prevCssH, nextCssW, nextCssH\)/);
+    // syncSize デバウンス（共通ホスト hostDrs.shouldDebounceSyncSize を使用）
+    assert.match(html, /hostDrs\.shouldDebounceSyncSize\(syncSizeCssW, syncSizeCssH, cssW, cssH, 80\)/);
     assert.match(html, /function syncSize\(forceImmediate\) \{/);
     assert.match(html, /window\.addEventListener\('resize', \(\) => \{ sizeDirty = true; syncSize\(\); \}\)/);
     // 観測フック
-    assert.match(html, /getPowerState\(\) \{[\s\S]*?loopSleeping,[\s\S]*?audioIdleSuspended,[\s\S]*?paperPartialUpdates,[\s\S]*?paperPartialMipUploads,[\s\S]*?paperFullUpdates,[\s\S]*?bgmOutputConnected:/);
-    // __appTest / __app19Debug 経由の操作でも復帰（読み取り系は起こさない）
-    assert.match(html, /window\.__appTest\[key\] = function \(\.\.\.args\) \{\s*wakeLoop\(true\);/);
+    assert.match(html, /getPowerState\(\) \{[\s\S]*?loopSleeping,[\s\S]*?audioIdleSuspended:[\s\S]*?paperPartialUpdates,[\s\S]*?paperPartialMipUploads,[\s\S]*?paperFullUpdates,[\s\S]*?bgmOutputConnected:/);
+    // __appTest / __app19Debug 経由の操作でも復帰（Blood3DHost.diag.wrapAppTestMethods 経由）
+    assert.match(html, /hostDiag\.wrapAppTestMethods\(window\.__appTest, \(\) => wakeLoop\(true\), testReadOnlyKeys\);/);
     assert.match(html, /window\.__app19Debug = window\.__appTest;/);
   }
+  assert.match(BUILT_HTML, /var DEFAULT_SYNC_SIZE_DEBOUNCE_MS = 150;/);
+  assert.match(BUILT_HTML, /function shouldDebounceSyncSize\(/);
 });
 
-test('適応解像度・フレーム上限: 60Hz は自前間引きなし・90/120Hz のみ 60fps キャップ・30fps 省電力キャップ', () => {
-  const { ui } = createUiHarness();
+test('適応解像度・フレーム上限: 60Hz は自前間引きなし・90/120Hz のみ 60fps キャップ・30fps は 28.0ms＋30Hz 以下無効化', () => {
   // 60Hz 端末（displayMs > 13.5 または不正値）は 0（ブラウザ VSync に任せて間引かない）
-  assert.equal(ui.computeFrameCapIntervalMs(16.67, false), 0, '60Hz の 60fps 目標は間引かない');
-  assert.equal(ui.computeFrameCapIntervalMs(13.6, false), 0);
-  assert.equal(ui.computeFrameCapIntervalMs(NaN, false), 0);
-  assert.equal(ui.computeFrameCapIntervalMs(0, false), 0);
-  assert.equal(ui.computeFrameCapIntervalMs(undefined, false), 0);
+  assert.equal(hostDrs.computeFrameCapIntervalMs(16.67, false), 0, '60Hz の 60fps 目標は間引かない');
+  assert.equal(hostDrs.computeFrameCapIntervalMs(13.6, false), 0);
+  assert.equal(hostDrs.computeFrameCapIntervalMs(NaN, false), 0);
+  assert.equal(hostDrs.computeFrameCapIntervalMs(0, false), 0);
+  assert.equal(hostDrs.computeFrameCapIntervalMs(undefined, false), 0);
   // 90Hz / 120Hz のみ 60fps キャップ 14.0ms
-  assert.equal(ui.computeFrameCapIntervalMs(11.11, false), 14.0, '90Hz');
-  assert.equal(ui.computeFrameCapIntervalMs(8.33, false), 14.0, '120Hz');
-  assert.equal(ui.computeFrameCapIntervalMs(13.5, false), 14.0, 'しきい値境界');
-  // 30fps 省電力キャップは 32.5ms 固定
-  assert.equal(ui.computeFrameCapIntervalMs(16.67, true), 32.5, '30fps 省電力');
-  assert.equal(ui.computeFrameCapIntervalMs(8.33, true), 32.5);
-  assert.equal(ui.computeFrameCapIntervalMs(NaN, true), 32.5);
-
-  // 静止・スリープ 3000ms 以上での降格バックオフ初期化判定
-  assert.equal(ui.ADAPTIVE_IDLE_RESET_MS, 3000);
-  assert.equal(ui.shouldResetAdaptiveBackoffOnIdle(0), false);
-  assert.equal(ui.shouldResetAdaptiveBackoffOnIdle(2999), false);
-  assert.equal(ui.shouldResetAdaptiveBackoffOnIdle(3000), true);
-  assert.equal(ui.shouldResetAdaptiveBackoffOnIdle(4500), true);
-  assert.equal(ui.shouldResetAdaptiveBackoffOnIdle(NaN), false);
-  assert.equal(ui.shouldResetAdaptiveBackoffOnIdle(undefined), false);
+  assert.equal(hostDrs.computeFrameCapIntervalMs(11.11, false), 14.0, '90Hz');
+  assert.equal(hostDrs.computeFrameCapIntervalMs(8.33, false), 14.0, '120Hz');
+  assert.equal(hostDrs.computeFrameCapIntervalMs(13.5, false), 14.0, 'しきい値境界');
+  // 30fps 省電力キャップは v1 仕様の 28.0ms（30Hz 以下の displayMs > 28.0 では二重間引き防止のため 0）
+  assert.equal(hostDrs.computeFrameCapIntervalMs(16.67, true), 28.0, '60Hz の 30fps 省電力は 28.0ms');
+  assert.equal(hostDrs.computeFrameCapIntervalMs(8.33, true), 28.0);
+  assert.equal(hostDrs.computeFrameCapIntervalMs(NaN, true), 28.0);
+  assert.equal(hostDrs.computeFrameCapIntervalMs(33.33, true), 0, '30Hz 以下では二重間引きを無効化');
+  assert.equal(hostDrs.DEFAULT_IDLE_RESET_MS, 3000);
 });
 
-test('誤降格防止 static contract: 60Hz 自爆スキップ廃止・30→60fps 遷移スキップ・スリープ復帰・静止3000msリセット・audioSession初回設定', () => {
+test('誤降格防止 static contract: 60Hz 自爆スキップ廃止・30→60fps 遷移スキップ・スリープ復帰・待機昇格・audioSession初回設定', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    // loop: 60Hz では minIntervalMs=0 で間引かず、30fps→60fps 復帰直後はスパイク除外する
     const loopBody = /function loop\(ts\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(loopBody, 'loop 関数定義');
-    assert.match(loopBody[1], /const minIntervalMs = computeFrameCapIntervalMs\(displayIntervalMs, want30\);/);
+    assert.match(loopBody[1], /const minIntervalMs = hostDrs\.computeFrameCapIntervalMs\(dsNow\.displayIntervalMs, want30\);/);
     assert.match(loopBody[1], /if \(minIntervalMs > 0 && lastDrawTs && \(ts - lastDrawTs\) < minIntervalMs\) \{/);
     assert.doesNotMatch(loopBody[1], /want30 \? 32\.5 : 15\.5/, '60Hz の 15.5ms 固定間引きは廃止');
     assert.match(loopBody[1], /if \(prevTargetFps < 60 && nextTargetFps === 60\) \{\s*markAdaptiveSkipFrames\(\);\s*\}/);
     assert.match(html, /let prevTargetFps = 60;/);
 
-    // wakeLoop: スリープ復帰時にスパイク除外と、長時間スリープ後のバックオフ初期化を行う
     const wakeBody = /function wakeLoop\(wakeWasm\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(wakeBody, 'wakeLoop 関数定義');
     assert.match(wakeBody[1], /const wasSleeping = loopSleeping;/);
-    assert.match(wakeBody[1], /if \(wasSleeping\) \{[\s\S]*?markAdaptiveSkipFrames\(\);[\s\S]*?const sleepIdleMs = loopSleepStartPerf \? \(performance\.now\(\) - loopSleepStartPerf\) : 0;[\s\S]*?shouldResetAdaptiveBackoffOnIdle\(sleepIdleMs\)[\s\S]*?resetAdaptiveBackoffState\(\);[\s\S]*?shouldTryIdleStepUp\(adaptiveStep, scaleLocked, tierLocked, sleepIdleMs, idleStepUpArmed\)/);
+    assert.match(wakeBody[1], /if \(wasSleeping\) \{\s*drs\.wakeLoop\(false, performance\.now\(\)\);\s*\}/);
 
     const sleepBody = /function enterLoopSleep\(\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(sleepBody, 'enterLoopSleep 関数定義');
-    assert.match(sleepBody[1], /loopSleepStartPerf = performance\.now\(\);/);
+    assert.match(sleepBody[1], /drs\.enterSleep\(performance\.now\(\)\);/);
 
-    // stepFrame: drew===0 の静止継続が 3000ms 以上ならバックオフ初期化＋稼働中の待機放置昇格（HUD・ジャイロ手持ち中含む）
     const stepBody = /function stepFrame\(dt, frameElapsedMs\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(stepBody, 'stepFrame 関数定義');
     assert.match(stepBody[1], /resting = drew === 0;/);
-    assert.match(stepBody[1], /if \(resting\) \{[\s\S]*?shouldResetAdaptiveBackoffOnIdle\(perfNowStep - restingSincePerf\)\) \{\s*resetAdaptiveBackoffState\(\);/);
-    assert.match(stepBody[1], /else if \(shouldRunWaitingStepUp\(\{[\s\S]*?applyAdaptiveStep\(Math\.min\(4, adaptiveStep \+ 1\), 'idle_step_up'\);/);
-    assert.match(stepBody[1], /resting,\s*scaleLocked,/, 'evaluateAdaptiveFrame へ前フレームの resting を渡す');
-
-    // ensureAudio の audioSession.type 設定は初回のみ（連打時の不要な代入を避ける）
-    assert.match(html, /let audioSessionTypeConfigured = false;/);
-    const audioBody = /function ensureAudio\(\) \{([\s\S]*?)\n  \}/.exec(html);
-    assert.ok(audioBody, 'ensureAudio 関数定義');
-    assert.match(audioBody[1], /if \(!audioSessionTypeConfigured && navigator\.audioSession\) \{\s*navigator\.audioSession\.type = 'playback';\s*audioSessionTypeConfigured = true;\s*\}/);
+    assert.match(stepBody[1], /drs\.trackRestingIdle\(resting, nowAfter,/);
+    assert.match(stepBody[1], /drs\.tryIdleStepUp\(nowAfter, \{\s*waitingMode: true,/);
+    assert.match(stepBody[1], /drs\.updateAdaptive\(measuredMs, \{[\s\S]*?resting,/);
   }
+  // 共通ホスト展開後の BUILT_HTML に audioSession.type 連打抑止・復帰耐性ガードと 28.0ms 閾値が存在する
+  assert.match(BUILT_HTML, /var FRAME_CAP_30FPS_MS = 28\.0;/);
+  assert.match(BUILT_HTML, /if \(nav && nav\.audioSession && nav\.audioSession\.type !== 'playback'\) \{\s*nav\.audioSession\.type = 'playback';\s*\}/);
 });
 
 test('P7-3 behavior: syncSize デバウンス判定（幅不変＆高さ差分 < 80px のみ 150ms デバウンス）', () => {
-  const { ui } = createUiHarness();
-  assert.equal(ui.SYNC_SIZE_DEBOUNCE_MS, 150);
-  assert.equal(ui.SYNC_SIZE_SMALL_HEIGHT_PX, 80);
+  assert.equal(hostDrs.DEFAULT_SYNC_SIZE_DEBOUNCE_MS, 150);
   // URL バー伸縮相当（幅不変・高さ 40px 差分）→ デバウンス
-  assert.equal(ui.shouldDebounceSyncSize(390, 844, 390, 804), true);
-  assert.equal(ui.shouldDebounceSyncSize(390, 804, 390, 844), true);
+  assert.equal(hostDrs.shouldDebounceSyncSize(390, 844, 390, 804, 80), true);
+  assert.equal(hostDrs.shouldDebounceSyncSize(390, 804, 390, 844, 80), true);
   // 80px 以上・差分 0 → 即時
-  assert.equal(ui.shouldDebounceSyncSize(390, 844, 390, 764), false);
-  assert.equal(ui.shouldDebounceSyncSize(390, 844, 390, 844), false);
+  assert.equal(hostDrs.shouldDebounceSyncSize(390, 844, 390, 764, 80), false);
+  assert.equal(hostDrs.shouldDebounceSyncSize(390, 844, 390, 844, 80), false);
   // 幅が変わる（回転・ウィンドウ変形）→ 即時
-  assert.equal(ui.shouldDebounceSyncSize(390, 844, 844, 390), false);
-  assert.equal(ui.shouldDebounceSyncSize(390, 844, 391, 840), false);
+  assert.equal(hostDrs.shouldDebounceSyncSize(390, 844, 844, 390, 80), false);
+  assert.equal(hostDrs.shouldDebounceSyncSize(390, 844, 391, 840, 80), false);
   // 初回（未適用 0,0）・不正値 → 即時
-  assert.equal(ui.shouldDebounceSyncSize(0, 0, 390, 844), false);
-  assert.equal(ui.shouldDebounceSyncSize(NaN, 844, 390, 840), false);
-  assert.equal(ui.shouldDebounceSyncSize(390, 844, 390, NaN), false);
+  assert.equal(hostDrs.shouldDebounceSyncSize(0, 0, 390, 844, 80), false);
+  assert.equal(hostDrs.shouldDebounceSyncSize(NaN, 844, 390, 840, 80), false);
+  assert.equal(hostDrs.shouldDebounceSyncSize(390, 844, 390, NaN, 80), false);
 });
 
-test('P7-4 static contract: 無音 10 秒 AudioContext 自動 suspend・スタル検出スキップ・復帰', () => {
+test('P7-4 static contract: 無音 10 秒 AudioContext 自動 suspend・スタル検出スキップ・BGM 連携', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /const AUDIO_IDLE_SUSPEND_MS = 10000;/);
-    assert.match(html, /let audioIdleSuspended = false;/);
-    assert.match(html, /function scheduleAudioIdleSuspend\(\) \{/);
-    assert.match(html, /function tryAudioIdleSuspend\(\) \{/);
-    assert.match(html, /function clearAudioIdleSuspendTimer\(\) \{/);
-    // 条件判定は shouldIdleSuspendAudio（純粋関数）を通す
-    assert.match(html, /if \(!shouldIdleSuspendAudio\(\{[\s\S]*?muted: audioState\.muted,[\s\S]*?bgmPlaying:[\s\S]*?diagOpen,[\s\S]*?hidden: document\.hidden,[\s\S]*?alreadySuspended: audioIdleSuspended,/);
-    // 休止中は updateAudioPeak のスタル検出を必ずスキップする
-    assert.match(html, /if \(audioState\.ac\.state === 'running' && !audioIdleSuspended\) \{/);
-    // ensureAudio 復帰時の resume＋張り直し
-    assert.match(html, /function ensureAudio\(\) \{[\s\S]*?audioIdleSuspended = false;[\s\S]*?audioState\.ac\.resume\(\)\.catch\(\(\) => \{\}\);[\s\S]*?scheduleAudioIdleSuspend\(\);/);
-    // SFX 発音時の張り直し
-    assert.match(html, /function fireSfxNow\(id, gain, pan, pitch, delaySec\) \{[\s\S]*?audioIdleSuspended = false;[\s\S]*?scheduleAudioIdleSuspend\(\);/);
-    // BGM 開始時の復帰と再生中のタイマー停止、停止・自然終了時の再開
-    assert.match(html, /function startGymnopedieIfIdle\(\) \{[\s\S]*?audioIdleSuspended = false;[\s\S]*?clearAudioIdleSuspendTimer\(\);/);
-    assert.match(html, /function stopGymnopedie\(\) \{[\s\S]*?scheduleAudioIdleSuspend\(\);/);
-    assert.match(html, /onEnded: \(\) => \{[\s\S]*?scheduleAudioIdleSuspend\(\);/);
+    assert.match(html, /const audioIdleSuspendMs = hostAudio\.resolveAudioIdleMs\(urlParamsInit\.get\('audioIdleMs'\), 10000\);/);
+    assert.match(html, /const audioBridge = hostAudio\.createAudioBridge\(\{/);
+    assert.match(html, /idleSuspendMs: audioIdleSuspendMs,/);
+    assert.match(html, /isExternalAudioActive: \(\) => isGymnopediePlaying\(\) \|\| gymStarting,/);
+    assert.match(html, /onBeforeRebuild: \(\) => \{/);
+    assert.match(html, /onAfterRebuild: \(\) => \{/);
+    assert.match(html, /function startGymnopedieIfIdle\(\) \{[\s\S]*?audioBridge\.clearIdleSuspendTimer\(\);/);
+    assert.match(html, /function stopGymnopedie\(\) \{[\s\S]*?audioBridge\.scheduleIdleSuspend\(\);/);
+    assert.match(html, /onEnded: \(\) => \{[\s\S]*?audioBridge\.scheduleIdleSuspend\(\);/);
   }
+  assert.match(BUILT_HTML, /function shouldIdleSuspendAudio\(params\)/);
+  assert.match(BUILT_HTML, /!state\.idleSuspended[\s\S]*?state\.stuckCount\+\+;/);
 });
 
 test('P7-4 behavior: アイドル休止可否判定（非ミュート・BGM非再生・診断非表示・running のときだけ休止）', () => {
-  const { ui } = createUiHarness();
   const base = { muted: false, acState: 'running', bgmPlaying: false, diagOpen: false, hidden: false, alreadySuspended: false };
-  assert.equal(ui.shouldIdleSuspendAudio(base), true);
-  assert.equal(ui.shouldIdleSuspendAudio({ ...base, muted: true }), false);
-  assert.equal(ui.shouldIdleSuspendAudio({ ...base, acState: 'suspended' }), false);
-  assert.equal(ui.shouldIdleSuspendAudio({ ...base, acState: 'idle' }), false);
-  assert.equal(ui.shouldIdleSuspendAudio({ ...base, bgmPlaying: true }), false);
-  assert.equal(ui.shouldIdleSuspendAudio({ ...base, diagOpen: true }), false);
-  assert.equal(ui.shouldIdleSuspendAudio({ ...base, hidden: true }), false);
-  assert.equal(ui.shouldIdleSuspendAudio({ ...base, alreadySuspended: true }), false);
-  assert.equal(ui.shouldIdleSuspendAudio(null), false);
+  assert.equal(hostAudio.shouldIdleSuspendAudio(base), true);
+  assert.equal(hostAudio.shouldIdleSuspendAudio({ ...base, muted: true }), false);
+  assert.equal(hostAudio.shouldIdleSuspendAudio({ ...base, acState: 'suspended' }), false);
+  assert.equal(hostAudio.shouldIdleSuspendAudio({ ...base, acState: 'idle' }), false);
+  assert.equal(hostAudio.shouldIdleSuspendAudio({ ...base, bgmPlaying: true }), false);
+  assert.equal(hostAudio.shouldIdleSuspendAudio({ ...base, diagOpen: true }), false);
+  assert.equal(hostAudio.shouldIdleSuspendAudio({ ...base, hidden: true }), false);
+  assert.equal(hostAudio.shouldIdleSuspendAudio({ ...base, alreadySuspended: true }), false);
+  assert.equal(hostAudio.shouldIdleSuspendAudio(null), false);
 });
 
 test('P7-5 static contract: 用紙帯域部分更新・ミップ遅延生成・localStorage デバウンス', () => {
@@ -2068,39 +1999,45 @@ function extractIndentedFunction(html, signatureRegex) {
 
 function createSyncSizeHarness() {
   const fnSrc = extractIndentedFunction(BUILT_HTML, /function syncSize\(forceImmediate\) \{/);
-  const debounceSrc = extractIndentedFunction(BUILT_HTML, /function shouldDebounceSyncSize\(prevCssW, prevCssH, nextCssW, nextCssH\) \{/);
   const code = `
     let glReady = true;
     let wasmExports = null;
     let appHandle = 0;
     let wasmResizeApplied = false;
-    let outW = 1, outH = 1, renW = 1, renH = 1, renderScale = 1.0;
+    let outW = 1, outH = 1, renW = 1, renH = 1, renderScale = 1.0, qualityTier = 2;
+    let appliedDpr = 1, baseDpr = 1;
     let syncSizeCssW = 0, syncSizeCssH = 0;
     let syncSizeDebounceTimer = 0;
     let sizeDirty = true;
     let maxMobileOutPixels = 1100000;
-    let diagHudImmediate = false;
     const isMobile = true;
     const canvas = { width: 0, height: 0 };
     const window = { devicePixelRatio: 2, innerWidth: 390, innerHeight: 844 };
-    const SYNC_SIZE_DEBOUNCE_MS = 150;
-    const SYNC_SIZE_SMALL_HEIGHT_PX = 80;
     const wakeCalls = [];
     const timers = [];
     let timerSeq = 1;
     const resizeCalls = [];
+    const drsState = { tier: 2, renderScale: 1.0, dirty: false, qualityDirty: false, sizeDirty: false };
+    const drs = {
+      getState: () => Object.assign({}, drsState),
+      consumeDirty: () => { drsState.dirty = false; drsState.qualityDirty = false; drsState.sizeDirty = false; },
+    };
+    const diagHud = { isOpen: () => false, render: () => {} };
     function isGlReady() { return glReady; }
     function wakeLoop(v) { wakeCalls.push(v); }
+    function markAdaptiveSkipFrames() {}
     function setTimeout(fn, ms) { const id = timerSeq++; timers.push({ id, fn, ms }); return id; }
     function clearTimeout(id) { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); }
-    ${debounceSrc}
     ${fnSrc}
     globalThis.__sync = {
       syncSize,
       setGlReady(v) { glReady = !!v; },
       setWasmReady(ready) {
         if (ready) {
-          wasmExports = { app_resize(h, rw, rh, w, hh) { resizeCalls.push([h, rw, rh, w, hh]); } };
+          wasmExports = {
+            app_apply_view_config(h, rw, rh, w, hh, t) { resizeCalls.push([h, rw, rh, w, hh, t]); },
+            app_resize(h, rw, rh, w, hh) { resizeCalls.push([h, rw, rh, w, hh]); },
+          };
           appHandle = 123;
         } else {
           wasmExports = null;
@@ -2109,6 +2046,7 @@ function createSyncSizeHarness() {
       },
       setHandle(h) { appHandle = h; },
       setView(w, h, dpr) { window.innerWidth = w; window.innerHeight = h; window.devicePixelRatio = dpr; sizeDirty = true; },
+      setScale(sc) { drsState.renderScale = sc; renderScale = sc; sizeDirty = true; },
       setApplied(v) { wasmResizeApplied = !!v; },
       setDirty(v) { sizeDirty = !!v; },
       setMaxMobilePx(v) { maxMobileOutPixels = v; },
@@ -2122,7 +2060,7 @@ function createSyncSizeHarness() {
       },
     };
   `;
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({ hostWebgl, hostDrs });
   vm.runInContext(code, ctx);
   return ctx.__sync;
 }
@@ -2175,33 +2113,44 @@ test('回帰: wasmResizeApplied=false の間は早期 return・デバウンス�
   assert.equal(st.renH, 1266);
   assert.equal(st.canvasW, 585);
   assert.equal(st.canvasH, 1266);
-  assert.deepEqual(st.resizeCalls, [[123, 585, 1266, 585, 1266]]);
+  assert.deepEqual(st.resizeCalls, [[123, 585, 1266, 585, 1266, 2]]);
   assert.equal(st.wasmResizeApplied, true);
   assert.equal(st.wakeCalls.length, 1);
-  assert.equal(st.wakeCalls[0], true, 'app_resize 後のループ復帰は wakeLoop(true)');
+  assert.equal(st.wakeCalls[0], true, 'app_apply_view_config 後のループ復帰は wakeLoop(true)');
+
+  // renderScale < 1.0 時は outW === renW, outH === renH（outMatchesRender: true）
+  s.setScale(0.8);
+  s.syncSize(true);
+  st = toHostPlain(s.state());
+  assert.equal(st.outW, st.renW, 'outW は renW と一致する');
+  assert.equal(st.outH, st.renH, 'outH は renH と一致する');
+  assert.equal(st.canvasW, st.renW);
+  assert.equal(st.canvasH, st.renH);
+  s.setScale(1.0);
+  s.syncSize(true);
+  const baseCalls = s.state().resizeCalls.length;
 
   // 適用済みでサイズ一致なら早期 return
   s.syncSize();
   st = toHostPlain(s.state());
-  assert.equal(st.resizeCalls.length, 1);
-  assert.equal(st.wakeCalls.length, 1);
+  assert.equal(st.resizeCalls.length, baseCalls);
 
-  // 未適用（wasmResizeApplied=false）に戻ると、サイズ一致でも早期 return せず app_resize を再実行
+  // 未適用（wasmResizeApplied=false）に戻ると、サイズ一致でも早期 return せず app_apply_view_config を再実行
   s.setApplied(false);
   s.syncSize();
   st = toHostPlain(s.state());
-  assert.equal(st.resizeCalls.length, 2);
+  assert.equal(st.resizeCalls.length, baseCalls + 1);
   assert.equal(st.wasmResizeApplied, true);
 
-  // 適用済み＆幅不変＆高さ 40px 差は 150ms デバウンス（即時 app_resize しない）
+  // 適用済み＆幅不変＆高さ 40px 差は 150ms デバウンス（即時適用しない）
   s.setView(390, 804, 2);
   s.syncSize();
   st = toHostPlain(s.state());
-  assert.equal(st.resizeCalls.length, 2);
+  assert.equal(st.resizeCalls.length, baseCalls + 1);
   assert.equal(st.timers, 1);
   s.fireTimers();
   st = toHostPlain(s.state());
-  assert.equal(st.resizeCalls.length, 3);
+  assert.equal(st.resizeCalls.length, baseCalls + 2);
   assert.equal(st.outH, Math.round(804 * 1.5));
 
   // 未適用の間は同じ高さ差分でもデバウンスせず即時適用
@@ -2210,32 +2159,32 @@ test('回帰: wasmResizeApplied=false の間は早期 return・デバウンス�
   s.syncSize();
   st = toHostPlain(s.state());
   assert.equal(st.timers, 0);
-  assert.equal(st.resizeCalls.length, 4);
+  assert.equal(st.resizeCalls.length, baseCalls + 3);
   assert.equal(st.outH, Math.round(764 * 1.5));
   assert.equal(st.wasmResizeApplied, true);
 
-  // コンテキスト復帰相当（outW=0...＋wasmResizeApplied=false）後に同期すると必ず app_resize が呼ばれる
+  // コンテキスト復帰相当（outW=0...＋wasmResizeApplied=false）後に同期すると必ず app_apply_view_config が呼ばれる
   s.syncSize();
-  assert.equal(s.state().resizeCalls.length, 4, '同一サイズなら早期 return');
+  assert.equal(s.state().resizeCalls.length, baseCalls + 3, '同一サイズなら早期 return');
   s.setApplied(false);
   s.setView(390, 764, 2);
   s.syncSize();
-  assert.equal(s.state().resizeCalls.length, 5, '復帰後は同一サイズでも app_resize が 1 回呼ばれる');
+  assert.equal(s.state().resizeCalls.length, baseCalls + 4, '復帰後は同一サイズでも 1 回呼ばれる');
 });
 
-test('回帰 static contract: syncSize ガード・wasmResizeApplied・webglcontextrestored・pageshow', () => {
+test('回帰 static contract: syncSize ガード・wasmResizeApplied・app_apply_view_config・webglcontextrestored・pageshow', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
     assert.match(html, /let wasmResizeApplied = false;/);
     const syncBody = /function syncSize\(forceImmediate\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(syncBody, 'syncSize 関数定義');
     assert.match(syncBody[1], /if \(!isGlReady\(\) \|\| !wasmExports \|\| !appHandle\) return;/);
-    assert.match(syncBody[1], /if \(wasmResizeApplied && w === outW && h === outH && rw === renW && rh === renH\) return;/);
-    assert.match(syncBody[1], /if \(wasmResizeApplied && !forceImmediate && shouldDebounceSyncSize\(syncSizeCssW, syncSizeCssH, cssW, cssH\)\) \{/);
-    assert.match(syncBody[1], /wasmExports\.app_resize\(appHandle, rw, rh, w, h\);\s*wasmResizeApplied = true;/);
-    assert.match(syncBody[1], /diagHudImmediate = true;/);
+    assert.match(syncBody[1], /outMatchesRender: true/);
+    assert.match(syncBody[1], /if \(wasmResizeApplied && !ds\.qualityDirty && w === outW && h === outH && rw === renW && rh === renH\)/);
+    assert.match(syncBody[1], /hostDrs\.shouldDebounceSyncSize\(syncSizeCssW, syncSizeCssH, cssW, cssH, 80\)/);
+    assert.match(syncBody[1], /wasmExports\.app_apply_view_config\(appHandle, rw, rh, w, h, qualityTier\);/);
     assert.match(syncBody[1], /wakeLoop\(true\);/);
     // webglcontextrestored: outW/outH リセットと併せ wasmResizeApplied もリセット
-    assert.match(html, /outW = 0; outH = 0; renW = 0; renH = 0;\s*wasmResizeApplied = false;\s*syncSize\(\);/);
+    assert.match(html, /outW = 0; outH = 0; renW = 0; renH = 0;\s*wasmResizeApplied = false;\s*syncSize\(true\);/);
     // bfcache 復帰（戻る／進む）時の再同期とスリープ解除
     assert.match(html, /window\.addEventListener\('pageshow', \(e\) => \{\s*if \(e\.persisted && loopStarted\) \{\s*scheduleSyncSize\(\);\s*wakeLoop\(true\);\s*\}\s*\}\);/);
     // 観測フックを壊さない（wasmResizeApplied を追加）
@@ -2296,6 +2245,7 @@ function createPaperBandHarness(texH = 4096) {
       generateMipmap(target) { calls.push({ op: 'gl.generateMipmap', target }); },
     };
     const textures = [null, resolveTex];
+    const webglBridge = { getTexture: (id) => textures[id] || null };
     const wasmExports = { app_paper_tex_id: () => 1 };
     const appHandle = 1;
     const isGlReady = () => true;
@@ -2746,6 +2696,8 @@ test('フェーズ15 回帰: loadStore() 実ファイル出現順で TDZ 例外�
       },
       window: { location: { search: '' }, devicePixelRatio: 1 },
       navigator: { userAgent: '' },
+      hostWebgl,
+      canvas: {},
       TextDecoder,
       URLSearchParams,
       JSON, Object, Array, Number, String, Math, Map, Set, Date, Promise, console,
@@ -2801,451 +2753,374 @@ test('フェーズ15 回帰: loadStore() 実ファイル出現順で TDZ 例外�
   }
 });
 
-// ===== フェーズ10：iPad・生徒スマホ向け 30FPS+ パフォーマンス最適化 =====
+// ===== フェーズ10：iPad・生徒スマホ向け 30FPS+ パフォーマンス最適化（Blood3DHost 共通基盤準拠） =====
 
-test('フェーズ10 iPad 判定・html.is-mobile・.sheet-backdrop の CSS 一本化', () => {
+const APP19_TEST_TIERS = [
+  {
+    tier: 2, scaleMin: 0.88, scaleMax: 1.00, entryScale: 1.00, scaleSteps: [1.00, 0.88],
+    slowFloorMs: 38.0, slowMultiplier: 1.35, heavyMs: 38.0, severeMs: 52.0,
+    fastMultiplier: 1.25, fastFloorMs: 28.0, want30: false, allowCap30: false, isStrongLimit: false,
+  },
+  {
+    tier: 1, scaleMin: 0.78, scaleMax: 0.88, entryScale: 0.88, scaleSteps: [0.88, 0.78],
+    slowFloorMs: 38.0, slowMultiplier: 1.35, heavyMs: 38.0, severeMs: 52.0,
+    fastMultiplier: 1.25, fastFloorMs: 28.0, want30: false, allowCap30: false, isStrongLimit: false,
+  },
+  {
+    tier: 0, scaleMin: 0.70, scaleMax: 0.70, entryScale: 0.70, scaleSteps: [0.70],
+    slowFloorMs: 38.0, slowMultiplier: 1.35, heavyMs: 38.0, severeMs: 52.0,
+    fastMultiplier: 1.25, fastFloorMs: 28.0, want30: false, allowCap30: true, isStrongLimit: true,
+  },
+];
+
+function makeApp19TestDrs(overrides = {}) {
+  let now = 1000;
+  const ctrl = hostDrs.createDrsController(Object.assign({
+    tiers: APP19_TEST_TIERS,
+    isMobile: true,
+    desktopTierDemote: true,
+    storageEnabled: false,
+    initialSkipFrames: 0,
+    resizeSkipFrames: 0,
+    wakeSkipFrames: 0,
+    now: () => now,
+  }, overrides));
+  ctrl.initFromCache(overrides.urlOverrides || {});
+  return { ctrl, getNow: () => now, setNow: (v) => { now = v; }, advance: (d) => { now += d; } };
+}
+
+test('フェーズ10 iPad 判定・html.is-mobile・.sheet-backdrop の CSS 一本化（any-pointer: coarse 不使用）', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /detectMobileDevice\(\{/);
-    assert.match(html, /typeof window\.matchMedia === 'function'/);
-    assert.match(html, /\(any-pointer: coarse\)/);
-    assert.match(html, /\/Macintosh\/i\.test\(ua\)/);
-    assert.match(html, /maxTouchPoints/);
+    assert.match(html, /hostWebgl\.detectMobileDevice\(window, navigator, \{ urlQuality, urlMobile \}\)/);
+    assert.doesNotMatch(html, /\(any-pointer: coarse\)/, 'タッチ搭載 Windows ノート誤認防止のため any-pointer: coarse は使用しない');
     assert.match(html, /document\.documentElement\.classList\.toggle\('is-mobile', isMobile\)/);
     assert.match(html, /html\.is-mobile \.chip, html\.is-mobile \.pill, html\.is-mobile \.bgm-pill \{\s*backdrop-filter: none;\s*-webkit-backdrop-filter: none;\s*\}/);
     assert.match(html, /html\.is-mobile \.sheet-backdrop \{[^}]*backdrop-filter: none;[^}]*-webkit-backdrop-filter: none;/);
     assert.match(html, /\.sheet-backdrop \{ background: rgba\(12, 8, 4, \.86\); backdrop-filter: none; -webkit-backdrop-filter: none; \}/);
   }
-  const { ui } = createUiHarness();
   // iPadOS：UA=Macintosh + タッチ点数 > 1 はモバイル扱い
-  assert.equal(ui.detectMobileDevice({
-    matchMedia: null,
-    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
-    maxTouchPoints: 5,
-  }), true);
+  assert.equal(hostWebgl.detectMobileDevice(
+    { matchMedia: () => ({ matches: false }) },
+    { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', platform: 'MacIntel', maxTouchPoints: 5 },
+  ), true);
   // 非タッチの Mac デスクトップはデスクトップ扱い
-  assert.equal(ui.detectMobileDevice({
-    matchMedia: null,
-    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
-    maxTouchPoints: 0,
-  }), false);
-  // any-pointer: coarse のみ一致でもモバイル
-  const mmAny = (q) => ({ matches: q === '(any-pointer: coarse)' });
-  assert.equal(ui.detectMobileDevice({ matchMedia: mmAny, userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', maxTouchPoints: 0 }), true);
+  assert.equal(hostWebgl.detectMobileDevice(
+    { matchMedia: () => ({ matches: false }) },
+    { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', platform: 'MacIntel', maxTouchPoints: 0 },
+  ), false);
+  // タッチ搭載 Windows ノート PC（pointer: fine、any-pointer: coarse 相当）はデスクトップ扱い
+  const mmWinTouch = (q) => ({ matches: q === '(any-pointer: coarse)' });
+  assert.equal(hostWebgl.detectMobileDevice(
+    { matchMedia: mmWinTouch },
+    { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', platform: 'Win32', maxTouchPoints: 10 },
+  ), false);
+  // 主ポインタが coarse のタッチ端末はモバイル扱い
+  const mmCoarse = (q) => ({ matches: q === '(pointer: coarse)' });
+  assert.equal(hostWebgl.detectMobileDevice(
+    { matchMedia: mmCoarse },
+    { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', platform: 'Linux', maxTouchPoints: 5 },
+  ), true);
   // 既存の強制上書き（?quality=mobile|desktop / ?mobile=1|0）は維持
-  assert.equal(ui.detectMobileDevice({ urlQuality: 'mobile', matchMedia: null, userAgent: 'desktop', maxTouchPoints: 0 }), true);
-  assert.equal(ui.detectMobileDevice({ urlQuality: 'desktop', matchMedia: mmAny, userAgent: 'iPhone', maxTouchPoints: 5 }), false);
-  assert.equal(ui.detectMobileDevice({ urlMobile: '1', matchMedia: mmAny, userAgent: 'x', maxTouchPoints: 0 }), true);
-  assert.equal(ui.detectMobileDevice({ urlMobile: '0', matchMedia: mmAny, userAgent: 'iPhone', maxTouchPoints: 5 }), false);
+  assert.equal(hostWebgl.detectMobileDevice(null, { userAgent: 'desktop' }, { urlQuality: 'mobile' }), true);
+  assert.equal(hostWebgl.detectMobileDevice({ matchMedia: mmCoarse }, { userAgent: 'iPhone', maxTouchPoints: 5 }, { urlQuality: 'desktop' }), false);
+  assert.equal(hostWebgl.detectMobileDevice(null, { userAgent: 'x' }, { urlMobile: '1' }), true);
+  assert.equal(hostWebgl.detectMobileDevice({ matchMedia: mmCoarse }, { userAgent: 'iPhone', maxTouchPoints: 5 }, { urlMobile: '0' }), false);
 });
 
-test('フェーズ10 モバイル画素数予算（1.10M px）と ?maxPx= クランプ', () => {
-  const { ui } = createUiHarness();
-  assert.equal(ui.MAX_MOBILE_OUT_PIXELS, 1100000);
-  assert.equal(ui.resolveMaxMobileOutPixels(null), 1100000);
-  assert.equal(ui.resolveMaxMobileOutPixels(''), 1100000);
-  assert.equal(ui.resolveMaxMobileOutPixels('abc'), 1100000);
-  assert.equal(ui.resolveMaxMobileOutPixels('100000'), 300000);
-  assert.equal(ui.resolveMaxMobileOutPixels('0'), 300000);
-  assert.equal(ui.resolveMaxMobileOutPixels('99999999'), 4000000);
-  assert.equal(ui.resolveMaxMobileOutPixels('2000000'), 2000000);
+test('フェーズ10 モバイル画素数予算（1.10M px）と ?maxPx= クランプ・outW=rw 連動', () => {
+  assert.equal(hostWebgl.DEFAULT_MOBILE_MAX_PIXELS, 1100000);
+  assert.equal(hostWebgl.resolveMaxMobileOutPixels(true, null), 1100000);
+  assert.equal(hostWebgl.resolveMaxMobileOutPixels(true, ''), 1100000);
+  assert.equal(hostWebgl.resolveMaxMobileOutPixels(true, 'abc'), 1100000);
+  assert.equal(hostWebgl.resolveMaxMobileOutPixels(true, '100000'), 300000);
+  assert.equal(hostWebgl.resolveMaxMobileOutPixels(true, '0'), 300000);
+  assert.equal(hostWebgl.resolveMaxMobileOutPixels(true, '99999999'), 4000000);
+  assert.equal(hostWebgl.resolveMaxMobileOutPixels(true, '2000000'), 2000000);
   // スマホ 390x844 dpr2 は画質 100% 維持（実効 1.5x）
-  assert.ok(Math.abs(ui.computeEffectiveDpr(390, 844, 2, true, 1100000) - 1.5) < 1e-9);
+  assert.ok(Math.abs(hostWebgl.computeEffectiveDpr({ cssW: 390, cssH: 844, dpr: 2, isMobile: true, maxMobileOutPixels: 1100000 }) - 1.5) < 1e-9);
   // iPad (A16) 1180x820 dpr2 は予算 1.10M px 以下へ自動抑制
-  const ipadDpr = ui.computeEffectiveDpr(1180, 820, 2, true, 1100000);
+  const ipadDpr = hostWebgl.computeEffectiveDpr({ cssW: 1180, cssH: 820, dpr: 2, isMobile: true, maxMobileOutPixels: 1100000 });
   assert.ok(ipadDpr < 1.2 && ipadDpr > 1.0);
   const ipadPx = Math.round(1180 * ipadDpr) * Math.round(820 * ipadDpr);
   assert.ok(ipadPx <= 1100000 * 1.02 && ipadPx >= 1100000 * 0.97, 'iPad 出力画素数が予算付近に収まる: ' + ipadPx);
   // PC は従来どおり最大 2
-  assert.equal(ui.computeEffectiveDpr(1920, 1080, 3, false, 1100000), 2);
+  assert.equal(hostWebgl.computeEffectiveDpr({ cssW: 1920, cssH: 1080, dpr: 3, isMobile: false, maxMobileOutPixels: 1100000 }), 2);
   // 下限 0.5
-  assert.equal(ui.computeEffectiveDpr(4000, 3000, 2, true, 1100000), 0.5);
+  assert.equal(hostWebgl.computeEffectiveDpr({ cssW: 4000, cssH: 3000, dpr: 2, isMobile: true, maxMobileOutPixels: 1100000 }), 0.5);
+  // outMatchesRender: true で outW === renW, outH === renH
+  const dims = hostWebgl.computeCanvasDimensions({ cssW: 1180, cssH: 820, dpr: 2, isMobile: true, maxMobileOutPixels: 1100000, renderScale: 0.8, outMatchesRender: true });
+  assert.equal(dims.outW, dims.renW);
+  assert.equal(dims.outH, dims.renH);
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /const MAX_MOBILE_OUT_PIXELS = 1100000;/);
-    assert.match(html, /maxMobileOutPixels = resolveMaxMobileOutPixels\(urlParamsInit\.get\('maxPx'\)\)/);
-    assert.match(html, /const dpr = isMobile[\s\S]*?Math\.sqrt\(maxMobileOutPixels \/ Math\.max\(1, cssW \* cssH\)\)/);
+    assert.match(html, /maxMobileOutPixels = hostWebgl\.resolveMaxMobileOutPixels\(isMobile, urlParamsInit\.get\('maxPx'\)\)/);
+    assert.match(html, /hostWebgl\.computeCanvasDimensions\(\{[\s\S]*?outMatchesRender: true/);
   }
 });
 
 test('フェーズ10 自動品質ティア 5 段階プロファイル・降格/昇格・90Hz 非誤低下', () => {
-  const { ui } = createUiHarness();
-  assert.deepEqual(
-    JSON.parse(JSON.stringify(ui.ADAPTIVE_TIER_PROFILES.map((p) => [p.tier, p.scale]))),
-    [[0, 0.70], [1, 0.78], [1, 0.88], [2, 0.88], [2, 1.00]],
-  );
-  // 昇格/復帰の定数（25 連続 / slow ペナルティ 6 / 復帰 cooldown 30 / 上限 600 / slow 予算 40）
-  assert.equal(ui.ADAPTIVE_FAST_STREAK, 25);
-  assert.equal(ui.ADAPTIVE_FAST_SLOW_PENALTY, 6);
-  assert.equal(ui.ADAPTIVE_RECOVER_BASE, 30);
-  assert.equal(ui.ADAPTIVE_RECOVER_MAX, 600);
-  assert.equal(ui.ADAPTIVE_SLOW_BUDGET, 40);
-  const prof = (step) => { const p = ui.adaptiveProfileForStep(step); return { tier: p.tier, scale: p.scale }; };
-  assert.deepEqual(prof(4), { tier: 2, scale: 1.00 });
-  assert.deepEqual(prof(3), { tier: 2, scale: 0.88 });
-  assert.deepEqual(prof(2), { tier: 1, scale: 0.88 });
-  assert.deepEqual(prof(1), { tier: 1, scale: 0.78 });
-  assert.deepEqual(prof(0), { tier: 0, scale: 0.70 });
-  // adaptiveStepForTier の契約: tier>=2 → 4、tier===1 → 2、tier<=0 → 0
-  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    const src = extractFunctionSource(html, 'function adaptiveStepForTier(tier) {');
-    const ctx = vm.createContext({});
-    vm.runInContext(src + '\n;globalThis.__stepForTier = adaptiveStepForTier;', ctx);
-    assert.equal(ctx.__stepForTier(0), 0);
-    assert.equal(ctx.__stepForTier(1), 2);
-    assert.equal(ctx.__stepForTier(2), 4);
-    assert.equal(ctx.__stepForTier(-1), 0);
-    assert.equal(ctx.__stepForTier(3), 4);
-    // 各 tier 既定ステップのプロファイルが整合する
-    assert.equal(ui.adaptiveProfileForStep(ctx.__stepForTier(0)).tier, 0);
-    assert.equal(ui.adaptiveProfileForStep(ctx.__stepForTier(1)).tier, 1);
-    assert.equal(ui.adaptiveProfileForStep(ctx.__stepForTier(2)).tier, 2);
-  }
-
   // 90Hz 推定: rawRafMs=11.11 → displayInterval≈11.11, expectedMs≈22.22
   let disp = 16.67;
-  for (let i = 0; i < 80; i++) disp = ui.estimateDisplayIntervalMs(disp, 11.11);
-  const exp90 = ui.computeExpectedFrameMs(disp);
+  for (let i = 0; i < 80; i++) disp = hostDrs.updateDisplayInterval(disp, 11.11);
+  const exp90 = hostDrs.computeExpectedFrameMs(disp, false);
   assert.ok(Math.abs(disp - 11.11) < 0.05);
   assert.ok(Math.abs(exp90 - 22.22) < 0.2);
 
-  const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
-    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: exp90,
-  };
-  // 評価結果を入力状態へマージする（stepFrame と同様に呼び出し側のフラグを保持したまま更新）
-  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
   // 90Hz で expected 相当（22.2ms）が継続しても誤低下しない
-  let st90 = base;
-  for (let i = 0; i < 120; i++) {
-    const r = adv(st90, 22.2);
-    assert.equal(r.dropped, false);
-    assert.equal(r.step, 4);
-    st90 = r;
+  {
+    const { ctrl } = makeApp19TestDrs();
+    for (let i = 0; i < 80; i++) ctrl.updateDisplay(11.11, false);
+    for (let i = 0; i < 120; i++) {
+      const r = ctrl.updateAdaptive(22.2, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      assert.equal(r.dropped, false);
+      assert.equal(r.tier, 2);
+      assert.equal(r.renderScale, 1.00);
+    }
   }
 
-  // 60Hz で 40ms が 20 連続 → 1 段降格、cooldown=30、backoff 倍々（30→60→120→240→480）
-  let st = { ...base, expectedMs: 16.67 };
-  for (let i = 0; i < 19; i++) st = adv(st, 40);
-  assert.equal(st.step, 4, '19 連続ではまだ降格しない');
-  st = adv(st, 40);
-  assert.equal(st.step, 3, '20 連続で 1 段降格');
-  assert.equal(st.dropped, true);
-  assert.equal(st.recoverCooldown, 30);
-  assert.equal(st.recoverBackoff, 60);
-  for (let i = 0; i < 20; i++) st = adv(st, 40);
-  assert.equal(st.step, 2);
-  assert.equal(st.recoverBackoff, 120);
-  for (let i = 0; i < 20; i++) st = adv(st, 40);
-  assert.equal(st.step, 1);
-  assert.equal(st.recoverBackoff, 240);
-  for (let i = 0; i < 20; i++) st = adv(st, 40);
-  assert.equal(st.step, 0, '下限 Step 0');
-  assert.equal(st.recoverBackoff, 480);
-  assert.equal(ui.adaptiveProfileForStep(st.step).tier, 0);
-  assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.70);
-
-  // 降格直後は cooldown 消化まで昇格しない（step2 / cooldown 180 から 100 フレームは据え置き）
-  let up = { ...base, step: 2, recoverCooldown: 180, recoverBackoff: 360, expectedMs: 16.67 };
-  for (let i = 0; i < 100; i++) up = adv(up, 10);
-  assert.equal(up.step, 2);
-  // cooldown が 0 になった後、1 段昇格（cooldown=30、backoff 360→180 へ半減）
-  for (let i = 0; i < 80; i++) up = adv(up, 10);
-  assert.equal(up.step, 3);
-  assert.equal(up.recoverCooldown, 30);
-  assert.equal(up.recoverBackoff, 180);
-
-  // skipFrames（FBO 再生成・ティア変更・可視復帰・コンテキスト復帰後 6 フレーム）は判定から除外
-  let skip = { ...base, expectedMs: 16.67, skipFrames: 6 };
-  for (let i = 0; i < 6; i++) {
-    const r = adv(skip, 200);
-    assert.equal(r.step, 4);
-    assert.equal(r.slowStreak, 0);
-    skip = r;
+  // 60Hz で 40ms 連続 → T2 1.00 → T2 0.88 → T1 0.88 → T1 0.78 → T0 0.70 → perfCap30
+  {
+    const { ctrl } = makeApp19TestDrs();
+    const trace = [];
+    for (let i = 0; i < 120; i++) {
+      const r = ctrl.updateAdaptive(40.0, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      if (r.dropped) trace.push([r.tier, r.renderScale, r.perfCap30]);
+    }
+    assert.deepEqual(trace, [
+      [2, 0.88, false],
+      [1, 0.88, false],
+      [1, 0.78, false],
+      [0, 0.70, false],
+      [0, 0.70, true],
+    ]);
   }
-  assert.equal(skip.skipFrames, 0);
-  // tierLocked / scaleLocked 中は自動変更しない
-  let locked = { ...base, expectedMs: 16.67, tierLocked: true };
-  for (let i = 0; i < 40; i++) locked = adv(locked, 100);
-  assert.equal(locked.step, 4);
-  let lockedS = { ...base, expectedMs: 16.67, scaleLocked: true };
-  for (let i = 0; i < 40; i++) lockedS = adv(lockedS, 100);
-  assert.equal(lockedS.step, 4);
+
+  // skipFrames 保護と tierLocked / scaleLocked の抑止
+  {
+    const { ctrl } = makeApp19TestDrs({ initialSkipFrames: 6 });
+    for (let i = 0; i < 6; i++) {
+      const r = ctrl.updateAdaptive(200, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      assert.equal(r.tier, 2);
+      assert.equal(r.renderScale, 1.00);
+    }
+    assert.equal(ctrl.getState().adaptiveSkipFrames, 0);
+  }
+  {
+    const { ctrl } = makeApp19TestDrs({ urlOverrides: { tier: '2', scale: '1.0' } });
+    for (let i = 0; i < 40; i++) {
+      const r = ctrl.updateAdaptive(100, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      assert.equal(r.dropped, false);
+    }
+    assert.equal(ctrl.getState().tier, 2);
+    assert.equal(ctrl.getState().renderScale, 1.00);
+  }
 });
 
 test('フェーズ10 A16 30fps（33.33ms 連続）誤学習防止・30fps 合格維持＆30fps 割れ確実降格', () => {
-  const { ui } = createUiHarness();
-  assert.equal(ui.ADAPTIVE_SLOW_MIN_MS, 38.0);
-  assert.equal(ui.ADAPTIVE_FAST_MIN_MS, 28.0);
   // 60Hz 端末は 33.33ms（2 vsync 落ち）を表示周期として学習しない
   let disp = 16.67;
-  for (let i = 0; i < 100; i++) disp = ui.estimateDisplayIntervalMs(disp, 33.33);
+  for (let i = 0; i < 100; i++) disp = hostDrs.updateDisplayInterval(disp, 33.33);
   assert.equal(disp, 16.67, '30fps コマ落ちで表示周期が膨らまない');
-  // 上限は 60Hz（16.67ms）: それより遅い prev を渡されても 16.67 にクランプされる
-  assert.equal(ui.estimateDisplayIntervalMs(999, 33.33), 16.67);
-  assert.equal(ui.estimateDisplayIntervalMs(33.3, 33.33), 16.67);
-  // 60Hz の expectedMs は 16.67ms に固定される
-  const exp60 = ui.computeExpectedFrameMs(disp);
-  assert.ok(Math.abs(exp60 - 16.67) < 0.01, '60Hz expectedMs=' + exp60);
-  // 120Hz（8.33ms）の維持: disp≈8.33, expectedMs≈16.67
+  // EMA 上限は 22.0ms（下限 6.5ms）
+  assert.equal(hostDrs.updateDisplayInterval(999, 33.33), 22.0);
+  assert.equal(hostDrs.updateDisplayInterval(2.0, 33.33), 6.5);
+  // 120Hz（8.33ms）の維持
   let disp120 = 16.67;
-  for (let i = 0; i < 80; i++) disp120 = ui.estimateDisplayIntervalMs(disp120, 8.33);
+  for (let i = 0; i < 80; i++) disp120 = hostDrs.updateDisplayInterval(disp120, 8.33);
   assert.ok(Math.abs(disp120 - 8.33) < 0.05);
-  assert.ok(Math.abs(ui.computeExpectedFrameMs(disp120) - 16.67) < 0.1);
+  assert.ok(Math.abs(hostDrs.computeExpectedFrameMs(disp120, false) - 16.67) < 0.1);
 
-  const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
-    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: exp60,
-  };
-  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-
-  // 画質優先方針: 30fps（33.33ms）連続・ジッタ込み 30fps（35.5ms）連続では降格せず Step 4（Tier 2 / scale 1.00）を維持
-  let st30 = base;
-  for (let i = 0; i < 120; i++) {
-    st30 = adv(st30, 33.33);
-    assert.equal(st30.dropped, false, '30fps 連続で降格しない');
-    assert.equal(st30.step, 4);
-    assert.equal(st30.slowStreak, 0);
+  // 画質優先方針: 30fps（33.33ms）連続・ジッタ込み 30fps（35.5ms）連続では降格せず T2 / 1.00 を維持
+  {
+    const { ctrl } = makeApp19TestDrs();
+    for (let i = 0; i < 120; i++) {
+      const r = ctrl.updateAdaptive(i % 2 === 0 ? 33.33 : 35.5, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      assert.equal(r.dropped, false, '30fps 安全帯連続で降格しない');
+      assert.equal(r.tier, 2);
+      assert.equal(r.renderScale, 1.00);
+    }
   }
-  let st30Jitter = base;
-  for (let i = 0; i < 120; i++) {
-    st30Jitter = adv(st30Jitter, 35.5);
-    assert.equal(st30Jitter.dropped, false, 'ジッタ込み 30fps（35.5ms）連続で降格しない');
-    assert.equal(st30Jitter.step, 4);
-    assert.equal(st30Jitter.slowStreak, 0);
+  // 30fps 明確割れ（42ms 連続）は段階降格する
+  {
+    const { ctrl } = makeApp19TestDrs();
+    let dropped = false;
+    for (let i = 0; i < 20; i++) {
+      const r = ctrl.updateAdaptive(42.0, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      if (r.dropped) dropped = true;
+    }
+    assert.equal(dropped, true);
+    assert.equal(ctrl.getState().renderScale, 0.88);
   }
-
-  // 一方で 30fps 明確割れ（42ms ≒ 24fps 連続）は Step 4 → 3 → 2 → 1 → 0 まで確実に段階降格する
-  let st = base;
-  for (let i = 0; i < 19; i++) st = adv(st, 42.0);
-  assert.equal(st.step, 4, '24fps 割れも 19 回ではまだ降格しない');
-  st = adv(st, 42.0);
-  assert.equal(st.step, 3, '24fps 割れ 20 回で 1 段降格');
-  assert.equal(st.dropped, true);
-  for (let i = 0; i < 20; i++) st = adv(st, 42.0);
-  assert.equal(st.step, 2);
-  assert.equal(ui.adaptiveProfileForStep(st.step).tier, 1);
-  assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.88);
-  for (let i = 0; i < 20; i++) st = adv(st, 50.0);
-  assert.equal(st.step, 1);
-  assert.equal(ui.adaptiveProfileForStep(st.step).tier, 1);
-  assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.78);
-  for (let i = 0; i < 20; i++) st = adv(st, 50.0);
-  assert.equal(st.step, 0);
-  assert.equal(ui.adaptiveProfileForStep(st.step).tier, 0);
-  assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.70);
 });
 
 test('フェーズ10 16.7ms/33.33ms 交互（実効 40fps）維持＆16.7ms/45ms 交互の確実降格', () => {
-  const { ui } = createUiHarness();
-  const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
-    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
-  };
-  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-  // 16.7ms（60fps）と 33.33ms（30fps）の 1:1 交互（実効 40fps）は 30fps 以上合格なので降格せず Step 4 維持
-  let st40 = base;
-  for (let i = 0; i < 200; i++) {
-    const ms = (i % 2 === 0) ? 16.7 : 33.33;
-    st40 = adv(st40, ms);
-    assert.equal(st40.dropped, false, '実効 40fps 交互では降格しない (frame ' + i + ')');
-    assert.equal(st40.step, 4);
-    assert.equal(st40.slowStreak, 0);
+  // 16.7ms（60fps）と 33.33ms（30fps）の 1:1 交互は 30fps 以上合格なので降格せず維持
+  {
+    const { ctrl } = makeApp19TestDrs();
+    for (let i = 0; i < 200; i++) {
+      const ms = (i % 2 === 0) ? 16.7 : 33.33;
+      const r = ctrl.updateAdaptive(ms, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      assert.equal(r.dropped, false, '実効 40fps 交互では降格しない (frame ' + i + ')');
+      assert.equal(r.tier, 2);
+      assert.equal(r.renderScale, 1.00);
+    }
   }
-  // 16.7ms（fast）→ 45.0ms（30fps 割れ slow）の 1:1 交互。fast 1 回で slow 予算を全リセットせず降格に到達する
-  let st = base;
-  let droppedAt = -1;
-  let sawPartial = 0;
-  for (let i = 0; i < 200; i++) {
-    const ms = (i % 2 === 0) ? 16.7 : 45.0;
-    st = adv(st, ms);
-    if (st.slowStreak > 0 && st.slowStreak < 40) sawPartial = Math.max(sawPartial, st.slowStreak);
-    if (st.dropped && droppedAt < 0) droppedAt = i;
+  // 16.7ms（fast）と 45.0ms（slow）の 1:1 交互では降格に到達する
+  {
+    const { ctrl } = makeApp19TestDrs();
+    let droppedAt = -1;
+    for (let i = 0; i < 100; i++) {
+      const ms = (i % 2 === 0) ? 16.7 : 45.0;
+      const r = ctrl.updateAdaptive(ms, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      if (r.dropped && droppedAt < 0) droppedAt = i;
+    }
+    assert.ok(droppedAt >= 0 && droppedAt < 60, '強い交互コマ落ちで降格: ' + droppedAt);
   }
-  assert.ok(sawPartial >= 20, 'fast の合間でも slowStreak が積み上がる: ' + sawPartial);
-  assert.ok(droppedAt >= 0 && droppedAt <= 100, '強い交互コマ落ちで 100 フレーム以内に降格: ' + droppedAt);
-  assert.ok(st.step <= 3, '降格が実際に step に反映される: ' + st.step);
 });
 
-test('フェーズ10 16.7ms×2 + 45.0ms×1 の瞬間スパイク耐性（誤降格なし）', () => {
-  const { ui } = createUiHarness();
-  const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
-    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
-  };
-  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-  // 3 フレームに 1 回の slow スパイク（+2 - 1 - 1 = 0）では誤降格しない
-  let st = base;
+test('フェーズ10 16.7ms×3 + 45.0ms×1 の瞬間スパイク耐性（誤降格なし）', () => {
+  const { ctrl } = makeApp19TestDrs();
+  // 4 フレームに 1 回の 45ms スパイク（+3, -1, -1, -1 = 0）では誤降格しない
   for (let i = 0; i < 300; i++) {
-    const ms = (i % 3 === 2) ? 45.0 : 16.7;
-    const r = adv(st, ms);
+    const ms = (i % 4 === 3) ? 45.0 : 16.7;
+    const r = ctrl.updateAdaptive(ms, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
     assert.equal(r.dropped, false, '瞬間スパイクで誤降格しない (frame ' + i + ')');
-    assert.equal(r.step, 4);
-    st = r;
+    assert.equal(r.tier, 2);
+    assert.equal(r.renderScale, 1.00);
   }
-  assert.ok(st.slowStreak < 40, 'slowStreak が予算に達しない: ' + st.slowStreak);
 });
 
 test('フェーズ10 中間帯（33.33ms 連続・30fps 安全帯）耐性・昇格/降格ストリークのリーキーバケット自然減衰', () => {
-  const { ui } = createUiHarness();
-  const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
-    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
-  };
-  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-  // fastThreshold(28.0)〜slowThreshold(38.0) の中間帯（30fps = 33.33ms 等）は slow 予算を増やさない
-  let st = base;
+  const { ctrl } = makeApp19TestDrs();
+  // 中間帯（33.33ms）連続では降格もピンポン昇格もせず維持
   for (let i = 0; i < 200; i++) {
-    const r = adv(st, 33.33);
-    assert.equal(r.dropped, false, '中間帯（30fps）のみでは降格しない');
-    assert.equal(r.step, 4);
-    assert.equal(r.slowStreak, 0, '中間帯で slow 予算が増えない');
-    st = r;
+    const r = ctrl.updateAdaptive(33.33, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+    assert.equal(r.dropped, false);
+    assert.equal(ctrl.getState().slowScore, 0);
   }
-  // リーキーバケット：中間帯で slowStreak も 1 ずつ自然減衰する（0 未満にはならない）
-  let mix = { ...base, slowStreak: 10 };
-  mix = adv(mix, 33.33);
-  assert.equal(mix.slowStreak, 9, '中間帯 1 回で slowStreak が 1 減る');
-  for (let i = 0; i < 20; i++) mix = adv(mix, 33.33);
-  assert.equal(mix.slowStreak, 0, 'slowStreak は 0 で下限制御される');
-  // 中間帯では fastStreak を一撃リセットせず 1 ずつ緩やかに減衰させる（0 未満にはならない）
-  let decay = { ...base, fastStreak: 10 };
-  decay = adv(decay, 33.33);
-  assert.equal(decay.fastStreak, 9, '中間帯 1 回で fastStreak が 1 だけ減る');
-  decay = adv(decay, 33.33);
-  assert.equal(decay.fastStreak, 8);
-  for (let i = 0; i < 20; i++) decay = adv(decay, 33.33);
-  assert.equal(decay.fastStreak, 0, '0 で下限制御される');
-  // fast/中間帯の境界（28.0ms）: 27.9ms は fast（+1）、28.1ms は中間帯（-1）
-  let edgeFast = { ...base, step: 0, fastStreak: 24 };
-  edgeFast = adv(edgeFast, 27.9);
-  assert.equal(edgeFast.step, 1, '27.9ms は fast として 25 連続目で昇格');
-  let edgeMid = { ...base, step: 0, fastStreak: 25 };
-  edgeMid = adv(edgeMid, 28.1);
-  assert.equal(edgeMid.step, 0, '28.1ms は中間帯のため昇格しない');
-  assert.equal(edgeMid.fastStreak, 24, '28.1ms の中間帯で fastStreak が 1 減る');
-  // 中間帯/slow の境界（38.0ms）: 38.0ms は中間帯（slow 加算なし）、38.1ms は slow（+2）
-  const edgeStay = adv(base, 38.0);
-  assert.equal(edgeStay.slowStreak, 0, '38.0ms ちょうどは中間帯として非加算');
-  const edgeSlow = adv(base, 38.1);
-  assert.equal(edgeSlow.slowStreak, 2, '38.1ms は slow として +2 加算');
+  // 45ms を 2 回入れて slowScore=6 にした後、33.33ms（中間帯）で 1 ずつ自然減衰して 0 に戻る
+  ctrl.updateAdaptive(45.0, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  ctrl.updateAdaptive(45.0, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  assert.equal(ctrl.getState().slowScore, 6);
+  ctrl.updateAdaptive(33.33, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  assert.equal(ctrl.getState().slowScore, 5);
+  for (let i = 0; i < 10; i++) ctrl.updateAdaptive(33.33, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  assert.equal(ctrl.getState().slowScore, 0);
 });
 
 test('フェーズ10 昇格条件改善（fastThreshold=28.0ms・25 連続・復帰 cooldown 30）と初回操作ウォームアップ除外', () => {
-  const { ui } = createUiHarness();
-  assert.equal(ui.computeAdaptiveSlowThresholdMs(16.67), 38.0);
-  assert.equal(ui.computeAdaptiveFastThresholdMs(16.67), 28.0);
-  assert.equal(ui.computeAdaptiveSlowThresholdMs(22.22), 38.0);
-  assert.equal(ui.computeAdaptiveFastThresholdMs(22.22), 28.0);
-  const base = {
-    step: 0, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
-    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
-  };
-  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-  // 25.0ms（40fps、fastThreshold=28.0 未満）は fast として 25 連続で 1 段昇格する
-  let st = base;
-  for (let i = 0; i < 24; i++) st = adv(st, 25.0);
-  assert.equal(st.step, 0, '24 連続ではまだ昇格しない');
-  st = adv(st, 25.0);
-  assert.equal(st.step, 1, '25 連続（40fps）で 1 段昇格');
-  assert.equal(st.recovered, true);
-  assert.equal(st.recoverCooldown, 30, '昇格後の cooldown は 30');
-  // 33.33ms（30fps 安全帯）は中間帯: 25 回連続でも fastStreak は積み上がらずピンポン昇格しない
-  let mid = base;
-  for (let i = 0; i < 25; i++) mid = adv(mid, 33.33);
-  assert.equal(mid.fastStreak, 0, '中間帯（30fps）だけでは fastStreak が積み上がらない');
-  assert.equal(mid.step, 0);
-  // 降格（slow 42ms × 20 連続）後の復帰: cooldown 30 を消化し、25ms（40fps）で fastStreak 25 到達 → 1 段昇格する
-  let rec = { ...base, step: 4 };
-  for (let i = 0; i < 20; i++) rec = adv(rec, 42.0);
-  assert.equal(rec.step, 3);
-  assert.equal(rec.recoverCooldown, 30);
-  assert.equal(rec.recoverBackoff, 60);
-  for (let i = 0; i < 29; i++) rec = adv(rec, 25.0);
-  assert.equal(rec.step, 3, 'cooldown 消化中は昇格しない');
-  assert.equal(rec.recoverCooldown, 1);
-  rec = adv(rec, 25.0);
-  assert.equal(rec.step, 4, 'cooldown 0 かつ fastStreak 25 到達（40fps）で昇格');
-  assert.equal(rec.recoverCooldown, 30);
-  assert.equal(rec.recoverBackoff, 30, '復帰でバックオフが半減（60→30）');
+  const { ctrl } = makeApp19TestDrs();
+  // 1 段降格させる（42ms × 8 回で slowScore=24 → T2 0.88, cooldown=30, backoff=60）
+  for (let i = 0; i < 8; i++) {
+    ctrl.updateAdaptive(42.0, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  }
+  assert.equal(ctrl.getState().renderScale, 0.88);
+  assert.equal(ctrl.getState().recoverCooldown, 30);
+  assert.equal(ctrl.getState().recoverBackoff, 60);
+  // 25.0ms（40fps < 28.0ms）で cooldown 30 消化後に昇格し、backoff が半減（60→30）
+  for (let i = 0; i < 29; i++) {
+    ctrl.updateAdaptive(25.0, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  }
+  assert.equal(ctrl.getState().renderScale, 0.88, 'cooldown 消化中は昇格しない');
+  const rec = ctrl.updateAdaptive(25.0, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  assert.equal(rec.recovered, true);
+  assert.equal(rec.renderScale, 1.00);
+  assert.equal(ctrl.getState().recoverCooldown, 30);
+  assert.equal(ctrl.getState().recoverBackoff, 30);
+
   // 初回 interacted 遷移（false -> true）は stepFrame が検知してスパイク除外を適用する
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /let interacted = false, prevInteracted = false,/);
+    assert.match(html, /let interacted = false, prevInteracted = false;/);
     const stepBody = /function stepFrame\(dt, frameElapsedMs\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(stepBody, 'stepFrame 関数定義');
     assert.match(stepBody[1], /if \(interacted !== prevInteracted\) \{\s*prevInteracted = interacted;\s*if \(interacted\) markAdaptiveSkipFrames\(\);\s*\}/);
-    assert.ok(stepBody[1].includes('computeAdaptiveSlowThresholdMs(expectedMs)'), 'stepFrame も共通の slow しきい値ヘルパーを使用');
-    // 遷移検知は evaluateAdaptiveFrame 呼び出しより前（同じフレームから除外が効く）
     const idxGuard = stepBody[1].indexOf('interacted !== prevInteracted');
-    const idxEval = stepBody[1].indexOf('evaluateAdaptiveFrame(');
-    assert.ok(idxGuard > 0 && idxEval > idxGuard, '遷移検知が evaluateAdaptiveFrame より先');
-    // 初回操作の全経路で interacted = true が設定される（既存契約の維持）
-    assert.match(html, /markAdaptiveSkipFrames\(\);\s*\n\s*\}/);
+    const idxEval = stepBody[1].indexOf('drs.updateAdaptive(');
+    assert.ok(idxGuard > 0 && idxEval > idxGuard, '遷移検知が drs.updateAdaptive より先');
   }
 });
 
 test('フェーズ10 単発 slow スパイクで fastStreak は全消しされず回復できる', () => {
-  const { ui } = createUiHarness();
-  const base = {
-    step: 0, slowStreak: 0, fastStreak: 10, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
-    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
-  };
-  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-  // slow 1 回では fastStreak を 0 にせずペナルティ 6 だけ減算する
-  let st = adv(base, 40);
-  assert.equal(st.dropped, false);
-  assert.equal(st.fastStreak, 4, 'slow 1 回で fastStreak が 10 -> 4');
-  assert.equal(st.slowStreak, 2);
-  // 残った fastStreak から 21 回の fast で 25 に達し昇格できる
-  for (let i = 0; i < 20; i++) st = adv(st, 16.7);
-  assert.equal(st.step, 0);
-  st = adv(st, 16.7);
-  assert.equal(st.step, 1, '単発スパイク後も fast 継続で復帰できる');
-  // 実際に降格したときは fastStreak を 0 にリセットする
-  let drop = { ...base, step: 1, fastStreak: 20, slowStreak: 38 };
-  drop = adv(drop, 40);
-  assert.equal(drop.dropped, true);
-  assert.equal(drop.fastStreak, 0, '降格時は fastStreak を完全リセット');
-  // 下限 0 でクランプ
-  let floor = adv({ ...base, fastStreak: 2 }, 40);
-  assert.equal(floor.fastStreak, 0);
+  const { ctrl } = makeApp19TestDrs();
+  ctrl.setScale(0.88, false);
+  for (let i = 0; i < 10; i++) {
+    ctrl.updateAdaptive(16.7, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  }
+  assert.equal(ctrl.getState().fastFrames, 10);
+  // 単発 40ms スパイクでは 10 → 4（ペナルティ 6 減算）となり全消ししない
+  const sp = ctrl.updateAdaptive(40.0, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  assert.equal(sp.dropped, false);
+  assert.equal(ctrl.getState().fastFrames, 4);
+  for (let i = 0; i < 20; i++) {
+    ctrl.updateAdaptive(16.7, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  }
+  assert.equal(ctrl.getState().renderScale, 0.88);
+  const up = ctrl.updateAdaptive(16.7, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  assert.equal(up.recovered, true);
+  assert.equal(up.renderScale, 1.00);
 });
 
 test('フェーズ10 復帰時に recoverBackoff が半減し cooldown は基準値へ戻る', () => {
-  const { ui } = createUiHarness();
-  const base = {
-    step: 2, slowStreak: 0, fastStreak: 24, recoverCooldown: 1, recoverBackoff: 360, skipFrames: 0,
-    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
-  };
-  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-  const st = adv(base, 16.7);
-  assert.equal(st.step, 3);
-  assert.equal(st.recovered, true);
-  assert.equal(st.recoverBackoff, 180, 'backoff 360 -> 180 に半減');
-  assert.equal(st.recoverCooldown, ui.ADAPTIVE_RECOVER_BASE, 'cooldown は基準値 30');
-  // 下限 ADAPTIVE_RECOVER_BASE でクランプされる
-  const low = adv({ ...base, recoverBackoff: 40, fastStreak: 25 }, 16.7);
-  assert.equal(low.recovered, true);
-  assert.equal(low.recoverBackoff, ui.ADAPTIVE_RECOVER_BASE, '半減後も基準値 30 未満にしない');
+  const { ctrl } = makeApp19TestDrs();
+  // 2 回降格させて backoff を 120 へ増やす（30 → 60 → 120）
+  for (let i = 0; i < 16; i++) {
+    ctrl.updateAdaptive(42.0, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  }
+  assert.equal(ctrl.getState().tier, 1);
+  assert.equal(ctrl.getState().recoverBackoff, 120);
+  // cooldown 60 を消化して昇格 → backoff 120 → 60 に半減、cooldown は 30
+  let recovered = false;
+  for (let i = 0; i < 70; i++) {
+    const r = ctrl.updateAdaptive(16.7, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+    if (r.recovered) { recovered = true; break; }
+  }
+  assert.equal(recovered, true);
+  assert.equal(ctrl.getState().recoverBackoff, 60);
+  assert.equal(ctrl.getState().recoverCooldown, 30);
 });
 
-test('静止・スリープ後の 1 段試し戻し判定 shouldTryIdleStepUp の全分岐', () => {
-  const { ui } = createUiHarness();
-  assert.equal(ui.ADAPTIVE_IDLE_RESET_MS, 3000);
-  assert.equal(ui.shouldTryIdleStepUp(0, false, false, 3000, true), true);
-  assert.equal(ui.shouldTryIdleStepUp(3, false, false, 4500, true), true);
-  assert.equal(ui.shouldTryIdleStepUp(0, false, false, 3000, false), false, 'armed=false');
-  assert.equal(ui.shouldTryIdleStepUp(0, false, false, 3000, undefined), false, 'armed=undefined');
-  assert.equal(ui.shouldTryIdleStepUp(4, false, false, 3000, true), false, 'step=4 は天井');
-  assert.equal(ui.shouldTryIdleStepUp(2, true, false, 3000, true), false, 'scaleLocked');
-  assert.equal(ui.shouldTryIdleStepUp(2, false, true, 3000, true), false, 'tierLocked');
-  assert.equal(ui.shouldTryIdleStepUp(2, false, false, 2999, true), false, '3000ms 未満');
-  assert.equal(ui.shouldTryIdleStepUp(2, false, false, NaN, true), false);
-  assert.equal(ui.shouldTryIdleStepUp(2, false, false, undefined, true), false);
+test('静止・スリープ後の 1 段試し戻し・学習キャッシュ gakusyu-app19-perf-v1・共有端末非読み書き・画質リセット導線', () => {
+  // 1. スリープ後 3000ms 以上で 1 段試し戻し（wakeLoop / tryIdleStepUp）
+  const { ctrl, advance } = makeApp19TestDrs();
+  for (let i = 0; i < 8; i++) ctrl.updateAdaptive(42.0, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+  assert.equal(ctrl.getState().renderScale, 0.88);
+  ctrl.enterSleep(2000);
+  advance(2999);
+  assert.equal(ctrl.wakeLoop(false, 4999).steppedUp, false, '3000ms 未満は試し戻ししない');
+  ctrl.enterSleep(5000);
+  const wRes = ctrl.wakeLoop(false, 8000);
+  assert.equal(wRes.steppedUp, true, '3000ms 以上のスリープ復帰で 1 段試し戻し');
+  assert.equal(ctrl.getState().renderScale, 1.00);
+
+  // 2. 学習キャッシュ gakusyu-app19-perf-v1 の共有端末隔離（storageEnabled: false は getItem/setItem/removeItem を一切呼ばない）
+  const ops = [];
+  const fakeStorage = {
+    getItem(k) { ops.push(['get', k]); return null; },
+    setItem(k, v) { ops.push(['set', k, v]); },
+    removeItem(k) { ops.push(['remove', k]); },
+  };
+  const sharedDrs = hostDrs.createDrsController({
+    tiers: APP19_TEST_TIERS,
+    isMobile: true,
+    storageEnabled: false,
+    storageKey: 'gakusyu-app19-perf-v1',
+    storageVersion: 1,
+    storage: fakeStorage,
+  });
+  sharedDrs.initFromCache({});
+  sharedDrs.setScale(0.88, false);
+  sharedDrs.saveCache();
+  sharedDrs.resetPerfProfile();
+  assert.equal(ops.length, 0, '共有端末 (storageEnabled: false) では localStorage に一切アクセスしない');
+
+  // 3. 静的契約：学習キャッシュキー・共有端末フラグ・#btn-perf-reset / #btn-settings-perf-reset・非同期ベイク・FFI v1
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /let idleStepUpArmed = false;/);
-    assert.match(html, /if \(adv\.dropped\) \{[\s\S]*?idleStepUpArmed = true;/);
-    assert.match(html, /function markUserInput\(\) \{[\s\S]*?idleStepUpArmed = true;/);
-    assert.match(html, /if \(shouldTryIdleStepUp\(adaptiveStep, scaleLocked, tierLocked, sleepIdleMs, idleStepUpArmed\)\) \{[\s\S]*?idleStepUpArmed = false;[\s\S]*?applyAdaptiveStep\(Math\.min\(4, adaptiveStep \+ 1\), 'idle_step_up'\);/);
-    assert.match(html, /else if \(shouldRunWaitingStepUp\(\{/);
+    assert.match(html, /const PERF_STORAGE_KEY = 'gakusyu-app19-perf-v1';/);
+    assert.match(html, /storageEnabled: !isSharedDevice,\s*storageKey: PERF_STORAGE_KEY,/);
+    assert.match(html, /id="btn-perf-reset"/);
+    assert.match(html, /id="btn-settings-perf-reset"/);
+    assert.match(html, /function resetPerfProfile\(\) \{[\s\S]*?drs\.resetPerfProfile\(\);/);
+    assert.match(html, /hostWebgl\.bakeStagesAsync\(3,/);
+    assert.match(html, /drs\.tryIdleStepUp\(nowAfter, \{\s*waitingMode: true,/);
   }
 });
 
@@ -3268,23 +3143,19 @@ test('柱A static contract: 簡易モードのテープ描画スキップ・canv
 
 test('柱A static contract: シェーダーのモバイル fbm 集約と uMobile ユニフォーム設定', () => {
   const shaders = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'shaders.blood'), 'utf8');
-  // FS_GLASS に uMobile uniform があり、fbm3 はモバイル時に 2 オクターブへ短縮
   const glassStart = shaders.indexOf('pub const FS_GLASS:');
   assert.ok(glassStart > 0, 'FS_GLASS 定義');
   const glass = shaders.slice(glassStart);
   assert.match(glass, /uniform float uMobile;/);
   assert.match(glass, /float fbm3\(vec2 p\) \{[\s\S]*?if \(uMobile <= 0\.5\) \{\s*s \+= a \* vnoise\(p\);\s*\}\s*return s;\s*\}/);
-  // fbm4 はランタイムシェーダ（FS_DESK / FS_TW / FS_PROPS）の実行コードから全廃（uCastTex 参照へ置換）
   assert.equal((shaders.match(/if \(uMobile <= 0\.5\) \{/g) || []).length >= 1, true, 'FS_GLASS のモバイル fbm3 短縮分岐を維持');
   for (const sname of ['FS_DESK', 'FS_TW', 'FS_PROPS']) {
     const sbody = shaderConstSlice(shaders, sname);
     const scode = sbody.split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
     assert.ok(!scode.includes('fbm4'), sname + ' の実行コードに fbm4 を含めない');
   }
-  // renderer.blood で uMobile を prog_glass へ設定（未設定だとモバイル軽量化が有効にならない）
   const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
   assert.match(renderer, /app19\.host\.Gl\.floats\(r\.prog_glass, "uMobile", mob_a\)/);
-  // app.blood / physics.blood: カメラのみの余韻短縮
   const appB = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'app.blood'), 'utf8');
   assert.match(appB, /s\.mech\.active_timer = 0\.2/);
   const physB = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'physics.blood'), 'utf8');
@@ -3294,23 +3165,11 @@ test('柱A static contract: シェーダーのモバイル fbm 集約と uMobile
 
 test('フェーズ10 stats() 診断項目（slowStreak / fastStreak / recoverCooldown / recoverBackoff）契約', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /displayIntervalMs, expectedMs,\s*slowStreak, fastStreak, recoverCooldown, recoverBackoff,/);
+    assert.match(html, /slowStreak: ds\.slowScore, fastStreak: ds\.fastFrames,\s*recoverCooldown: ds\.recoverCooldown, recoverBackoff: ds\.recoverBackoff,/);
   }
 });
 
 test('フェーズ10 ?tier= / ?maxPx= / ?diag=1・setTier/setScale・診断 HUD 契約', () => {
-  const { ui } = createUiHarness();
-  const tierInfo = (raw) => {
-    const r = ui.resolveInitialQualityTier(raw);
-    return { tier: r.tier, locked: r.locked };
-  };
-  assert.deepEqual(tierInfo(null), { tier: 2, locked: false });
-  assert.deepEqual(tierInfo(''), { tier: 2, locked: false });
-  assert.deepEqual(tierInfo('0'), { tier: 0, locked: true });
-  assert.deepEqual(tierInfo('1'), { tier: 1, locked: true });
-  assert.deepEqual(tierInfo('2'), { tier: 2, locked: true });
-  assert.deepEqual(tierInfo('9'), { tier: 2, locked: true });
-  assert.deepEqual(tierInfo('-4'), { tier: 0, locked: true });
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
     assert.match(html, /urlParamsInit\.get\('tier'\)/);
     assert.match(html, /urlParamsInit\.get\('maxPx'\)/);
@@ -3319,62 +3178,49 @@ test('フェーズ10 ?tier= / ?maxPx= / ?diag=1・setTier/setScale・診断 HUD 
     assert.match(html, /app_set_quality_tier\?\.\(appHandle, qualityTier\)/);
     assert.match(html, /setTier\(tier\) \{/);
     assert.match(html, /setScale\(sc\) \{/);
-    assert.match(html, /if \(sc === null \|\| sc === undefined\) \{\s*scaleLocked = false;/);
-    assert.match(html, /renderScale = Math\.max\(0\.5, Math\.min\(1\.0, Number\(sc\) \|\| 0\.5\)\);\s*scaleLocked = true;/);
-    assert.match(html, /qualityTier, tierLocked, scaleLocked, adaptiveStep, adaptiveSkipFrames,/);
-    assert.match(html, /maxMobileOutPixels, displayIntervalMs, expectedMs,/);
-    assert.match(html, /activeSamples: qualityTier === 0 \? 1 : activeSamples/);
-    // 診断 HUD: 6 フレーム間引き・Tier/isMobile/解像度/FPS 表示
-    assert.match(html, /if \(diagHudImmediate \|\| frameCounter % 6 === 0\)/);
-    assert.match(html, /FPS: \$\{fpsEma\.toFixed\(1\)\} \| T\$\{qualityTier\}/);
-    assert.match(html, /Res: \$\{renW\}x\$\{renH\} \/ Out: \$\{outW\}x\$\{outH\}/);
-    assert.match(html, /if \(diagOpen\) \{\s*diagEl\.classList\.add\('open'\);\s*btnDiag\.setAttribute\('aria-pressed', 'true'\);/);
+    assert.match(html, /drs\.setScale\(renderScale, false\);/);
+    assert.match(html, /drs\.setScale\(Math\.max\(0\.5, Math\.min\(1\.0, Number\(sc\) \|\| 0\.5\)\), true\)/);
+    assert.match(html, /qualityTier: ds\.tier, tierLocked: ds\.tierLocked, scaleLocked: ds\.scaleLocked,/);
+    assert.match(html, /maxMobileOutPixels, displayIntervalMs: ds\.displayIntervalMs, expectedMs: ds\.expectedMs,/);
+    assert.match(html, /activeSamples: ds\.tier === 0 \? 1 : gs\.activeSamples/);
+    assert.match(html, /const diagHud = hostDiag\.createDiagHud\(\{[\s\S]*?initialOpen: urlDiagInitial,[\s\S]*?updateEvery: 6,/);
     // 390px 幅でも HUD が右端で切れないよう最大幅と折り返しを設定
     assert.match(html, /#diag \{[\s\S]*?max-width: calc\(100vw - 24px\); box-sizing: border-box;/);
     assert.match(html, /#diag-text \{ white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; \}/);
   }
+  // 共通ホスト diag-hud.js の標準出力形式確認
+  const lines = hostDiag.formatStandardDiagLines({
+    fps: 59.8, qualityTier: 2, isMobile: true, worstMs: 17.2, cpuMs: 2.15,
+    renW: 800, renH: 600, outW: 800, outH: 600, renderScale: 1.0, targetFps: 60,
+    expectedMs: 16.67, activeHdrFmt: 'R11F_G11F_B10F', activeSamples: 2, drawCalls: 12,
+    resting: false, audioReady: 25, audioTotal: 25, audioState: 'running', audioPeak: 0.123,
+  }, ['SYNC: synced (dirty:0)', 'GYRO: granted']);
+  assert.match(lines[0], /FPS: 59\.8 \| T2 \| mobile/);
+  assert.match(lines[1], /Res: 800x600 \/ Out: 800x600 \(scale 1\.00\)/);
+  assert.ok(lines.some((l) => l === 'GYRO: granted'));
 });
 
 test('フェーズ10 Audio 省電力: Analyser オンデマンド接続・Convolver 600ms ゲート・interrupted 復帰・idleMs', () => {
-  const { ui } = createUiHarness();
-  assert.equal(ui.AUDIO_REVERB_GATE_MS, 600);
-  assert.equal(ui.resolveAudioIdleMs(null), 10000);
-  assert.equal(ui.resolveAudioIdleMs(''), 10000);
-  assert.equal(ui.resolveAudioIdleMs('100'), 500);
-  assert.equal(ui.resolveAudioIdleMs('0'), 500);
-  assert.equal(ui.resolveAudioIdleMs('999999'), 120000);
-  assert.equal(ui.resolveAudioIdleMs('20000'), 20000);
-  // appBusy 中は休止しない（既存の shouldIdleSuspendAudio 契約と両立）
+  assert.equal(hostAudio.DEFAULT_REVERB_GATE_MS, 600);
+  assert.equal(hostAudio.resolveAudioIdleMs(null, 10000), 10000);
+  assert.equal(hostAudio.resolveAudioIdleMs('', 10000), 10000);
+  assert.equal(hostAudio.resolveAudioIdleMs('100', 10000), 500);
+  assert.equal(hostAudio.resolveAudioIdleMs('0', 10000), 500);
+  assert.equal(hostAudio.resolveAudioIdleMs('999999', 10000), 120000);
+  assert.equal(hostAudio.resolveAudioIdleMs('20000', 10000), 20000);
+  // appBusy 中は休止しない
   const base = { muted: false, acState: 'running', bgmPlaying: false, diagOpen: false, hidden: false, alreadySuspended: false };
-  assert.equal(ui.shouldIdleSuspendAudio({ ...base, appBusy: 1 }), false);
-  assert.equal(ui.shouldIdleSuspendAudio({ ...base, appBusy: 0 }), true);
+  assert.equal(hostAudio.shouldIdleSuspendAudio({ ...base, appBusy: 1 }), false);
+  assert.equal(hostAudio.shouldIdleSuspendAudio({ ...base, appBusy: 0 }), true);
+  // 共通ホスト展開後の BUILT_HTML に Analyser オンデマンド接続・Convolver 600ms ゲート・interrupted 復帰が存在
+  assert.match(BUILT_HTML, /function syncAnalyser\(enable\) \{/);
+  assert.match(BUILT_HTML, /function openReverbGate\(\) \{/);
+  assert.match(BUILT_HTML, /function closeReverbGate\(\) \{/);
+  assert.match(BUILT_HTML, /ac\.state === 'suspended' \|\| ac\.state === 'interrupted'/);
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    // AnalyserNode は診断 HUD 表示時のみ接続（通常は comp → destination 直結）
-    assert.match(html, /function syncAnalyserConnection\(enable\) \{/);
-    assert.match(html, /if \(enable && analyser\) \{\s*comp\.connect\(analyser\);\s*analyser\.connect\(ac\.destination\);/);
-    assert.match(html, /comp\.connect\(ac\.destination\);/);
-    assert.match(html, /syncAnalyserConnection\(diagOpen\);/);
-    assert.match(html, /master\.connect\(comp\);\s*\n\s*Object\.assign\(audioState,/);
-    // SFX ConvolverNode は 600ms 自動入力ゲート（初期未接続・再構築時/ミュート/背面/idle suspend で切断）
-    assert.match(html, /const AUDIO_REVERB_GATE_MS = 600;/);
-    assert.match(html, /function openSfxReverbGate\(\) \{/);
-    assert.match(html, /function closeSfxReverbGate\(\) \{/);
-    assert.match(html, /sfxBus\.connect\(dry\); dry\.connect\(master\);/);
-    assert.doesNotMatch(html, /sfxBus\.connect\(conv\)/, '初期状態で SFX バスを Convolver へ常時接続しない');
-    assert.match(html, /openSfxReverbGate\(\);\s*\n\s*\/\/ 初回クリック/);
-    assert.match(html, /closeSfxReverbGate\(\);\s*\n\s*\/\/ AudioContext 再生成前に/);
-    assert.match(html, /clearAudioIdleSuspendTimer\(\);\s*\n\s*closeSfxReverbGate\(\);/);
-    assert.match(html, /if \(audioState\.muted\) \{\s*\n\s*\/\/ フェーズ10：ミュート時は SFX リバーブ接続とタイマーを必ず切断する\s*\n\s*closeSfxReverbGate\(\);/);
-    assert.match(html, /audioState\.reverbGateTimer = setTimeout\([\s\S]*?AUDIO_REVERB_GATE_MS/);
-    // iPadOS Audio 'interrupted' 復帰
-    assert.match(html, /audioState\.ac\.state === 'suspended' \|\| audioState\.ac\.state === 'interrupted'/);
-    assert.match(html, /function ensureAudio\(\) \{[\s\S]*?audioState\.ac\.state === 'suspended' \|\| audioState\.ac\.state === 'interrupted'[\s\S]*?audioState\.ac\.resume\(\)\.catch\(\(\) => \{\}\);[\s\S]*?scheduleAudioIdleSuspend\(\);/);
-    // ?audioIdleMs= クランプ値を使用
-    assert.match(html, /const audioIdleSuspendMs = resolveAudioIdleMs\(urlParamsInit\.get\('audioIdleMs'\)\);/);
-    assert.match(html, /\}, audioIdleSuspendMs\);/);
-    // shouldIdleSuspendAudio へ appBusy を渡す
-    assert.match(html, /if \(!shouldIdleSuspendAudio\(\{[\s\S]*?alreadySuspended: audioIdleSuspended,\s*appBusy,\s*\}\)\) return;/);
-    // 電力状態フックへ公開
+    assert.match(html, /audioBridge\.syncAnalyser\(open\);/);
+    assert.match(html, /reverbGateMs: 600,/);
+    assert.match(html, /const audioIdleSuspendMs = hostAudio\.resolveAudioIdleMs\(urlParamsInit\.get\('audioIdleMs'\), 10000\);/);
     assert.match(html, /analyserConnected: !!audioState\.analyserConnected,/);
     assert.match(html, /reverbConnected: !!audioState\.reverbConnected,/);
   }
@@ -3389,17 +3235,14 @@ test('GPU 最適化4 用紙ミップマップ: 打鍵中は LINEAR＋250ms デ�
     assert.doesNotMatch(bandBody[1], /gl\.generateMipmap/, '打鍵中の帯更新は generateMipmap を走らせない');
     assert.match(bandBody[1], /gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MIN_FILTER, gl\.LINEAR\);/);
     assert.match(bandBody[1], /paperMipDirty = true;\s*\n\s*schedulePaperMipDebounce\(\);/);
-    // flushDynamicTextures はミップ確定処理を持たない
     const flushBody = /function flushDynamicTextures\(\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(flushBody, 'flushDynamicTextures 関数定義');
     assert.doesNotMatch(flushBody[1], /mipmap/i);
-    // 全面更新時は保留デバウンスを破棄して flushPaperMipIfDirty() で 1 回だけミップ確定
     const fullStart = html.indexOf('function renderPaperFull(tex) {');
     const fullEnd = html.indexOf('// 現在行帯域（activeYBase 周辺）', fullStart);
     assert.ok(fullStart > 0 && fullEnd > fullStart, 'renderPaperFull の範囲取得');
     const fullBody = html.slice(fullStart, fullEnd);
     assert.match(fullBody, /paperMipDirty = true;\s*\n\s*flushPaperMipIfDirty\(\);/);
-    // 観測フックに帯ミップ再生成の統計を公開（診断・互換カウンタ）
     assert.match(html, /paperPartialUpdates,\s*\n\s*paperPartialMipUploads,/);
   }
   const m = createPaperBandHarness();
@@ -3418,37 +3261,26 @@ test('GPU 最適化4 用紙ミップマップ: 打鍵中は LINEAR＋250ms デ�
   assert.equal(st.paperMipDirty, false);
 });
 
-test('フェーズ10 FPS 実計測（20fps 未満も正確）・WebGL2 フォールバック属性明示', () => {
-  const { ui } = createUiHarness();
-  assert.equal(ui.computeInstantFps(100), 10);
-  assert.ok(Math.abs(ui.computeInstantFps(200) - 5) < 1e-9);
-  assert.ok(Math.abs(ui.computeInstantFps(1000) - 2) < 1e-9);
-  assert.equal(ui.computeInstantFps(0), 2000);
-  assert.ok(Math.abs(ui.computeInstantFps(16.67) - 60) < 0.2);
+test('フェーズ10 FPS 実計測（20fps 未満も正確）・WebGL2 多段取得＆属性明示', () => {
+  assert.equal(hostDrs.computeInstantFps(100), 10);
+  assert.ok(Math.abs(hostDrs.computeInstantFps(200) - 5) < 1e-9);
+  assert.ok(Math.abs(hostDrs.computeInstantFps(1000) - 2) < 1e-9);
+  assert.ok(Math.abs(hostDrs.computeInstantFps(16.67) - 60) < 0.2);
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    // 物理ステップ用 dt の 0.05 上限クランプは維持しつつ、FPS は実経過時間から算出
     assert.match(html, /const dt = Math\.min\(0\.05, Math\.max\(0\.001, elapsedMs \* 0\.001\)\);/);
-    assert.match(html, /fpsEma = fpsEma \* 0\.9 \+ computeInstantFps\(elapsedMs\) \* 0\.1;/);
-    // WebGL2 フォールバック: 引数なし undefined 試行を廃止し、全 3 試行で属性を明示
-    const tryBody = /function tryGetWebGL2\(\) \{([\s\S]*?)\n  \}/.exec(html);
-    assert.ok(tryBody, 'tryGetWebGL2 関数定義');
-    assert.doesNotMatch(tryBody[1], /undefined,/, 'undefined の引数なしフォールバックを含まない');
-    assert.doesNotMatch(tryBody[1], /opts \? canvas\.getContext\('webgl2', opts\) : canvas\.getContext\('webgl2'\)/);
-    assert.equal((tryBody[1].match(/alpha: false,/g) || []).length, 3);
-    assert.equal((tryBody[1].match(/antialias: false,/g) || []).length, 3);
-    assert.equal((tryBody[1].match(/depth: false,/g) || []).length, 3);
-    assert.equal((tryBody[1].match(/stencil: false,/g) || []).length, 3);
-    assert.equal((tryBody[1].match(/preserveDrawingBuffer: false,/g) || []).length, 3);
-    assert.match(tryBody[1], /const ctx = canvas\.getContext\('webgl2', opts\);/);
-    // 異方性フィルタ上限（PC 8x / モバイル通常 2x・用紙 4x）
-    assert.match(html, /anisoStatic = isMobile \? Math\.min\(2, maxAniso\) : maxAniso;/);
-    assert.match(html, /anisoPaper = isMobile \? Math\.min\(4, maxAniso\) : maxAniso;/);
-    // pointermove の rAF 合流
+    assert.match(html, /fpsEma = fpsEma \* 0\.9 \+ hostDrs\.computeInstantFps\(elapsedMs, dsNow\.displayIntervalMs\) \* 0\.1;/);
+    assert.match(html, /hostWebgl\.acquireWebGL2WithRetry\(/);
+    assert.match(html, /anisotropic1024Override: true,/);
     assert.match(html, /function flushPendingMove\(\) \{/);
     assert.match(html, /let pendingMove = null;/);
     assert.match(html, /canvas\.addEventListener\('pointermove', \(e\) => \{[\s\S]*?markUserInput\(\);[\s\S]*?wakeLoop\(true\);[\s\S]*?pendingMove = \{/);
     assert.match(html, /flushPendingMove\(\);/);
   }
+  // 共通ホスト展開後の BUILT_HTML に WebGL2 明示属性（depth: false 等）と異方性制御が存在
+  assert.match(BUILT_HTML, /function acquireWebGL2WithRetry\(/);
+  assert.match(BUILT_HTML, /depth: false,/);
+  assert.match(BUILT_HTML, /anisoStatic = mobile \? Math\.min\(anisotropic1024Override \? 2 : 4, hwAniso\)/);
+  assert.match(BUILT_HTML, /anisoPaper = mobile \? Math\.min\(4, hwAniso\)/);
 });
 
 test('ポインタ追従カメラ視差の廃止とシェーダー pow 負値廃止の静的契約', () => {
@@ -3698,22 +3530,23 @@ test('GPU 最適化2: pow 整数乗の乗算化・非負ガード・モバイル
 });
 
 test('GPU 最適化3: HDR R11F_G11F_B10F 優先・Bloom FBO 遅延確保・invalidateFramebuffer 補強', () => {
+  // 共通ホスト展開済み BUILT_HTML で R11F_G11F_B10F 優先・invalidateFramebuffer 補強を検証
+  const r11 = BUILT_HTML.indexOf("name: 'R11F_G11F_B10F'");
+  const f16 = BUILT_HTML.indexOf("name: 'RGBA16F'");
+  assert.ok(r11 > 0 && f16 > r11, 'HDR 候補リストで R11F を RGBA16F より先に試行');
+  assert.ok(BUILT_HTML.includes('if (extColorFloat)'));
+  assert.match(BUILT_HTML, /activeHdrFmt = hc\.name;/);
+  assert.match(BUILT_HTML, /name: 'R11F_G11F_B10F',\s*\n\s*isHdr: true,\s*\n\s*fmt: gl\.R11F_G11F_B10F,\s*\n\s*texFmt: gl\.RGB,\s*\n\s*type: gl\.UNSIGNED_INT_10F_11F_11F_REV,\s*\n\s*linearAlways: true,/);
+  assert.match(BUILT_HTML, /gl\.texImage2D\(gl\.TEXTURE_2D, 0, hc\.fmt, tw, th, 0, hc\.texFmt, hc\.type, null\);/);
+  // R11F は標準 LINEAR 対応（NEAREST に落とさない）
+  assert.match(BUILT_HTML, /var flt = \(hc\.isHdr && !hc\.linearAlways && !halfLinear && !floatLinear\) \? gl\.NEAREST : gl\.LINEAR;/);
+  // 深度 invalidation：resolve(Tier1) と Composite(Tier0/1) 後
+  assert.match(BUILT_HTML, /if \(!parsed\.withDepth && d\.depthTex && typeof gl\.invalidateFramebuffer === 'function'\) \{\s*\n\s*gl\.invalidateFramebuffer\(gl\.DRAW_FRAMEBUFFER, \[gl\.DEPTH_ATTACHMENT\]\);/);
+  assert.match(BUILT_HTML, /if \(s\.colorRb && typeof gl\.invalidateFramebuffer === 'function'\) \{[\s\S]*?gl\.invalidateFramebuffer\(gl\.READ_FRAMEBUFFER, readAtt\);/);
+  assert.match(BUILT_HTML, /compositeInvalidateTarget = shouldInvalidateCompositeDepth\(\) \? lastResolvedTarget : 0;/);
+  assert.match(BUILT_HTML, /if \(rt && rt\.depthTex && shouldInvalidateCompositeDepth\(\) && typeof gl\.invalidateFramebuffer === 'function'\) \{\s*\n\s*gl\.bindFramebuffer\(gl\.DRAW_FRAMEBUFFER, rt\.fbo\);\s*\n\s*gl\.invalidateFramebuffer\(gl\.DRAW_FRAMEBUFFER, \[gl\.DEPTH_ATTACHMENT\]\);/);
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    // k===1 / k>=2 で R11F_G11F_B10F を RGBA16F より先に試行
-    const r11 = html.indexOf("addForFmt('R11F_G11F_B10F', true, gl.R11F_G11F_B10F, gl.RGB, gl.UNSIGNED_INT_10F_11F_11F_REV, true)");
-    const f16 = html.indexOf("addForFmt('RGBA16F', true, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, false)");
-    assert.ok(r11 > 0 && f16 > r11, 'MSAA ターゲットで R11F を RGBA16F より先に試行');
-    assert.ok(html.includes('if (extColorFloat)')) ;
-    assert.match(html, /activeHdrFmt = c\.name;/);
-    assert.match(html, /name: 'R11F_G11F_B10F', isHdr: true, fmt: gl\.R11F_G11F_B10F, texFmt: gl\.RGB,\s*\n?\s*type: gl\.UNSIGNED_INT_10F_11F_11F_REV, linearAlways: true/);
-    assert.match(html, /gl\.texImage2D\(gl\.TEXTURE_2D, 0, c\.fmt, tw, th, 0, c\.texFmt, c\.type, null\);/);
-    // R11F は標準 LINEAR 対応（NEAREST に落とさない）
-    assert.match(html, /const flt = \(c\.isHdr && !c\.linearAlways && !halfLinear && !floatLinear\) \? gl\.NEAREST : gl\.LINEAR;/);
-    // 深度 invalidation：resolve(Tier1) と Composite(Tier0/1) 後
-    assert.match(html, /if \(!withDepth && d\.depthTex\) gl\.invalidateFramebuffer\(gl\.DRAW_FRAMEBUFFER, \[gl\.DEPTH_ATTACHMENT\]\);/);
-    assert.match(html, /if \(s\.colorRb\) gl\.invalidateFramebuffer\(gl\.READ_FRAMEBUFFER, \[gl\.COLOR_ATTACHMENT0, gl\.DEPTH_ATTACHMENT\]\);/);
-    assert.match(html, /compositeInvalidateTarget = \(qualityTier <= 1\) \? lastResolvedTarget : 0;/);
-    assert.match(html, /if \(rt && rt\.depthTex && qualityTier <= 1\) \{\s*\n\s*gl\.bindFramebuffer\(gl\.DRAW_FRAMEBUFFER, rt\.fbo\);\s*\n\s*gl\.invalidateFramebuffer\(gl\.DRAW_FRAMEBUFFER, \[gl\.DEPTH_ATTACHMENT\]\);/);
+    assert.match(html, /shouldInvalidateCompositeDepth:\s*\(\) => \(typeof qualityTier === 'number' \? qualityTier <= 1 : false\),/);
   }
   // Bloom FBO 遅延確保（モバイルは a/b を割り当てない / Tier<2 は保持しない）
   const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
@@ -3722,14 +3555,14 @@ test('GPU 最適化3: HDR R11F_G11F_B10F 優先・Bloom FBO 遅延確保・inval
   const ensureBody = bloodFnBody(renderer, 'priv fn ensure_bloom_targets(');
   assert.match(ensureBody, /if r\.quality_tier < 2 \{ return \}/);
   assert.match(ensureBody, /if !r\.mobile_mode \{/);
-  assert.match(ensureBody, /if r\.fbo_bloom_a == 0 \{ r\.fbo_bloom_a = app19\.host\.Gl\.target\(bw1, bh1, 3\) \}/);
-  assert.match(ensureBody, /if r\.fbo_bloom_c == 0 \{ r\.fbo_bloom_c = app19\.host\.Gl\.target\(bw2, bh2, 3\) \}/);
+  assert.match(ensureBody, /if r\.fbo_bloom_a == 0 \{ r\.fbo_bloom_a = app19\.host\.Gl\.target\(bw1, bh1, 3, 0\) \}/);
+  assert.match(ensureBody, /if r\.fbo_bloom_c == 0 \{ r\.fbo_bloom_c = app19\.host\.Gl\.target\(bw2, bh2, 3, 0\) \}/);
   const applyBody = bloodFnBody(renderer, 'pub fn render_apply_quality(');
   assert.match(applyBody, /if r\.quality_tier >= 2 \{\s*\n\s*ensure_bloom_targets\(mut r\)\s*\n\s*\} else \{\s*\n\s*free_bloom_targets\(mut r\)\s*\n\s*\}/);
   const resizeBody = bloodFnBody(renderer, 'pub fn render_resize(');
   assert.match(resizeBody, /free_bloom_targets\(mut r\)/);
   assert.match(resizeBody, /ensure_bloom_targets\(mut r\)/);
-  assert.ok(!/r\.fbo_bloom_a = app19\.host\.Gl\.target\(bw1, bh1, 3\)\s*\n\s*r\.fbo_bloom_b = /.test(resizeBody), 'render_resize が無条件に a/b を確保しない');
+  assert.ok(!/r\.fbo_bloom_a = app19\.host\.Gl\.target\(bw1, bh1, 3, 0\)\s*\n\s*r\.fbo_bloom_b = /.test(resizeBody), 'render_resize が無条件に a/b を確保しない');
   const drawBody = bloodFnBody(renderer, 'pub fn render_draw(');
   assert.match(drawBody, /ensure_bloom_targets\(mut r\)/);
 });
@@ -3749,11 +3582,9 @@ test('A16 最適化1: モバイル SSAO 撤去（PC 完全維持）とモバイ�
   assert.match(renderer, /r\.last_ssao = r\.quality_tier >= 2 && !r\.mobile_mode/);
   assert.match(renderer, /r\.last_resolve_flags = if use_msaa && r\.quality_tier >= 2 && !r\.mobile_mode \{ 1 \} else \{ 0 \}/);
   assert.match(renderer, /let resolve_flags: u32 = if r\.quality_tier >= 2 && !r\.mobile_mode \{ 1 \} else \{ 0 \}/);
-  // MSAA 側 / resolved 側の invalidation が存在
-  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /if \(s\.colorRb\) gl\.invalidateFramebuffer\(gl\.READ_FRAMEBUFFER, \[gl\.COLOR_ATTACHMENT0, gl\.DEPTH_ATTACHMENT\]\);/);
-    assert.match(html, /if \(!withDepth && d\.depthTex\) gl\.invalidateFramebuffer\(gl\.DRAW_FRAMEBUFFER, \[gl\.DEPTH_ATTACHMENT\]\);/);
-  }
+  // MSAA 側 / resolved 側の invalidation が共通ホスト展開済み BUILT_HTML に存在
+  assert.match(BUILT_HTML, /if \(s\.colorRb && typeof gl\.invalidateFramebuffer === 'function'\) \{[\s\S]*?gl\.invalidateFramebuffer\(gl\.READ_FRAMEBUFFER, readAtt\);/);
+  assert.match(BUILT_HTML, /if \(!parsed\.withDepth && d\.depthTex && typeof gl\.invalidateFramebuffer === 'function'\) \{\s*\n\s*gl\.invalidateFramebuffer\(gl\.DRAW_FRAMEBUFFER, \[gl\.DEPTH_ATTACHMENT\]\);/);
   const appTests = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'app_tests.blood'), 'utf8');
   assert.match(appTests, /モバイルは SSAO 撤去に伴い深度 blit も省略/);
 });
@@ -3791,13 +3622,11 @@ test('A16 最適化2: studyEnv 起動時 GPU 事前ベイク（128x256 HDR env L
   assert.match(renderer, /r\.t_env_lut = app19\.host\.Gl\.bake_target\(128, 256, 0\)/);
   assert.match(renderer, /app19\.host\.Gl\.floats\(prog, "uEnvLut", u7\)/);
   assert.match(renderer, /app19\.host\.Gl\.bind\(7, 10000 \+ r\.t_env_lut\)/);
-  // template: HDR ベイクターゲット（R11F→RGBA16F→RGBA8・REPEAT_S / CLAMP_T）
-  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /gl_bake_target\(w, h, kind\) \{/);
-    assert.match(html, /if \(extColorFloat\) cands\.push\(\{ name: 'R11F_G11F_B10F', fmt: gl\.R11F_G11F_B10F, texFmt: gl\.RGB, type: gl\.UNSIGNED_INT_10F_11F_11F_REV \}\);/);
-    assert.match(html, /gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_WRAP_S, gl\.REPEAT\);\s*\n\s*gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_WRAP_T, gl\.CLAMP_TO_EDGE\);/);
-    assert.match(html, /gl_bake_target:noop/);
-  }
+  // 共通ホスト展開済み BUILT_HTML: HDR ベイクターゲット（R11F→RGBA16F→RGBA8・REPEAT_S / CLAMP_T）＆Worker スタブ
+  assert.match(BUILT_HTML, /gl_bake_target: function \(w, h, kind\) \{/);
+  assert.match(BUILT_HTML, /name: 'R11F_G11F_B10F'/);
+  assert.match(BUILT_HTML, /gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_WRAP_S, gl\.REPEAT\);\s*\n\s*gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_WRAP_T, gl\.CLAMP_TO_EDGE\);/);
+  assert.ok(hostAudio.WORKER_ENV_STUB_NAMES.includes('gl_bake_target'));
 });
 
 test('A16 最適化3: 机 evalAntiqueDesk の起動時 GPU 事前ベイク（alb/nrm・mip・simpleMode 再ベイク）', () => {
@@ -3829,9 +3658,7 @@ test('A16 最適化3: 机 evalAntiqueDesk の起動時 GPU 事前ベイク（alb
   assert.match(renderer, /if r\.t_desk_alb != 0 && r\.desk_bake_simple != sm_now \{\s*\n\s*bake_desk_textures\(mut r\)\s*\n\s*\}/);
   assert.match(renderer, /if r\.t_env_lut != 0 \{ app19\.host\.Gl\.free\(0, r\.t_env_lut\) \}/);
   assert.match(renderer, /if r\.t_wood != 0 \{ app19\.host\.Gl\.free\(0, r\.t_wood\) \}/);
-  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*\n\s*gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MIN_FILTER, gl\.LINEAR_MIPMAP_LINEAR\);\s*\n\s*gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MAG_FILTER, gl\.LINEAR\);\s*\n\s*const aniso = \(t\.kind === 18\)/);
-  }
+  assert.match(BUILT_HTML, /gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*\n\s*gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MIN_FILTER, gl\.LINEAR_MIPMAP_LINEAR\);\s*\n\s*gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MAG_FILTER, gl\.LINEAR\);[\s\S]*?else if \(t\.kind === 18 && extAniso && anisoStatic > 1\)/);
 });
 
 test('A16 最適化4: fbm4 全廃（uCastTex 置換）・用紙 2 フェッチ化・gl_floats 文字列キャッシュ', () => {
@@ -3864,21 +3691,20 @@ test('A16 最適化4: fbm4 全廃（uCastTex 置換）・用紙 2 フェッチ�
   ]) {
     assert.ok(props.includes(token), 'uCastTex 置換: ' + token);
   }
-  // gl_floats の静的文字列キャッシュ
-  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /const staticStrCache = new Map\(\);/);
-    assert.match(html, /function readStaticStr\(ptr, len\) \{/);
-    assert.match(html, /const name = readStaticStr\(namePtr, nameLen\);/);
-    assert.match(html, /staticStrCache\.clear\(\);/);
-  }
+  // gl_floats の静的文字列キャッシュ（共通ホスト webgl-bridge.js インライン展開済み BUILT_HTML）
+  assert.match(BUILT_HTML, /var staticStrCache = new Map\(\);/);
+  assert.match(BUILT_HTML, /function readStaticStr\(ptr, len\) \{/);
+  assert.match(BUILT_HTML, /var name = readStaticStr\(namePtr, nameLen\);/);
+  assert.match(BUILT_HTML, /staticStrCache\.clear\(\);/);
   // 挙動：同一 ptr:len は 1 回だけデコード、別 len は別エントリ
-  const src = extractFunctionSource(TEMPLATE_HTML, 'function readStaticStr(ptr, len) {');
+  const decSrc = extractFunctionSource(BUILT_HTML, 'function decodeBytes(bytes) {');
+  const src = extractFunctionSource(BUILT_HTML, 'function readStaticStr(ptr, len) {');
   const ctx = vm.createContext({
     td: { decode: (() => { let n = 0; const fn = (b) => { n++; fn.calls = n; return 'U' + b.byteLength; }; fn.calls = 0; return fn; })() },
     memU8: () => new Uint8Array(64),
     staticStrCache: new Map(),
   });
-  vm.runInContext(src + ';globalThis.__rs = readStaticStr;', ctx);
+  vm.runInContext(decSrc + '\n' + src + ';globalThis.__rs = readStaticStr;', ctx);
   assert.equal(ctx.__rs(8, 3), 'U3');
   assert.equal(ctx.__rs(8, 3), 'U3');
   assert.equal(ctx.td.decode.calls, 1, '同一 ptr:len はキャッシュヒット');
@@ -3948,35 +3774,35 @@ function testQuatAxis(ax, ay, az, deg) {
 test('フェーズ15 3D クォータニオンジャイロ: 扉ひねり・ハンドル回し無視・全4向き符号一致・ソフトリセンター・alpha=null フォールバック', () => {
   const { ui } = createUiHarness();
   assert.equal(ui.VIEW_PAPER_ZOOM, 6);
-  assert.equal(ui.GYRO_DEADZONE_DEG, 0.6);
-  assert.equal(ui.GYRO_CLAMP_DEG, 5.0);
-  assert.ok(Math.abs(ui.GYRO_CLAMP_RAD - (5 * Math.PI / 180)) < 1e-9);
-  assert.equal(ui.GYRO_YAW_CLAMP_DEG, 3.0);
-  assert.ok(Math.abs(ui.GYRO_YAW_CLAMP_RAD - (3 * Math.PI / 180)) < 1e-9);
-  assert.equal(ui.GYRO_RECENTER_PITCH_DEG, 12.0);
-  assert.equal(ui.GYRO_RECENTER_YAW_DEG, 6.0);
+  assert.equal(hostGyro.GYRO_DEADZONE_DEG, 0.6);
+  assert.equal(hostGyro.GYRO_CLAMP_DEG, 5.0);
+  assert.ok(Math.abs(hostGyro.GYRO_CLAMP_RAD - (5 * Math.PI / 180)) < 1e-9);
+  assert.equal(hostGyro.GYRO_YAW_CLAMP_DEG, 3.0);
+  assert.ok(Math.abs(hostGyro.GYRO_YAW_CLAMP_RAD - (3 * Math.PI / 180)) < 1e-9);
+  assert.equal(hostGyro.GYRO_RECENTER_PITCH_DEG, 12.0);
+  assert.equal(hostGyro.GYRO_RECENTER_YAW_DEG, 6.0);
 
   // 1. 初回基準姿勢のゼロ合わせ
-  const first = ui.computeGyroTiltQuat(15, 25, -10, 0, null);
+  const first = hostGyro.computeGyroTiltQuat(15, 25, -10, 0, null);
   assert.equal(first.pitchRad, 0);
   assert.equal(first.yawRad, 0);
   assert.equal(first.recentered, false);
   assert.ok(first.baseQuat && Number.isFinite(first.baseQuat.w));
 
   // 2. 横向き iPad（screenAngle=90°）60° 立て持ちでの「扉ひねり」（alpha 変化）が正しく正符号で反応する
-  const base90 = ui.computeGyroTiltQuat(0, 0, -60, 90, null).baseQuat;
-  const door90 = ui.computeGyroTiltQuat(3, 0, -60, 90, base90);
+  const base90 = hostGyro.computeGyroTiltQuat(0, 0, -60, 90, null).baseQuat;
+  const door90 = hostGyro.computeGyroTiltQuat(3, 0, -60, 90, base90);
   assert.ok(Math.abs(door90.rawPitchDeg) < 0.05, '横ひねりで縦ピッチに漏れない: ' + door90.rawPitchDeg);
   assert.ok(Math.abs(door90.rawYawDeg - (3 * Math.sin(Math.PI / 3))) < 0.05, '60°立て持ちのalpha +3°が約+2.60°の扉ひねりへ投影される');
   assert.ok(door90.yawDeg > 1.9 && door90.yawDeg < 2.1, '左辺手前・右辺奥ひねりで正符号（右側面が見える）');
   assert.equal(door90.pitchDeg, 0);
 
   // 3. 横向き iPad 60° 立て持ちで純粋な「ハンドル回し」（画面法線 Z_scr 回り 25°）をしてもピッチ・ヨーとも完全 0
-  const qScrBase90 = ui.deviceOrientationToScreenQuat(0, 0, -60, 90);
+  const qScrBase90 = hostGyro.deviceOrientationToScreenQuat(0, 0, -60, 90);
   const qScrWheel = testQuatMul(qScrBase90, testQuatAxis(0, 0, 1, 25));
   const qDevWheel = testQuatMul(qScrWheel, testQuatAxis(0, 0, 1, 90)); // screenAngle=90° の逆補正
   const eWheel = quatToW3cEulerDeg(qDevWheel);
-  const wheelRes = ui.computeGyroTiltQuat(eWheel.alpha, eWheel.beta, eWheel.gamma, 90, base90);
+  const wheelRes = hostGyro.computeGyroTiltQuat(eWheel.alpha, eWheel.beta, eWheel.gamma, 90, base90);
   assert.ok(Math.abs(wheelRes.rawPitchDeg) < 0.05, 'ハンドル回しで縦ピッチ0: ' + wheelRes.rawPitchDeg);
   assert.ok(Math.abs(wheelRes.rawYawDeg) < 0.05, 'ハンドル回しで横ヨー0: ' + wheelRes.rawYawDeg);
   assert.equal(wheelRes.pitchDeg, 0);
@@ -3988,7 +3814,7 @@ test('フェーズ15 3D クォータニオンジャイロ: 扉ひねり・ハン
   const qScrDoorWheel = testQuatMul(testQuatMul(qScrBase90, testQuatAxis(0, 1, 0, 2.5)), testQuatAxis(0, 0, 1, 25));
   const qDevDoorWheel = testQuatMul(qScrDoorWheel, testQuatAxis(0, 0, 1, 90));
   const eDoorWheel = quatToW3cEulerDeg(qDevDoorWheel);
-  const doorWheelRes = ui.computeGyroTiltQuat(eDoorWheel.alpha, eDoorWheel.beta, eDoorWheel.gamma, 90, base90);
+  const doorWheelRes = hostGyro.computeGyroTiltQuat(eDoorWheel.alpha, eDoorWheel.beta, eDoorWheel.gamma, 90, base90);
   assert.ok(Math.abs(doorWheelRes.rawPitchDeg) < 0.05, '扉ひねり後のハンドル回しで縦へ漏れない: ' + doorWheelRes.rawPitchDeg);
   assert.ok(Math.abs(doorWheelRes.rawYawDeg - 2.5) < 0.05, '扉ひねり後のハンドル回しでも扉ひねり角が不変: ' + doorWheelRes.rawYawDeg);
   assert.equal(doorWheelRes.pitchDeg, 0);
@@ -4009,19 +3835,19 @@ test('フェーズ15 3D クォータニオンジャイロ: 扉ひねり・ハン
   for (const hc of holdConfigs) {
     for (const ang of [0, 90, 180, 270]) {
       const [ba, bb, bg] = hc.byAng[ang];
-      const qBase = ui.deviceOrientationToScreenQuat(ba, bb, bg, ang);
+      const qBase = hostGyro.deviceOrientationToScreenQuat(ba, bb, bg, ang);
       for (const tc of tiltCases) {
         // ハンドル回し前（基準傾きのみ）
         const qTiltedScr = testQuatMul(qBase, tc.qTilt);
         const qTiltedDev = testQuatMul(qTiltedScr, testQuatAxis(0, 0, 1, ang));
         const eTilted = quatToW3cEulerDeg(qTiltedDev);
-        const before = ui.computeGyroTiltQuat(eTilted.alpha, eTilted.beta, eTilted.gamma, ang, qBase);
+        const before = hostGyro.computeGyroTiltQuat(eTilted.alpha, eTilted.beta, eTilted.gamma, ang, qBase);
 
         // 傾いた姿勢から画面法線 Z_scr 回り +30° の純粋ハンドル回しを追加
         const qTwistedScr = testQuatMul(qTiltedScr, testQuatAxis(0, 0, 1, 30));
         const qTwistedDev = testQuatMul(qTwistedScr, testQuatAxis(0, 0, 1, ang));
         const eTwisted = quatToW3cEulerDeg(qTwistedDev);
-        const after = ui.computeGyroTiltQuat(eTwisted.alpha, eTwisted.beta, eTwisted.gamma, ang, qBase);
+        const after = hostGyro.computeGyroTiltQuat(eTwisted.alpha, eTwisted.beta, eTwisted.gamma, ang, qBase);
 
         assert.ok(
           Math.abs(after.rawPitchDeg - before.rawPitchDeg) < 0.05,
@@ -4043,50 +3869,50 @@ test('フェーズ15 3D クォータニオンジャイロ: 扉ひねり・ハン
     { ang: 270, base: [0, 0, 60], pitchUp: [0, 0, 63], yawDoor: [3, 0, 60] },
   ];
   for (const p of poses60) {
-    const bq = ui.computeGyroTiltQuat(p.base[0], p.base[1], p.base[2], p.ang, null).baseQuat;
-    const up = ui.computeGyroTiltQuat(p.pitchUp[0], p.pitchUp[1], p.pitchUp[2], p.ang, bq);
+    const bq = hostGyro.computeGyroTiltQuat(p.base[0], p.base[1], p.base[2], p.ang, null).baseQuat;
+    const up = hostGyro.computeGyroTiltQuat(p.pitchUp[0], p.pitchUp[1], p.pitchUp[2], p.ang, bq);
     assert.ok(Math.abs(up.rawPitchDeg - 3.0) < 0.05, `向き${p.ang}°の縦ピッチ+3°: ${up.rawPitchDeg}`);
     assert.ok(Math.abs(up.rawYawDeg) < 0.05, `向き${p.ang}°の縦ピッチで横漏れゼロ`);
     assert.ok(Math.abs(up.pitchDeg - 2.4) < 0.05);
 
-    const dr = ui.computeGyroTiltQuat(p.yawDoor[0], p.yawDoor[1], p.yawDoor[2], p.ang, bq);
+    const dr = hostGyro.computeGyroTiltQuat(p.yawDoor[0], p.yawDoor[1], p.yawDoor[2], p.ang, bq);
     assert.ok(Math.abs(dr.rawPitchDeg) < 0.05, `向き${p.ang}°の扉ひねりで縦漏れゼロ`);
     assert.ok(Math.abs(dr.rawYawDeg - (3 * Math.sin(Math.PI / 3))) < 0.05, `向き${p.ang}°の扉ひねり符号・大きさ一致`);
   }
 
   // 6. デッドゾーン（±0.6°）・クランプ（縦 ±5° / 横 ±3°）
-  const base0 = ui.computeGyroTiltQuat(0, 25, 0, 0, null).baseQuat;
-  assert.equal(ui.computeGyroTiltQuat(0, 25.5, 0, 0, base0).pitchRad, 0);
-  assert.equal(ui.computeGyroTiltQuat(0, 25, 0.5, 0, base0).yawRad, 0);
-  assert.equal(ui.computeGyroTiltQuat(0, 35, 0, 0, base0).pitchDeg, 5);
-  assert.equal(ui.computeGyroTiltQuat(0, 15, 0, 0, base0).pitchDeg, -5);
-  assert.equal(ui.computeGyroTiltQuat(0, 25, 10, 0, base0).yawDeg, 3);
-  assert.equal(ui.computeGyroTiltQuat(0, 25, -10, 0, base0).yawDeg, -3);
+  const base0 = hostGyro.computeGyroTiltQuat(0, 25, 0, 0, null).baseQuat;
+  assert.equal(hostGyro.computeGyroTiltQuat(0, 25.5, 0, 0, base0).pitchRad, 0);
+  assert.equal(hostGyro.computeGyroTiltQuat(0, 25, 0.5, 0, base0).yawRad, 0);
+  assert.equal(hostGyro.computeGyroTiltQuat(0, 35, 0, 0, base0).pitchDeg, 5);
+  assert.equal(hostGyro.computeGyroTiltQuat(0, 15, 0, 0, base0).pitchDeg, -5);
+  assert.equal(hostGyro.computeGyroTiltQuat(0, 25, 10, 0, base0).yawDeg, 3);
+  assert.equal(hostGyro.computeGyroTiltQuat(0, 25, -10, 0, base0).yawDeg, -3);
 
   // 7. ソフトリセンター：余裕帯内（横±6°/縦±12°）は基準不変、超過時だけ基準追従して逆戻しに即反応
-  const inside = ui.computeGyroTiltQuat(0, 34, 4, 0, base0); // pitch +9° <= 12°, yaw +4° <= 6°
+  const inside = hostGyro.computeGyroTiltQuat(0, 34, 4, 0, base0); // pitch +9° <= 12°, yaw +4° <= 6°
   assert.equal(inside.recentered, false);
   assert.deepEqual(inside.baseQuat, base0);
   // 体の向きを大きく変えて横 +20° → 余裕帯(+6°)超過でソフトリセンター
-  const turned = ui.computeGyroTiltQuat(0, 25, 20, 0, base0);
+  const turned = hostGyro.computeGyroTiltQuat(0, 25, 20, 0, base0);
   assert.equal(turned.recentered, true);
   assert.equal(turned.yawDeg, 3);
   // 同じ姿勢で静止し続ければ次は余裕帯境界（+6°）で recentered=false（動かずスリープ維持）
-  const held = ui.computeGyroTiltQuat(0, 25, 20, 0, turned.baseQuat);
+  const held = hostGyro.computeGyroTiltQuat(0, 25, 20, 0, turned.baseQuat);
   assert.equal(held.recentered, false);
   assert.ok(Math.abs(held.rawYawDeg - 6.0) < 0.05);
   // そこから逆方向へ 5° 戻す（gamma=15°）と rawYawDeg=+1° になり即座に端張り付き解除
-  const back = ui.computeGyroTiltQuat(0, 25, 15, 0, held.baseQuat);
+  const back = hostGyro.computeGyroTiltQuat(0, 25, 15, 0, held.baseQuat);
   assert.equal(back.recentered, false);
   assert.ok(back.yawDeg > 0 && back.yawDeg < 1.0, '逆方向へ戻すと即座にクランプから外れる: ' + back.yawDeg);
 
   // 8. alpha === null / undefined / NaN 環境でも安全に alpha=0 フォールバックし NaN/Inf を出さない
-  const nullBase = ui.computeGyroTiltQuat(null, 20, 0, 0, null).baseQuat;
-  const nullTilt = ui.computeGyroTiltQuat(null, 23, 2, 0, nullBase);
+  const nullBase = hostGyro.computeGyroTiltQuat(null, 20, 0, 0, null).baseQuat;
+  const nullTilt = hostGyro.computeGyroTiltQuat(null, 23, 2, 0, nullBase);
   assert.ok(Number.isFinite(nullTilt.pitchRad) && Number.isFinite(nullTilt.yawRad));
   assert.ok(Math.abs(nullTilt.pitchDeg - 2.4) < 0.05);
   assert.ok(Math.abs(nullTilt.yawDeg - 1.4) < 0.05);
-  const bad = ui.computeGyroTiltQuat(undefined, NaN, Infinity, 90, null);
+  const bad = hostGyro.computeGyroTiltQuat(undefined, NaN, Infinity, 90, null);
   assert.ok(Number.isFinite(bad.pitchRad) && Number.isFinite(bad.yawRad));
 });
 
@@ -4095,22 +3921,9 @@ test('フェーズ12 static contract: ジャイロはスイッチ UI なし・iP
     // スイッチ不要：ジャイロ用トグル UI を一切置かない
     assert.doesNotMatch(html, /id="[^"]*gyro[^"]*"/i, 'ジャイロ用トグル UI は不要');
     assert.doesNotMatch(html, /<input[^>]*gyro/i);
-    // リスナー登録・reduced-motion 自動抑止
-    assert.match(html, /window\.addEventListener\('deviceorientation', onDeviceOrientation, \{ passive: true \}\)/);
-    assert.match(html, /prefers-reduced-motion: reduce/);
-    assert.match(html, /function onDeviceOrientation\(e\) \{[\s\S]*?if \(isReducedMotionPreferred\(\)\) \{/);
-    assert.match(html, /function enableGyroTilt\(\) \{[\s\S]*?if \(isReducedMotionPreferred\(\)\) return;/);
-    // Android 等は起動時に自動リスナー登録
-    assert.match(html, /function autoEnableGyroTilt\(\) \{[\s\S]*?enableGyroTilt\(\);[\s\S]*?\}/);
+    assert.match(html, /hostGyro\.createGyroBridge\(\{/);
     assert.match(html, /autoEnableGyroTilt\(\);/);
-    // iPadOS / iOS Safari：requestPermission は 1 セッション 1 回だけ（gyroPermissionAttempted フラグ）
-    const permBody = /function requestGyroTiltPermission\(\) \{([\s\S]*?)\n  \}/.exec(html);
-    assert.ok(permBody, 'requestGyroTiltPermission 関数定義');
-    assert.match(permBody[1], /if \(gyroPermissionAttempted\) return;/);
-    assert.match(permBody[1], /gyroPermissionAttempted = true;/);
-    assert.match(permBody[1], /window\.DeviceOrientationEvent\.requestPermission\(\)/, 'requestPermission は同期ハンドラ直下で呼ぶ');
-    assert.match(permBody[1], /\.then\(\(response\) => \{[\s\S]*?response === 'granted'/, '許可時のみリスナー有効化');
-    assert.match(permBody[1], /catch \(_\) \{[\s\S]*?return;/, '拒否・例外でも練習開始を妨げない');
+    assert.match(html, /function requestGyroTiltPermission\(\) \{ return gyroBridge\.requestPermission\(\); \}/);
     // #btn-start と #btn-start-course のクリックハンドラ直下（同期イベント内）で要求
     assert.match(html, /btnStart\?\.addEventListener\('click', \(\) => \{ requestGyroTiltPermission\(\);/);
     assert.match(html, /if \(btn\.id === 'btn-start-course'\) \{[\s\S]*?requestGyroTiltPermission\(\);[\s\S]*?startPractice\(/);
@@ -4118,6 +3931,14 @@ test('フェーズ12 static contract: ジャイロはスイッチ UI なし・iP
     assert.match(html, /app_set_gyro_tilt/);
     assert.match(html, /app_set_peek/);
   }
+  // 共通ホスト展開済み BUILT_HTML 内のジャイロ実装契約（リスナー登録・reduced-motion 自動抑止・1 セッション 1 回同期要求）
+  assert.match(BUILT_HTML, /win\.addEventListener\('deviceorientation', onDeviceOrientation, \{ passive: true \}\)/);
+  assert.match(BUILT_HTML, /prefers-reduced-motion: reduce/);
+  assert.match(BUILT_HTML, /function onDeviceOrientation\(e\) \{[\s\S]*?if \(isReducedMotionPreferred\(\)\) \{/);
+  assert.match(BUILT_HTML, /function attachEvent\(\) \{[\s\S]*?if \(isReducedMotionPreferred\(\)\) return false;/);
+  assert.match(BUILT_HTML, /if \(gyroPermissionAttempted\) return;/);
+  assert.match(BUILT_HTML, /gyroPermissionAttempted = true;/);
+  assert.match(BUILT_HTML, /win\.DeviceOrientationEvent\.requestPermission\(\)/);
   const wasmEntry = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'wasm', 'src', 'wasm_entry.blood'), 'utf8');
   assert.match(wasmEntry, /@export\("app_set_gyro_tilt"\)\s*\npub fn app_set_gyro_tilt\(handle: u32, pitch: f32\)/);
   assert.match(wasmEntry, /@export\("app_set_peek"\)\s*\npub fn app_set_peek\(handle: u32, x: f32, y: f32\)/);
@@ -4142,31 +3963,28 @@ test('フェーズ12 static contract: ジャイロはスイッチ UI なし・iP
 });
 
 test('フェーズ13〜15 static contract: 3D クォータニオンジャイロ・rAF合流・ヒステリシス・app_set_gyro_tilt_xy（1引数後方互換維持）', () => {
+  // クォータニオン定数・計算・ヒステリシス・reduced-motion・実センサー計測カウンタは共通ホスト展開済み BUILT_HTML に存在
+  assert.match(BUILT_HTML, /const GYRO_YAW_CLAMP_DEG = 3\.0;/);
+  assert.match(BUILT_HTML, /const GYRO_YAW_CLAMP_RAD = GYRO_YAW_CLAMP_DEG \* Math\.PI \/ 180;/);
+  assert.match(BUILT_HTML, /function deviceOrientationToScreenQuat\(alpha, beta, gamma, screenAngle\) \{/);
+  assert.match(BUILT_HTML, /function computeGyroTiltQuat\(alpha, beta, gamma, screenAngle, baseQuat, deadzoneDeg\) \{/);
+  assert.match(BUILT_HTML, /function shouldSendGyroTilt\(pitchRad, yawRad, lastPitchRad, lastYawRad, isSleeping\) \{/);
+  assert.match(BUILT_HTML, /let gyroBaseQuat = null;/);
+  assert.match(BUILT_HTML, /let pendingGyroEvent = null;/);
+  assert.match(BUILT_HTML, /let gyroLastSentYawRad = 0;/);
+  assert.match(BUILT_HTML, /let reducedMotionMql = null;/);
+  assert.match(BUILT_HTML, /let gyroRealEvents = 0;/);
+  assert.match(BUILT_HTML, /gyroRealEvents\+\+;/);
+  assert.match(BUILT_HTML, /let gyroRealLastBeta = null;/);
+  assert.match(BUILT_HTML, /let gyroRealLastGamma = null;/);
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    // JS：クォータニオン定数・計算・ヒステリシス・rAF 合流・ランタイム配線
-    assert.match(html, /const GYRO_YAW_CLAMP_DEG = 3\.0;/);
-    assert.match(html, /const GYRO_YAW_CLAMP_RAD = GYRO_YAW_CLAMP_DEG \* Math\.PI \/ 180;/);
-    assert.match(html, /function deviceOrientationToScreenQuat\(alpha, beta, gamma, screenAngle\) \{/);
-    assert.match(html, /function computeGyroTiltQuat\(alpha, beta, gamma, screenAngle, baseQuat, deadzoneDeg\) \{/);
-    assert.match(html, /function shouldSendGyroTilt\(pitchRad, yawRad, lastPitchRad, lastYawRad, isSleeping\) \{/);
-    assert.match(html, /let gyroBaseQuat = null;/);
-    assert.match(html, /let pendingGyroEvent = null;/);
-    assert.match(html, /let gyroLastSentYawRad = 0;/);
-    assert.match(html, /gyroBaseQuat = null; pendingGyroEvent = null;/);
+    assert.match(html, /gyroBridge\.resetBase\(\);/);
     assert.match(html, /screen\.orientation\?\.addEventListener\?\.\('change',/);
-    assert.match(html, /function flushPendingGyro\(\) \{/);
+    assert.match(html, /function flushPendingGyro\(\) \{ return gyroBridge\.flushPending\(\); \}/);
     assert.match(html, /flushPendingMove\(\);\s*\n\s*flushPendingGyro\(\);/);
     // 後方互換：1 引数 API へのフォールバックを残す
-    assert.match(html, /wasmExports\.app_set_gyro_tilt_xy\(appHandle, res\.pitchRad, res\.yawRad\)/);
-    assert.match(html, /wasmExports\?\.app_set_gyro_tilt\?\.\(appHandle, res\.pitchRad\)/);
-    // reduced-motion 時はキャッシュ付き判定＆pitch/yaw 両方 0 を送信
-    assert.match(html, /let reducedMotionMql = null;/);
-    assert.match(html, /wasmExports\?\.app_set_gyro_tilt_xy\?\.\(appHandle, 0, 0\)/);
-    // 実センサー計測カウンタ
-    assert.match(html, /let gyroRealEvents = 0;/);
-    assert.match(html, /gyroRealEvents\+\+;/);
-    assert.match(html, /let gyroRealLastBeta = null;/);
-    assert.match(html, /let gyroRealLastGamma = null;/);
+    assert.match(html, /wasmExports\.app_set_gyro_tilt_xy\(appHandle, pitchRad, yawRad\)/);
+    assert.match(html, /wasmExports\?\.app_set_gyro_tilt\?\.\(appHandle, pitchRad\)/);
     // ジャイロ用トグル UI は追加しない（既存契約厳守）
     assert.doesNotMatch(html, /id="[^"]*gyro[^"]*"/i);
   }
@@ -4718,52 +4536,63 @@ test('フェーズ13 発展 UI 契約: コース分離・コースラベル・�
 
 // ===== フェーズ14：DRS 誤降格防止・カメラ遷移保護・待機スリープ 1 段静か戻し =====
 
-test('フェーズ14 DRS 誤降格防止: しきい値38.0ms/28.0ms・リーキーバケット減衰（30fpsベース+散発45ms非降格 vs 42ms連続20回降格）・sheetOpen非降格', () => {
+test('フェーズ14 DRS 誤降格防止: しきい値38.0ms/28.0ms・リーキーバケット減衰（30fpsベース+散発45ms非降格 vs 42ms連続降格）・sheetOpen非降格', () => {
   const { ui } = createUiHarness();
-  assert.equal(ui.ADAPTIVE_SLOW_MIN_MS, 38.0);
-  assert.equal(ui.ADAPTIVE_FAST_MIN_MS, 28.0);
+  assert.equal(APP19_TEST_TIERS[0].slowFloorMs, 38.0);
+  assert.equal(APP19_TEST_TIERS[0].fastFloorMs, 28.0);
   assert.equal(ui.ADAPTIVE_CAMERA_SKIP_FRAMES, 30);
 
-  const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
-    targetFps: 60, interacted: true, resting: false, sheetOpen: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
-  };
-  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-
   // 1. 30fps（33.33ms）およびジッタ込み 30fps（35.5ms）連続では slow に加算されず誤降格しない
-  let stIpad30 = base;
-  for (let i = 0; i < 200; i++) {
-    stIpad30 = adv(stIpad30, i % 2 === 0 ? 33.33 : 35.5);
-    assert.equal(stIpad30.dropped, false);
-    assert.equal(stIpad30.step, 4);
-    assert.equal(stIpad30.slowStreak, 0);
+  {
+    const { ctrl } = makeApp19TestDrs();
+    for (let i = 0; i < 200; i++) {
+      const r = ctrl.updateAdaptive(i % 2 === 0 ? 33.33 : 35.5, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      assert.equal(r.dropped, false);
+      assert.equal(r.tier, 2);
+      assert.equal(r.renderScale, 1.00);
+      assert.equal(ctrl.getState().slowScore, 0);
+    }
   }
 
   // 2. 30fps（33.33ms）ベースに 4 フレームに 1 回 45ms スパイクが混ざるパターン → リーキーバケット減衰で蓄積せず非降格
-  let stLeaky = base;
-  for (let i = 0; i < 300; i++) {
-    const ms = (i % 4 === 3) ? 45.0 : 33.33; // +2, -1, -1, -1 → 0 へ戻る
-    stLeaky = adv(stLeaky, ms);
-    assert.equal(stLeaky.dropped, false, '散発スパイク＋30fpsベースで誤降格しない (frame ' + i + ')');
-    assert.equal(stLeaky.step, 4);
+  {
+    const { ctrl } = makeApp19TestDrs();
+    for (let i = 0; i < 300; i++) {
+      const ms = (i % 4 === 3) ? 45.0 : 33.33; // +3, -1, -1, -1 → 0 へ戻る
+      const r = ctrl.updateAdaptive(ms, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      assert.equal(r.dropped, false, '散発スパイク＋30fpsベースで誤降格しない (frame ' + i + ')');
+      assert.equal(r.tier, 2);
+      assert.equal(r.renderScale, 1.00);
+    }
+    assert.ok(ctrl.getState().slowScore <= 3, 'slowScore が蓄積しない: ' + ctrl.getState().slowScore);
   }
-  assert.ok(stLeaky.slowStreak <= 2, 'slowStreak が蓄積しない: ' + stLeaky.slowStreak);
 
-  // 3. 一方で 42.0ms（約 24fps、30fps 明確割れ）は 20 回連続で確実に降格する
-  let st24 = base;
-  for (let i = 0; i < 19; i++) st24 = adv(st24, 42.0);
-  assert.equal(st24.step, 4);
-  st24 = adv(st24, 42.0);
-  assert.equal(st24.dropped, true);
-  assert.equal(st24.step, 3);
+  // 3. 一方で 42.0ms（約 24fps、30fps 明確割れ）は連続で確実に降格する
+  {
+    const { ctrl } = makeApp19TestDrs();
+    let droppedAt = -1;
+    for (let i = 1; i <= 40; i++) {
+      const r = ctrl.updateAdaptive(42.0, { targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      if (r.dropped) {
+        droppedAt = i;
+        assert.equal(r.tier, 2);
+        assert.equal(r.renderScale, 0.88);
+        break;
+      }
+    }
+    assert.equal(droppedAt, 8, '42.0ms（重負荷 +3/F、予算 24）は 8 回連続で降格する');
+  }
 
   // 4. シート表示中（sheetOpen: true）は 50ms 連続でも降格しない（背面合成遅延での誤降格防止）
-  let stSheet = { ...base, sheetOpen: true };
-  for (let i = 0; i < 60; i++) {
-    stSheet = adv(stSheet, 50.0);
-    assert.equal(stSheet.dropped, false, 'シート表示中は降格しない');
-    assert.equal(stSheet.step, 4);
-    assert.equal(stSheet.slowStreak, 0);
+  {
+    const { ctrl } = makeApp19TestDrs();
+    for (let i = 0; i < 60; i++) {
+      const r = ctrl.updateAdaptive(50.0, { targetFps: 60, interacted: true, resting: false, sheetOpen: true });
+      assert.equal(r.dropped, false, 'シート表示中は降格しない');
+      assert.equal(r.tier, 2);
+      assert.equal(r.renderScale, 1.00);
+      assert.equal(ctrl.getState().slowScore, 0);
+    }
   }
 });
 
@@ -4776,47 +4605,82 @@ test('フェーズ14〜15 カメラ遷移保護（54F/45F）・降格後スキ�
 
   // ジャイロ起床ヒステリシス（スリープ中は約0.45°超で起床、稼働中は約0.23°超で追従）
   const deg = (d) => d * Math.PI / 180;
-  assert.equal(ui.shouldSendGyroTilt(deg(0.14), 0, 0, 0, true), false, 'スリープ中の0.14°手ブレでは起床しない');
-  assert.equal(ui.shouldSendGyroTilt(deg(0.35), 0, 0, 0, true), false, 'スリープ中の0.35°でも起床しない');
-  assert.equal(ui.shouldSendGyroTilt(deg(0.50), 0, 0, 0, true), true, 'スリープ中の0.50°で起床する');
-  assert.equal(ui.shouldSendGyroTilt(0, deg(0.50), 0, 0, true), true, '横0.50°でも起床する');
-  assert.equal(ui.shouldSendGyroTilt(deg(0.14), 0, 0, 0, false), false, '稼働中の0.14°ノイズは無視');
-  assert.equal(ui.shouldSendGyroTilt(deg(0.30), 0, 0, 0, false), true, '稼働中の0.30°は滑らか追従');
+  assert.equal(hostGyro.shouldSendGyroTilt(deg(0.14), 0, 0, 0, true), false, 'スリープ中の0.14°手ブレでは起床しない');
+  assert.equal(hostGyro.shouldSendGyroTilt(deg(0.35), 0, 0, 0, true), false, 'スリープ中の0.35°でも起床しない');
+  assert.equal(hostGyro.shouldSendGyroTilt(deg(0.50), 0, 0, 0, true), true, 'スリープ中の0.50°で起床する');
+  assert.equal(hostGyro.shouldSendGyroTilt(0, deg(0.50), 0, 0, true), true, '横0.50°でも起床する');
+  assert.equal(hostGyro.shouldSendGyroTilt(deg(0.14), 0, 0, 0, false), false, '稼働中の0.14°ノイズは無視');
+  assert.equal(hostGyro.shouldSendGyroTilt(deg(0.30), 0, 0, 0, false), true, '稼働中の0.30°は滑らか追従');
 
   // 待機放置昇格バックオフ（3s → 6s → 12s）
-  assert.equal(ui.computeIdleStepUpDelayMs(0), 3000);
-  assert.equal(ui.computeIdleStepUpDelayMs(1), 3000);
-  assert.equal(ui.computeIdleStepUpDelayMs(2), 6000);
-  assert.equal(ui.computeIdleStepUpDelayMs(3), 12000);
-  assert.equal(ui.computeIdleStepUpDelayMs(7), 12000);
+  assert.equal(hostDrs.computeIdleStepUpDelayMs(0), 3000);
+  assert.equal(hostDrs.computeIdleStepUpDelayMs(1), 3000);
+  assert.equal(hostDrs.computeIdleStepUpDelayMs(2), 6000);
+  assert.equal(hostDrs.computeIdleStepUpDelayMs(3), 12000);
+  assert.equal(hostDrs.computeIdleStepUpDelayMs(7), 12000);
 
   // 待機放置昇格判定（HUD表示中・ジャイロ手持ち中でも待機中＆無操作＆直近slowなしなら1段ずつ昇格）
-  const waitBase = {
-    benchActive: false, hidden: false, isPracticing: false, sheetOpen: false,
-    scaleLocked: false, tierLocked: false, step: 2, recentDropCount: 1,
-    nowPerf: 10000, lastUserInputPerf: 6000, lastSlowPerf: 5000, lastStepUpPerf: 0,
-    lastSheetClosePerf: 0, lastPracticeStopPerf: 0, lastVisiblePerf: 0, lastDropPerf: 5000,
-  };
-  assert.equal(ui.shouldRunWaitingStepUp(waitBase), true, '初回降格後 4s 経過・slow なしで昇格可');
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, nowPerf: 8500 }), false, '3s 未満では昇格しない');
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, lastSlowPerf: 8000 }), false, '直近 slow から 3s 未満は昇格しない');
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, lastUserInputPerf: 9000 }), false, '操作直後はキャンセルされる');
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, sheetOpen: true }), false, 'シート展開中は昇格しない');
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, isPracticing: true }), false, '練習中は昇格しない');
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, hidden: true }), false, 'タブ非表示時は昇格しない');
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, step: 4 }), false, 'Step 4 到達済みは昇格しない');
-  // バックオフ 2 回目（6s）・3 回目（12s）
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, recentDropCount: 2, nowPerf: 11500 }), false, '2回目降格は6s必要');
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, recentDropCount: 2, nowPerf: 12000 }), true, '2回目降格は6s経過で昇格');
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, recentDropCount: 3, nowPerf: 17500 }), false, '3回目降格は12s必要');
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, recentDropCount: 3, nowPerf: 18000 }), true, '3回目降格は12s経過で昇格');
-  // 1 段昇格直後は次段まで再び待機する
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, lastStepUpPerf: 9000, nowPerf: 11000 }), false);
-  assert.equal(ui.shouldRunWaitingStepUp({ ...waitBase, lastStepUpPerf: 9000, nowPerf: 12000 }), true);
+  {
+    const { ctrl, setNow } = makeApp19TestDrs();
+    setNow(5000);
+    // 1 回だけ降格（Step 4 → 3, recentDropCount=1, lastDropPerf=5000）
+    for (let i = 0; i < 40; i++) {
+      ctrl.updateAdaptive(42.0, { nowMs: 5000, targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      if (ctrl.getState().recentDropCount >= 1) break;
+    }
+    assert.equal(ctrl.getState().renderScale, 0.88);
+    assert.equal(ctrl.getState().recentDropCount, 1);
+
+    // 3s 未満・シート展開・練習中・タブ非表示では昇格しない
+    assert.equal(ctrl.tryIdleStepUp(7500, { waitingMode: true, benchActive: false, hidden: false, isPracticing: false, sheetOpen: false }), false, '3s 未満では昇格しない');
+    assert.equal(ctrl.tryIdleStepUp(9000, { waitingMode: true, benchActive: false, hidden: false, isPracticing: false, sheetOpen: true }), false, 'シート展開中は昇格しない');
+    assert.equal(ctrl.tryIdleStepUp(9000, { waitingMode: true, benchActive: false, hidden: false, isPracticing: true, sheetOpen: false }), false, '練習中は昇格しない');
+    assert.equal(ctrl.tryIdleStepUp(9000, { waitingMode: true, benchActive: false, hidden: true, isPracticing: false, sheetOpen: false }), false, 'タブ非表示時は昇格しない');
+
+    // 操作直後はキャンセルされる
+    ctrl.markUserInput(8500);
+    assert.equal(ctrl.tryIdleStepUp(9000, { waitingMode: true, benchActive: false, hidden: false, isPracticing: false, sheetOpen: false }), false, '操作直後はキャンセルされる');
+
+    // 3s 経過（11500ms）で昇格（0.88 → 1.00）
+    assert.equal(ctrl.tryIdleStepUp(11500, { waitingMode: true, benchActive: false, hidden: false, isPracticing: false, sheetOpen: false }), true, '3s 経過・slow なしで昇格可');
+    assert.equal(ctrl.getState().renderScale, 1.00);
+    // Step 4 到達済みは昇格しない
+    assert.equal(ctrl.tryIdleStepUp(20000, { waitingMode: true, benchActive: false, hidden: false, isPracticing: false, sheetOpen: false }), false, 'Step 4 到達済みは昇格しない');
+  }
+
+  // バックオフ 2 回目（6s）・3 回目（12s）と 1 段昇格直後の次段待機
+  {
+    const { ctrl } = makeApp19TestDrs();
+    for (let i = 0; i < 60; i++) {
+      ctrl.updateAdaptive(42.0, { nowMs: 5000, targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      if (ctrl.getState().recentDropCount >= 2) break;
+    }
+    assert.equal(ctrl.getState().recentDropCount, 2);
+    assert.equal(ctrl.tryIdleStepUp(10500, { waitingMode: true, benchActive: false, hidden: false, isPracticing: false, sheetOpen: false }), false, '2回目降格は6s必要');
+    assert.equal(ctrl.tryIdleStepUp(11000, { waitingMode: true, benchActive: false, hidden: false, isPracticing: false, sheetOpen: false }), true, '2回目降格は6s経過で昇格');
+  }
+  {
+    const { ctrl } = makeApp19TestDrs();
+    for (let i = 0; i < 90; i++) {
+      ctrl.updateAdaptive(42.0, { nowMs: 5000, targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+      if (ctrl.getState().recentDropCount >= 3) break;
+    }
+    assert.equal(ctrl.getState().recentDropCount, 3);
+    assert.equal(ctrl.getState().tier, 1);
+    assert.equal(ctrl.getState().renderScale, 0.78);
+    assert.equal(ctrl.tryIdleStepUp(16500, { waitingMode: true, benchActive: false, hidden: false, isPracticing: false, sheetOpen: false }), false, '3回目降格は12s必要');
+    assert.equal(ctrl.tryIdleStepUp(17000, { waitingMode: true, benchActive: false, hidden: false, isPracticing: false, sheetOpen: false }), true, '3回目降格は12s経過で1段昇格');
+    assert.equal(ctrl.getState().renderScale, 0.88);
+    // 1 段昇格直後は次段まで再び待機する
+    assert.equal(ctrl.tryIdleStepUp(25000, { waitingMode: true, benchActive: false, hidden: false, isPracticing: false, sheetOpen: false }), false, '1段昇格直後は次段まで待機');
+    assert.equal(ctrl.tryIdleStepUp(29000, { waitingMode: true, benchActive: false, hidden: false, isPracticing: false, sheetOpen: false }), true, '次段待機満了で再び昇格');
+    assert.equal(ctrl.getState().tier, 2);
+    assert.equal(ctrl.getState().renderScale, 1.00);
+  }
 
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /function markAdaptiveSkipFrames\(count\) \{[\s\S]*?adaptiveSkipFrames = Math\.max\(adaptiveSkipFrames, n\);/);
-    assert.match(html, /function markAdaptiveCameraTransition\(frames = ADAPTIVE_CAMERA_SKIP_FRAMES\) \{\s*markAdaptiveSkipFrames\(frames\);\s*slowStreak = 0;\s*\}/);
+    assert.match(html, /function markAdaptiveSkipFrames\(count\) \{[\s\S]*?drs\.markSkipFrames\(n\);/);
+    assert.match(html, /function markAdaptiveCameraTransition\(frames = ADAPTIVE_CAMERA_SKIP_FRAMES\) \{\s*markAdaptiveSkipFrames\(frames\);\s*\}/);
 
     // 5 箇所のカメラ遷移保護（startPractice 54F / stopPractice 54F / enterPaperZoom 45F / exitPaperZoom 45F / setIdleViewMode 30F）
     const enterZoom = /function enterPaperZoom\(\) \{([\s\S]*?)\n  \}/.exec(html);
@@ -4829,13 +4693,13 @@ test('フェーズ14〜15 カメラ遷移保護（54F/45F）・降格後スキ�
     // stepFrame から sheetOpen: anySheetOpen() と待機放置昇格を渡す
     const stepBody = /function stepFrame\(dt, frameElapsedMs\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(stepBody && /sheetOpen:\s*anySheetOpen\(\)/.test(stepBody[1]), 'stepFrame が sheetOpen を渡す');
-    assert.ok(stepBody && stepBody[1].includes('shouldRunWaitingStepUp('), 'stepFrame が稼働中の待機放置昇格を実行する');
+    assert.ok(stepBody && stepBody[1].includes('drs.tryIdleStepUp('), 'stepFrame が稼働中の待機放置昇格を実行する');
 
     // enterLoopSleep: 降格中のみバックオフ付き setTimeout を予約し、wakeLoop で確実にキャンセルする
     const sleepBody = /function enterLoopSleep\(\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(sleepBody, 'enterLoopSleep 定義');
-    assert.match(sleepBody[1], /adaptiveStep < 4 && !scaleLocked && !tierLocked && idleStepUpTimerId === null/);
-    assert.match(sleepBody[1], /idleStepUpTimerId = setTimeout\(\(\) => \{[\s\S]*?resetAdaptiveBackoffState\(\);[\s\S]*?applyAdaptiveStep\(Math\.min\(4, adaptiveStep \+ 1\), 'idle_step_up'\);[\s\S]*?idleStepUpArmed = false;[\s\S]*?wakeLoop\(true\);[\s\S]*?\}, stepUpDelayMs\);/);
+    assert.match(sleepBody[1], /stepFromDrsState\(ds\) < 4 \|\| ds\.perfCap30/);
+    assert.match(sleepBody[1], /idleStepUpTimerId = setTimeout\(\(\) => \{[\s\S]*?drs\.tryIdleStepUp\([\s\S]*?wakeLoop\(true\);[\s\S]*?\}, stepUpDelayMs\);/);
     const wakeBody = /function wakeLoop\(wakeWasm\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(wakeBody && wakeBody[1].includes('clearIdleStepUpTimer();'), 'wakeLoop 冒頭で待機昇格タイマーをキャンセル');
     assert.match(html, /function clearIdleStepUpTimer\(\) \{\s*if \(idleStepUpTimerId !== null\) \{\s*clearTimeout\(idleStepUpTimerId\);\s*idleStepUpTimerId = null;\s*\}\s*\}/);
@@ -4847,31 +4711,44 @@ test('フェーズ14〜15 カメラ遷移保護（54F/45F）・降格後スキ�
   const clearSrc = extractFunctionSource(BUILT_HTML, 'function clearIdleStepUpTimer() {');
   const skipSrc = extractFunctionSource(BUILT_HTML, 'function markAdaptiveSkipFrames(count) {');
   const camSrc = extractFunctionSource(BUILT_HTML, 'function markAdaptiveCameraTransition(frames = ADAPTIVE_CAMERA_SKIP_FRAMES) {');
+  const stepFnSrc = extractFunctionSource(BUILT_HTML, 'function stepFromDrsState(st) {');
 
   let fakeNow = 1000;
   let nextTimerId = 1;
   const timers = new Map();
-  const appliedSteps = [];
+  const transitions = [];
+  const drsCtrl = hostDrs.createDrsController({
+    tiers: APP19_TEST_TIERS,
+    isMobile: true,
+    desktopTierDemote: true,
+    storageEnabled: false,
+    initialSkipFrames: 0,
+    resizeSkipFrames: 0,
+    wakeSkipFrames: 0,
+    now: () => fakeNow,
+    onStateChange: (st, reason) => { transitions.push({ tier: st.tier, scale: st.renderScale, reason }); },
+  });
+  drsCtrl.initFromCache({});
+  // 1 回だけ降格（Step 3: Tier 2 / 0.88, recentDropCount=1）
+  for (let i = 0; i < 40; i++) {
+    drsCtrl.updateAdaptive(42.0, { nowMs: fakeNow, targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+    if (drsCtrl.getState().recentDropCount >= 1) break;
+  }
+  assert.equal(drsCtrl.getState().renderScale, 0.88);
+  assert.equal(drsCtrl.getState().recentDropCount, 1);
+  transitions.length = 0;
+
   const ctx = vm.createContext({
     ADAPTIVE_SKIP_FRAMES: 18,
     ADAPTIVE_CAMERA_SKIP_FRAMES: 30,
-    ADAPTIVE_IDLE_RESET_MS: 3000,
-    adaptiveSkipFrames: 0,
-    slowStreak: 24,
-    adaptiveStep: 2,
-    recentAdaptiveDropCount: 1,
-    lastIdleStepUpPerf: 0,
-    scaleLocked: false,
-    tierLocked: false,
+    hostDrs,
+    drs: drsCtrl,
     benchActive: false,
     isPracticing: false,
     anySheetOpen: () => false,
-    idleStepUpArmed: true,
     idleStepUpTimerId: null,
     loopSleeping: false,
     loopStarted: true,
-    loopSleepStartPerf: 0,
-    restingSincePerf: 0,
     rafId: 1,
     lastTs: 100,
     lastDrawTs: 100,
@@ -4883,31 +4760,22 @@ test('フェーズ14〜15 カメラ遷移保護（54F/45F）・降格後スキ�
     cancelAnimationFrame() {},
     requestAnimationFrame() { return 99; },
     loop() {},
-    resetAdaptiveBackoffState() { ctx.slowStreak = 0; },
-    shouldResetAdaptiveBackoffOnIdle: (ms) => ms >= 3000,
-    shouldTryIdleStepUp: (step, sl, tl, ms, armed) => armed === true && !sl && !tl && step < 4 && ms >= 3000,
-    computeIdleStepUpDelayMs: (n) => (n <= 1 ? 3000 : (n === 2 ? 6000 : 12000)),
-    applyAdaptiveStep(step, reason) {
-      ctx.adaptiveStep = step;
-      appliedSteps.push({ step, reason });
-    },
     setTimeout(fn, ms) { const id = nextTimerId++; timers.set(id, { fn, ms }); return id; },
     clearTimeout(id) { timers.delete(id); },
     Math,
     Number,
   });
   vm.runInContext(
-    `${clearSrc}\n${skipSrc}\n${camSrc}\n${wakeSrc}\n${sleepSrc}\n` +
+    `${stepFnSrc}\n${clearSrc}\n${skipSrc}\n${camSrc}\n${wakeSrc}\n${sleepSrc}\n` +
     `globalThis.__run = { enterLoopSleep, wakeLoop, markAdaptiveSkipFrames, markAdaptiveCameraTransition };`,
     ctx,
   );
 
-  // カメラ遷移保護は skipFrames=54 を大きい方で保持し、slowStreak を 0 リセット
+  // カメラ遷移保護は skipFrames=54 を大きい方で保持し、18 で上書きしない
   ctx.__run.markAdaptiveCameraTransition(54);
-  assert.equal(ctx.adaptiveSkipFrames, 54);
-  assert.equal(ctx.slowStreak, 0);
+  assert.equal(drsCtrl.getState().adaptiveSkipFrames, 54);
   ctx.__run.markAdaptiveSkipFrames(); // 18 は 54 より小さいので上書きしない
-  assert.equal(ctx.adaptiveSkipFrames, 54);
+  assert.equal(drsCtrl.getState().adaptiveSkipFrames, 54);
 
   // スリープ入り → タイマー 1 件予約（3000ms）
   ctx.__run.enterLoopSleep();
@@ -4918,11 +4786,10 @@ test('フェーズ14〜15 カメラ遷移保護（54F/45F）・降格後スキ�
   fakeNow += 1500;
   ctx.__run.wakeLoop(true);
   assert.equal(timers.size, 0);
-  assert.equal(appliedSteps.length, 0);
-  assert.equal(ctx.adaptiveStep, 2);
+  assert.equal(transitions.length, 0);
+  assert.equal(drsCtrl.getState().renderScale, 0.88);
 
-  // 再度スリープ入り → 3 秒経過後にタイマー発火 → 1 段だけ（2→3）昇格し、wakeLoop 経由で二重昇格しない
-  ctx.idleStepUpArmed = true;
+  // 再度スリープ入り → 3 秒経過後にタイマー発火 → 1 段だけ（0.88→1.00）昇格し、wakeLoop 経由で二重昇格しない
   ctx.__run.enterLoopSleep();
   assert.equal(timers.size, 1);
   const [tid, entry] = Array.from(timers.entries())[0];
@@ -4930,14 +4797,18 @@ test('フェーズ14〜15 カメラ遷移保護（54F/45F）・降格後スキ�
   fakeNow += 3000;
   timers.delete(tid);
   entry.fn();
-  assert.equal(ctx.adaptiveStep, 3, '1 段だけ昇格（二重昇格なし）');
-  assert.equal(appliedSteps.length, 1);
-  assert.deepEqual(appliedSteps[0], { step: 3, reason: 'idle_step_up' });
+  assert.equal(drsCtrl.getState().renderScale, 1.00, '1 段だけ昇格（二重昇格なし）');
+  assert.equal(transitions.length, 1);
+  assert.equal(transitions[0].reason, 'idle_step_up');
   assert.equal(ctx.loopSleeping, false, '1 回再描画のため wakeLoop(true) で復帰');
-  assert.equal(ctx.idleStepUpArmed, false);
 
-  // 直近降格 2 回目は 6000ms バックオフで予約される
-  ctx.recentAdaptiveDropCount = 2;
+  // 直近降格 2 回目（recentDropCount=2）は 6000ms バックオフで予約される
+  drsCtrl.initFromCache({});
+  for (let i = 0; i < 60; i++) {
+    drsCtrl.updateAdaptive(42.0, { nowMs: fakeNow, targetFps: 60, interacted: true, resting: false, sheetOpen: false });
+    if (drsCtrl.getState().recentDropCount >= 2) break;
+  }
+  assert.equal(drsCtrl.getState().recentDropCount, 2);
   ctx.__run.enterLoopSleep();
   const [, entry2] = Array.from(timers.entries())[0];
   assert.equal(entry2.ms, 6000);
@@ -5057,36 +4928,39 @@ test('簡易モード縦横統一レイアウト: 境界0.65（renderer.bloodと
 
   // 5. syncSize で 0.65 境界またぎのリサイズ時のみ markPaperFullDirty() が呼ばれることを VM で実測
   const syncSrc = extractIndentedFunction(BUILT_HTML, /function syncSize\(forceImmediate\) \{/);
-  const debounceSrc = extractIndentedFunction(BUILT_HTML, /function shouldDebounceSyncSize\(prevCssW, prevCssH, nextCssW, nextCssH\) \{/);
   const stackedSrc = extractIndentedFunction(BUILT_HTML, /function isSimpleStackedViewport\(opts\) \{/);
   const dirtyCalls = [];
+  const { ctrl: rotDrs } = makeApp19TestDrs();
   const rotCtx = vm.createContext({
     Math,
     Number,
+    hostWebgl,
+    hostDrs,
+    drs: rotDrs,
+    diagHud: { isOpen: () => false, render() {} },
     SIMPLE_STACKED_ASPECT_THRESHOLD: 0.65,
-    SYNC_SIZE_DEBOUNCE_MS: 150,
-    SYNC_SIZE_SMALL_HEIGHT_PX: 80,
     glReady: true,
-    wasmExports: { app_resize() {} },
+    wasmExports: { app_apply_view_config() {} },
     appHandle: 1,
     wasmResizeApplied: false,
     outW: 1, outH: 1, renW: 1, renH: 1, renderScale: 1.0,
+    appliedDpr: 1, baseDpr: 1, qualityTier: 2,
     syncSizeCssW: 0, syncSizeCssH: 0, syncSizeDebounceTimer: 0,
     lastSimpleStackedViewport: null,
     simpleMode: true,
     sizeDirty: true,
     maxMobileOutPixels: 1100000,
-    diagHudImmediate: false,
     isMobile: true,
     canvas: { width: 0, height: 0 },
     window: { devicePixelRatio: 2, innerWidth: 390, innerHeight: 844 },
     isGlReady: () => true,
     wakeLoop() {},
+    markAdaptiveSkipFrames() {},
     markPaperFullDirty: () => dirtyCalls.push(true),
     setTimeout, clearTimeout,
   });
   vm.runInContext(
-    `${debounceSrc}\n${stackedSrc}\n${syncSrc}\nglobalThis.__rot = { syncSize };`,
+    `${stackedSrc}\n${syncSrc}\nglobalThis.__rot = { syncSize };`,
     rotCtx,
   );
   // 初回スマホ縦（390x844, aspect=0.462 < 0.65）→ 初期記録のみ（不要な再描画なし）
@@ -5388,6 +5262,8 @@ test('おまかせ周期の旧 word_id 移行・removed 除外・スナップシ
       document: { createElement: () => ({ width: 0, height: 0, getContext: () => ({}) }) },
       window: { location: { search: '' }, devicePixelRatio: 1 },
       navigator: { userAgent: '' },
+      hostWebgl,
+      canvas: {},
       TextDecoder, URLSearchParams, JSON, Object, Array, Number, String, Math, Map, Set, Date, Promise, console,
       Uint8Array, Uint32Array, Float32Array, atob,
       ...(label === 'TEMPLATE_HTML' ? { __WORD_ID_MIGRATION__: migrationJson } : {}),
@@ -5910,69 +5786,41 @@ test('ジャイロ権限再確認 静的契約: #sheet-settings 内の初期 hid
       '#tilt-perm-box と #sync-box が #sheet-settings 内に配置されている'
     );
 
-    // 3. retryGyroTiltPermission は async ではなく同期的に requestPermission() を呼ぶ
+    // 3. retryGyroTiltPermission は async ではなく同期的に gyroBridge.retryPermission() を呼ぶ
     assert.doesNotMatch(html, /async\s+function\s+retryGyroTiltPermission\b/);
-    const retryBody = /function retryGyroTiltPermission\(\) \{([\s\S]*?)\n  \}/.exec(html);
-    assert.ok(retryBody, 'retryGyroTiltPermission 関数定義');
-    assert.match(retryBody[1], /if \(!requiresGyroPermission\(\)\)/);
-    assert.match(retryBody[1], /if \(isReducedMotionPreferred\(\)\)/);
-    assert.match(retryBody[1], /gyroPermissionAttempted = true;/);
-    assert.match(retryBody[1], /window\.DeviceOrientationEvent\.requestPermission\(\)/);
-    assert.match(retryBody[1], /showToast\('傾きセンサーを許可しました'\)/);
-    assert.match(retryBody[1], /gyroRetryBlocked = true;/);
+    assert.match(html, /function retryGyroTiltPermission\(\) \{ return gyroBridge\.retryPermission\(\); \}/);
+    assert.match(html, /onRetryGranted:\s*\(\) => \{\s*showToast\('傾きセンサーを許可しました'\);\s*\}/);
 
     // 4. 設定シート click 委譲の同期ハンドラ直下から retryGyroTiltPermission() を呼ぶ
     const settingsClickBody = /sheetSettings\?\.addEventListener\('click', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(html);
     assert.ok(settingsClickBody, 'sheetSettings click ハンドラ定義');
     assert.match(settingsClickBody[1], /if \(btn\.id === 'btn-tilt-perm-retry'\) \{\s*(?:\/\/[^\n]*\n\s*)?retryGyroTiltPermission\(\);\s*return;\s*\}/);
 
-    // 5. openSettingsSheet と prefers-reduced-motion 監視から updateGyroPermissionUi() を呼ぶ
+    // 5. openSettingsSheet から updateGyroPermissionUi() を呼ぶ
     const openSettingsBody = /function openSettingsSheet\(opts\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(openSettingsBody, 'openSettingsSheet 定義');
     assert.match(openSettingsBody[1], /updateGyroPermissionUi\(\);/);
-    const reducedBody = /function isReducedMotionPreferred\(\) \{([\s\S]*?)\n  \}/.exec(html);
-    assert.ok(reducedBody, 'isReducedMotionPreferred 定義');
-    assert.match(reducedBody[1], /addEventListener\('change',[\s\S]*?updateGyroPermissionUi\(\);/);
 
     // 6. 診断 HUD に GYRO: 行があり、window.__appTest.getGyroState() が readOnly フックとして公開されている
-    assert.match(html, /GYRO: \$\{formatGyroDiagState\(gyroPermissionState\)\}/);
-    assert.match(html, /getGyroState\(\) \{[\s\S]*?permissionState: gyroPermissionState/);
+    assert.match(html, /GYRO: \$\{hostGyro\.formatGyroDiagState\(gSt\.permissionState\)\}/);
+    assert.match(html, /getGyroState\(\) \{\s*return gyroBridge\.getState\(\);\s*\}/);
     assert.match(html, /testReadOnlyKeys = new Set\(\[[\s\S]*?'getGyroState'/);
 
     // 7. スタート時の自動要求（1 セッション 1 回）契約はそのまま維持
     assert.match(html, /btnStart\?\.addEventListener\('click', \(\) => \{ requestGyroTiltPermission\(\); markUserInput\(\); startPractice\(null, false\); \}\);/);
   }
+  // 共通ホスト展開済み BUILT_HTML 内の同期再確認・prefers-reduced-motion 監視契約
+  assert.match(BUILT_HTML, /function retryPermission\(\) \{[\s\S]*?if \(!requiresGyroPermission\(\)\)[\s\S]*?if \(isReducedMotionPreferred\(\)\)[\s\S]*?gyroPermissionAttempted = true;[\s\S]*?win\.DeviceOrientationEvent\.requestPermission\(\)[\s\S]*?gyroRetryBlocked = true;/);
+  assert.match(BUILT_HTML, /function isReducedMotionPreferred\(\) \{[\s\S]*?addEventListener\('change', reducedMotionHandler\);/);
 });
 
 test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒否表示・再確認許可復帰・再確認拒否の環境別手順・視差軽減', async () => {
-  const { ui } = createUiHarness();
-  assert.equal(ui.formatGyroDiagState('unsupported'), 'off');
-  assert.equal(ui.formatGyroDiagState('denied'), 'denied');
-  assert.equal(ui.formatGyroDiagState('idle'), 'idle');
+  assert.equal(hostGyro.formatGyroDiagState('unsupported'), 'off');
+  assert.equal(hostGyro.formatGyroDiagState('denied'), 'denied');
+  assert.equal(hostGyro.formatGyroDiagState('idle'), 'idle');
+  const GYRO_STORAGE_KEY = 'app19_gyro_granted_v1';
 
   function createGyroRuntime(opts = {}) {
-    const srcParts = [
-      "const GYRO_GRANTED_STORAGE_KEY = 'app19_gyro_granted_v1';",
-      extractFunctionSource(BUILT_HTML, 'function isAppleTouchDevice('),
-      extractFunctionSource(BUILT_HTML, 'function getGyroGrantStorage('),
-      extractFunctionSource(BUILT_HTML, 'function hasStoredGyroGrant('),
-      extractFunctionSource(BUILT_HTML, 'function saveStoredGyroGrant('),
-      extractFunctionSource(BUILT_HTML, 'function clearStoredGyroGrant('),
-      extractFunctionSource(BUILT_HTML, 'function isStandaloneDisplayMode('),
-      extractFunctionSource(BUILT_HTML, 'function resolveGyroPermissionBanner('),
-      extractFunctionSource(BUILT_HTML, 'function formatGyroDiagState('),
-      extractFunctionSource(BUILT_HTML, 'function requiresGyroPermission('),
-      extractFunctionSource(BUILT_HTML, 'function updateGyroPermissionUi('),
-      extractFunctionSource(BUILT_HTML, 'function isReducedMotionPreferred('),
-      extractFunctionSource(BUILT_HTML, 'function enableGyroTilt('),
-      extractFunctionSource(BUILT_HTML, 'function handleStoredGyroGrantGesture('),
-      extractFunctionSource(BUILT_HTML, 'function attachStoredGyroGrantGestureListeners('),
-      extractFunctionSource(BUILT_HTML, 'function detachStoredGyroGrantGestureListeners('),
-      extractFunctionSource(BUILT_HTML, 'function autoEnableGyroTilt('),
-      extractFunctionSource(BUILT_HTML, 'function requestGyroTiltPermission('),
-      extractFunctionSource(BUILT_HTML, 'function retryGyroTiltPermission('),
-    ];
-
     let reducedMatches = !!opts.reducedMotion;
     let standaloneMedia = !!opts.standaloneMedia;
     let navStandalone = opts.navigatorStandalone === true;
@@ -5983,7 +5831,7 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
     let permCallCount = 0;
 
     const storageMap = new Map();
-    if (opts.storedGyroGrant) storageMap.set('app19_gyro_granted_v1', '1');
+    if (opts.storedGyroGrant) storageMap.set(GYRO_STORAGE_KEY, '1');
     const fakeStorage = {
       getItem(k) { return storageMap.has(String(k)) ? storageMap.get(String(k)) : null; },
       setItem(k, v) { storageMap.set(String(k), String(v)); },
@@ -6010,7 +5858,7 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
 
     const tiltPermBoxEl = { hidden: true };
     const tiltPermMsgEl = { textContent: '' };
-    const btnTiltPermRetry = { hidden: false };
+    const btnTiltPermRetry = { hidden: false, textContent: '' };
     const tiltPermHintEl = { hidden: true, textContent: '' };
 
     const fakeDocument = {
@@ -6066,57 +5914,42 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
       fakeWindow.DeviceOrientationEvent = function DeviceOrientationEvent() {};
     }
 
-    const sandbox = {
-      window: fakeWindow,
-      document: fakeDocument,
-      localStorage: fakeStorage,
-      tiltPermBoxEl,
-      tiltPermMsgEl,
-      btnTiltPermRetry,
-      tiltPermHintEl,
-      diagHudImmediate: false,
-      onDeviceOrientation() {},
-      showToast(msg) { toasts.push(String(msg)); },
-    };
-
-    const ctx = vm.createContext(sandbox);
-    vm.runInContext(
-      `
-      let gyroTiltActive = false;
-      let gyroBaseQuat = null;
-      let pendingGyroEvent = null;
-      let gyroPermissionAttempted = false;
-      let gyroPermissionState = 'idle';
-      let gyroRetryBlocked = false;
-      let storedGyroGestureAttached = false;
-      let reducedMotionMql = null;
-      let reducedMotionCached = false;
-      let reducedMotionInitialized = false;
-      ${srcParts.join('\n')}
-      globalThis.__api = {
-        autoEnableGyroTilt,
-        requestGyroTiltPermission,
-        retryGyroTiltPermission,
-        updateGyroPermissionUi,
-        hasStoredGyroGrant,
-        getState: () => ({
-          permissionState: gyroPermissionState,
-          retryBlocked: gyroRetryBlocked,
-          permissionAttempted: gyroPermissionAttempted,
-          listenerActive: gyroTiltActive,
-          requiresPermission: requiresGyroPermission(),
-          appleTouchDevice: isAppleTouchDevice(),
-          storedGrant: hasStoredGyroGrant(),
-          storedGestureAttached: storedGyroGestureAttached,
-          diagLabel: formatGyroDiagState(gyroPermissionState),
-        }),
-      };
-      `,
-      ctx
-    );
+    const bridge = hostGyro.createGyroBridge({
+      win: fakeWindow,
+      doc: fakeDocument,
+      nav: fakeWindow.navigator,
+      storage: fakeStorage,
+      storageEnabled: opts.storageEnabled !== false,
+      storageKey: GYRO_STORAGE_KEY,
+      onUiUpdate(banner) {
+        tiltPermBoxEl.hidden = !banner.visible;
+        if (!banner.visible) {
+          tiltPermHintEl.hidden = true;
+          tiltPermHintEl.textContent = '';
+          return;
+        }
+        tiltPermMsgEl.textContent = banner.message;
+        btnTiltPermRetry.hidden = !banner.showRetry;
+        if (banner.showRetry && banner.retryLabel) btnTiltPermRetry.textContent = banner.retryLabel;
+        tiltPermHintEl.hidden = !banner.hint;
+        tiltPermHintEl.textContent = banner.hint;
+      },
+      onRetryGranted() {
+        toasts.push('傾きセンサーを許可しました');
+      },
+    });
 
     return {
-      api: ctx.__api,
+      api: {
+        autoEnableGyroTilt: () => bridge.autoEnable(),
+        requestGyroTiltPermission: () => bridge.requestPermission(),
+        retryGyroTiltPermission: () => bridge.retryPermission(),
+        updateGyroPermissionUi: () => bridge.updateUi(),
+        getState: () => {
+          const st = bridge.getState();
+          return Object.assign({}, st, { diagLabel: hostGyro.formatGyroDiagState(st.permissionState) });
+        },
+      },
       els: { tiltPermBoxEl, tiltPermMsgEl, btnTiltPermRetry, tiltPermHintEl },
       addedEvents,
       docListeners,
@@ -6294,12 +6127,12 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
   }
 
   // 6. isAppleTouchDevice 判定：iPhone / 旧iPad / iPadOS 13+ は true、Android Chrome 151+・macOS・Windows タッチ PC は false
-  assert.equal(ui.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', platform: 'iPhone', maxTouchPoints: 5 }), true);
-  assert.equal(ui.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (iPad; CPU OS 12_5 like Mac OS X)', platform: 'iPad', maxTouchPoints: 5 }), true);
-  assert.equal(ui.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15', platform: 'MacIntel', maxTouchPoints: 5 }), true);
-  assert.equal(ui.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15', platform: 'MacIntel', maxTouchPoints: 0 }), false);
-  assert.equal(ui.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/159.0.0.0 Mobile Safari/537.36', platform: 'Linux armv81', maxTouchPoints: 5 }), false);
-  assert.equal(ui.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/159.0.0.0 Safari/537.36', platform: 'Win32', maxTouchPoints: 10 }), false);
+  assert.equal(hostGyro.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', platform: 'iPhone', maxTouchPoints: 5 }), true);
+  assert.equal(hostGyro.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (iPad; CPU OS 12_5 like Mac OS X)', platform: 'iPad', maxTouchPoints: 5 }), true);
+  assert.equal(hostGyro.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15', platform: 'MacIntel', maxTouchPoints: 5 }), true);
+  assert.equal(hostGyro.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15', platform: 'MacIntel', maxTouchPoints: 0 }), false);
+  assert.equal(hostGyro.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/159.0.0.0 Mobile Safari/537.36', platform: 'Linux armv81', maxTouchPoints: 5 }), false);
+  assert.equal(hostGyro.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/159.0.0.0 Safari/537.36', platform: 'Win32', maxTouchPoints: 10 }), false);
 
   // 7. Android Chrome 151+ 相当（Android UA + requestPermission あり）：起動直後 0 タップで自動有効化＆permissionAttempted 未消費
   {
@@ -6316,7 +6149,7 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
     assert.equal(rt.api.getState().listenerActive, true);
     assert.equal(rt.api.getState().permissionState, 'granted');
     assert.equal(rt.api.getState().permissionAttempted, false, 'サイレント許可では gyroPermissionAttempted を消費しない');
-    assert.equal(rt.storageMap.get(ui.GYRO_GRANTED_STORAGE_KEY), '1', 'granted 履歴を localStorage へ保存');
+    assert.equal(rt.storageMap.get(GYRO_STORAGE_KEY), '1', 'granted 履歴を localStorage へ保存');
     assert.equal(rt.addedEvents.filter((e) => e.type === 'deviceorientation').length, 1);
 
     // 既に listenerActive === true のため、その後の操作で requestGyroTiltPermission を呼んでも再要求しない
@@ -6386,7 +6219,7 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
     assert.equal(rt.getPermCallCount(), 1);
     assert.equal(rt.api.getState().permissionState, 'idle', '起動時 denied でも idle を維持して操作フォールバック');
     assert.equal(rt.api.getState().permissionAttempted, false);
-    assert.equal(rt.storageMap.has(ui.GYRO_GRANTED_STORAGE_KEY), false, 'denied で許可履歴を削除');
+    assert.equal(rt.storageMap.has(GYRO_STORAGE_KEY), false, 'denied で許可履歴を削除');
     assert.deepEqual(rt.toasts, []);
 
     rt.api.requestGyroTiltPermission();
@@ -6469,7 +6302,7 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
     await Promise.resolve();
     assert.equal(rt.getPermCallCount(), 1);
     assert.equal(rt.api.getState().listenerActive, true);
-    assert.equal(rt.storageMap.get(ui.GYRO_GRANTED_STORAGE_KEY), '1');
+    assert.equal(rt.storageMap.get(GYRO_STORAGE_KEY), '1');
   }
   {
     // 過去許可履歴がある状態で denied になったら許可履歴をクリアする
@@ -6484,7 +6317,23 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
     await Promise.resolve();
     assert.equal(rt.getPermCallCount(), 1);
     assert.equal(rt.api.getState().permissionState, 'denied');
-    assert.equal(rt.storageMap.has(ui.GYRO_GRANTED_STORAGE_KEY), false, 'denied 時は許可履歴を削除して次回無関係タップでの再表示を防ぐ');
+    assert.equal(rt.storageMap.has(GYRO_STORAGE_KEY), false, 'denied 時は許可履歴を削除して次回無関係タップでの再表示を防ぐ');
+  }
+  {
+    // 9b. 共有端末（storageEnabled: false）では localStorage へ一切読み書きしない
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'ios',
+      storedGyroGrant: true,
+      storageEnabled: false,
+      onRequestPermission: () => Promise.resolve('denied'),
+    });
+    rt.api.autoEnableGyroTilt();
+    assert.equal(rt.api.getState().storedGrant, false, '共有端末は既存履歴を読まない');
+    assert.equal(rt.api.getState().storedGestureAttached, false);
+    rt.api.requestGyroTiltPermission();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(rt.storageMap.get(GYRO_STORAGE_KEY), '1', '共有端末は localStorage を削除・書き換えしない');
   }
 });
 
@@ -6500,11 +6349,12 @@ test('ジャイロ起動自動有効化＆案Aトリガー拡張 静的契約: �
     assert.match(html, /if \(btn\.dataset\.practiceGrade\) \{\s*(?:\/\/[^\n]*\n\s*)?requestGyroTiltPermission\(\);/);
     assert.match(html, /if \(btn\.id === 'btn-res-retry'\) \{ requestGyroTiltPermission\(\); closeAllSheets\(\); startPractice\(null, false\); return; \}/);
     assert.match(html, /if \(btn\.id === 'btn-res-next'\) \{\s*requestGyroTiltPermission\(\);/);
-    // 3. 過去許可履歴フックで #btn-tilt-perm-retry を除外
-    assert.match(html, /target\.closest\('#btn-tilt-perm-retry'\)/);
-    // 4. 許可履歴キーは端末ローカルのみ（クラウド同期の store.prefs へ入れない）
-    assert.match(html, /const GYRO_GRANTED_STORAGE_KEY = 'app19_gyro_granted_v1';/);
+    // 4. 許可履歴キーは端末ローカルのみ＋共有端末は storageEnabled: !isSharedDevice で完全隔離
+    assert.match(html, /storageEnabled:\s*!isSharedDevice,\s*\n\s*storageKey:\s*'app19_gyro_granted_v1',/);
   }
+  // 3. 過去許可履歴フックで #btn-tilt-perm-retry を除外（共通ホスト optional/gyro-bridge.js）
+  assert.match(BUILT_HTML, /retryButtonSelector = typeof cfg\.retryButtonSelector === 'string' \? cfg\.retryButtonSelector : '#btn-tilt-perm-retry';/);
+  assert.match(BUILT_HTML, /target\.closest\(retryButtonSelector\)/);
 });
 
 test('待機時ボタン上下分離＆設定シート＆プレイ中バー整理: DOM構造・排他非表示・排他開閉・__appTest互換の静的契約', () => {
@@ -6628,12 +6478,495 @@ test('紙テクスチャ 4096/25.2 拡張＆2048/12.6 自動フォールバッ�
   assert.match(props, /float inTapeY = smoothstep\(0\.001, 0\.004, vUv\.y\) \* smoothstep\(0\.999, 0\.996, vUv\.y\);/);
 
   // 4. template.html / index.html 側の上端安全クリップと MAX_TEXTURE_SIZE 自動判定配線
+  assert.match(BUILT_HTML, /gl\.getParameter\(gl\.MAX_TEXTURE_SIZE\)/);
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /gl\.getParameter\(gl\.MAX_TEXTURE_SIZE\)/);
+    assert.match(html, /applyPaperTexConfig\(resolvePaperTexConfig\(info\.maxTextureSize\)\)/);
     assert.match(html, /app_set_paper_config/);
     assert.match(html, /paperCtx\.rect\(0, 6, w, h - 12\);\s*\n\s*paperCtx\.clip\(\);/);
   }
 });
+
+test('Phase 2 共通ホスト基盤移行契約: 画質リセット導線・学習キャッシュ共有端末隔離・app_apply_view_config・bakeStagesAsync・--opt 2', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // 画質リセット導線（#diag ボタン行＋#sheet-settings その他セクション、待機バーは無変更）
+    assert.match(html, /id="btn-perf-reset"/);
+    assert.match(html, /id="btn-settings-perf-reset"/);
+    const diagIdx = html.indexOf('id="btn-diag"');
+    const settingsResetIdx = html.indexOf('id="btn-settings-perf-reset"');
+    assert.ok(diagIdx > 0 && settingsResetIdx > diagIdx, '#btn-settings-perf-reset は #btn-diag の下に配置される');
+    assert.match(html, /const PERF_STORAGE_KEY = 'gakusyu-app19-perf-v1';/);
+    assert.match(html, /storageEnabled:\s*!isSharedDevice,\s*\n\s*storageKey:\s*PERF_STORAGE_KEY,/);
+    assert.match(html, /wasmExports\.app_apply_view_config\(appHandle, rw, rh, w, h, qualityTier\)/);
+    assert.match(html, /hostWebgl\.bakeStagesAsync\(3,\s*\(step\) => \{\s*wasmExports\.app_bake\(appHandle, step\);\s*\}\)/);
+  }
+  // ビルド済み HTML に Blood3DHost プレースホルダが残らず、5 モジュールが展開済みであること
+  assert.doesNotMatch(BUILT_HTML, /__BLOOD3D_HOST_JS__/);
+  assert.match(BUILT_HTML, /Blood3DHost\.drs/);
+  assert.match(BUILT_HTML, /Blood3DHost\.webgl/);
+  assert.match(BUILT_HTML, /Blood3DHost\.audio/);
+  assert.match(BUILT_HTML, /Blood3DHost\.diag/);
+  assert.match(BUILT_HTML, /Blood3DHost\.gyro/);
+  // build_single.sh が --opt 2 と bundle_single_html を使用していること
+  const buildSh = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'tools', 'build_single.sh'), 'utf8');
+  assert.match(buildSh, /--opt 2/);
+  assert.doesNotMatch(buildSh, /--opt z/);
+  assert.match(buildSh, /bundle_single_html/);
+});
+
+// ===== バックスペース長押し連続削除（3D BS キー＋物理 Backspace）回帰テスト =====
+
+function createBsRepeatHarness(initialText = 'ABCD', opts = {}) {
+  const block = extractBetween(
+    TEMPLATE_HTML,
+    '// TESTABLE-APP19-BS-REPEAT-START',
+    '// TESTABLE-APP19-BS-REPEAT-END',
+  );
+  let nowMs = typeof opts.initialNow === 'number' ? opts.initialNow : 1000;
+  let nextTimerId = 1;
+  const timers = new Map();
+
+  function fakeSetTimeout(fn, ms) {
+    const id = nextTimerId++;
+    timers.set(id, { id, fn, at: nowMs + ms, interval: null });
+    return id;
+  }
+  function fakeClearTimeout(id) {
+    timers.delete(id);
+  }
+  function fakeSetInterval(fn, ms) {
+    const id = nextTimerId++;
+    timers.set(id, { id, fn, at: nowMs + ms, interval: ms });
+    return id;
+  }
+  function fakeClearInterval(id) {
+    timers.delete(id);
+  }
+  function advanceTime(deltaMs) {
+    const target = nowMs + deltaMs;
+    while (true) {
+      let earliest = null;
+      for (const t of timers.values()) {
+        if (t.at <= target && (!earliest || t.at < earliest.at || (t.at === earliest.at && t.id < earliest.id))) {
+          earliest = t;
+        }
+      }
+      if (!earliest) break;
+      nowMs = earliest.at;
+      if (earliest.interval !== null) {
+        earliest.at = nowMs + earliest.interval;
+      } else {
+        timers.delete(earliest.id);
+      }
+      earliest.fn();
+    }
+    nowMs = target;
+  }
+
+  let buffer = String(initialText);
+  let blocked = !!opts.blocked;
+  let wasmReady = opts.wasmReady !== false;
+  let heldState = false;
+  const events = [];
+  const capturedIds = [];
+  const releasedCaptureIds = [];
+  let wakeCount = 0;
+
+  const ctx = vm.createContext({
+    Number,
+    Math,
+    Infinity,
+    performance: { now: () => nowMs },
+  });
+  vm.runInContext(
+    block + '\nglobalThis.__bs = { KEY_BS_IDX, BS_REPEAT_DELAY_MS, BS_REPEAT_INTERVAL_MS, BS_KEY_REPEAT_MIN_MS, shouldIgnoreCanvasPointerDown, createBsRepeatController };',
+    ctx,
+  );
+
+  const ctrl = ctx.__bs.createBsRepeatController({
+    now: () => nowMs,
+    setTimeout: fakeSetTimeout,
+    clearTimeout: fakeClearTimeout,
+    setInterval: fakeSetInterval,
+    clearInterval: fakeClearInterval,
+    getBufferLength: () => buffer.length,
+    isBlocked: () => blocked,
+    isWasmReady: () => wasmReady,
+    pressHeld: () => {
+      heldState = true;
+      buffer = buffer.slice(0, -1);
+      events.push({ type: 'pressHeld', at: nowMs, buffer });
+    },
+    releaseHeld: () => {
+      heldState = false;
+      events.push({ type: 'releaseHeld', at: nowMs, buffer });
+    },
+    fireRepeatKey: () => {
+      buffer = buffer.slice(0, -1);
+      events.push({ type: 'fireRepeat', at: nowMs, buffer });
+    },
+    fireSingleKey: () => {
+      buffer = buffer.slice(0, -1);
+      events.push({ type: 'fireSingle', at: nowMs, buffer });
+    },
+    onWake: () => {
+      wakeCount++;
+    },
+    onCapture: (pid) => { capturedIds.push(pid); },
+    onReleaseCapture: (pid) => { releasedCaptureIds.push(pid); },
+  });
+
+  return {
+    consts: ctx.__bs,
+    ctrl,
+    advanceTime,
+    getBuffer: () => buffer,
+    setBuffer: (v) => { buffer = String(v); },
+    setBlocked: (v) => { blocked = !!v; },
+    setWasmReady: (v) => { wasmReady = !!v; },
+    isHeld: () => heldState,
+    getEvents: () => events,
+    getWakeCount: () => wakeCount,
+    getTimerCount: () => timers.size,
+    capturedIds,
+    releasedCaptureIds,
+  };
+}
+
+test('BS 長押し連続削除 (3D BS): 初回単発→380ms待機→85ms間隔で連続削除し、空で自動停止＆キー解放（二重発火なし）', () => {
+  const h = createBsRepeatHarness('ABCD');
+  assert.equal(h.consts.KEY_BS_IDX, 19);
+  assert.equal(h.consts.BS_REPEAT_DELAY_MS, 380);
+  assert.equal(h.consts.BS_REPEAT_INTERVAL_MS, 85);
+  assert.equal(h.consts.BS_KEY_REPEAT_MIN_MS, 70);
+
+  // 1. 初回押下で厳密に 1 文字のみ削除（二重発火なし）＆押し込み保持開始
+  assert.equal(h.ctrl.isActive(), false);
+  assert.equal(h.ctrl.startPointer(7), true);
+  assert.equal(h.ctrl.isActive(), true);
+  assert.equal(h.getBuffer(), 'ABC');
+  assert.equal(h.isHeld(), true);
+  assert.equal(h.getEvents().length, 1);
+  assert.equal(h.getEvents()[0].type, 'pressHeld');
+  assert.deepEqual(h.capturedIds, [7]);
+
+  // 2. 379ms まではリピート発火しない
+  h.advanceTime(379);
+  assert.equal(h.getBuffer(), 'ABC');
+  assert.equal(h.getEvents().length, 1);
+
+  // 3. 380ms で 2 文字目が削除され、85ms 間隔リピートに入る
+  h.advanceTime(1);
+  assert.equal(h.getBuffer(), 'AB');
+  assert.equal(h.getEvents().length, 2);
+  assert.equal(h.getEvents()[1].type, 'fireRepeat');
+
+  // 4. +84ms ではまだ発火せず、+85ms で 3 文字目が削除される
+  h.advanceTime(84);
+  assert.equal(h.getBuffer(), 'AB');
+  h.advanceTime(1);
+  assert.equal(h.getBuffer(), 'A');
+  assert.equal(h.getEvents().length, 3);
+
+  // 5. さらに +85ms で 4 文字目が削除されて空になり、即自動停止＋キー解放＋タイマー全クリア
+  h.advanceTime(85);
+  assert.equal(h.getBuffer(), '');
+  assert.equal(h.isHeld(), false);
+  assert.equal(h.ctrl.isActive(), false);
+  assert.equal(h.getTimerCount(), 0);
+  assert.deepEqual(h.releasedCaptureIds, [7]);
+  assert.deepEqual(
+    h.getEvents().map((e) => e.type),
+    ['pressHeld', 'fireRepeat', 'fireRepeat', 'fireRepeat', 'releaseHeld'],
+  );
+
+  // 6. 空になった後に時間を進めても一切連打・描画復帰しない
+  const wakeBefore = h.getWakeCount();
+  h.advanceTime(500);
+  assert.equal(h.getEvents().length, 5);
+  assert.equal(h.getWakeCount(), wakeBefore);
+
+  // 7. 初回押下時にすでに空のとき：現行互換の単発空打ち 1 回のみ、連続リピートは開始しない
+  const hEmpty = createBsRepeatHarness('');
+  assert.equal(hEmpty.ctrl.startPointer(9), false);
+  assert.deepEqual(hEmpty.getEvents().map((e) => e.type), ['fireSingle']);
+  assert.equal(hEmpty.isHeld(), false);
+  assert.equal(hEmpty.getTimerCount(), 0);
+  hEmpty.advanceTime(1000);
+  assert.equal(hEmpty.getEvents().length, 1);
+
+  // 8. 残り 1 文字の状態で押したとき：初回 1 文字削除で空になり、リピートを張らず即キー解放
+  const hOne = createBsRepeatHarness('X');
+  assert.equal(hOne.ctrl.startPointer(11), false);
+  assert.equal(hOne.getBuffer(), '');
+  assert.equal(hOne.isHeld(), false);
+  assert.equal(hOne.getTimerCount(), 0);
+  assert.deepEqual(hOne.getEvents().map((e) => e.type), ['pressHeld', 'releaseHeld']);
+});
+
+test('BS 長押し連続削除 (3D BS): pointerup / pointercancel / blur / BS キー外移動 / シート展開で即停止＆キー解放', () => {
+  // 1. pointerup（別 pointerId は無視し、対象 pointerId で即停止＆解放）
+  {
+    const h = createBsRepeatHarness('ABCDEFG');
+    h.ctrl.startPointer(3);
+    h.advanceTime(380); // AB... -> 2文字削除済み ('ABCDE')
+    assert.equal(h.getBuffer(), 'ABCDE');
+    assert.equal(h.ctrl.stopPointer(99), false);
+    assert.equal(h.isHeld(), true);
+    assert.equal(h.ctrl.stopPointer(3), true);
+    assert.equal(h.isHeld(), false);
+    assert.equal(h.getTimerCount(), 0);
+    h.advanceTime(500);
+    assert.equal(h.getBuffer(), 'ABCDE');
+  }
+
+  // 2. pointercancel / lostpointercapture 経路（stopPointer）
+  {
+    const h = createBsRepeatHarness('ABCDEFG');
+    h.ctrl.startPointer(4);
+    h.advanceTime(200);
+    h.ctrl.stopPointer(4);
+    assert.equal(h.isHeld(), false);
+    assert.equal(h.getTimerCount(), 0);
+    h.advanceTime(500);
+    assert.equal(h.getBuffer(), 'ABCDEF');
+  }
+
+  // 3. blur / visibilitychange / pagehide / stopPractice 経路（stopAll）
+  {
+    const h = createBsRepeatHarness('ABCDEFG');
+    h.ctrl.startPointer(5);
+    h.advanceTime(380);
+    assert.equal(h.getBuffer(), 'ABCDE');
+    h.ctrl.stopAll();
+    assert.equal(h.isHeld(), false);
+    assert.equal(h.getTimerCount(), 0);
+    h.advanceTime(500);
+    assert.equal(h.getBuffer(), 'ABCDE');
+  }
+
+  // 4. ポインタが BS キー（19）上にある間は継続、キー外（別キー 18 や -1）へ移動したら即停止＆解放
+  {
+    const h = createBsRepeatHarness('ABCDEFG');
+    h.ctrl.startPointer(6);
+    assert.equal(h.ctrl.isTrackingPointer(6), true);
+    assert.equal(h.ctrl.isTrackingPointer(7), false);
+    assert.equal(h.ctrl.onPointerMove(6, 19), false);
+    assert.equal(h.isHeld(), true);
+    assert.equal(h.ctrl.onPointerMove(7, -1), false); // 別指の移動では止まらない
+    assert.equal(h.isHeld(), true);
+    assert.equal(h.ctrl.onPointerMove(6, 18), true); // L キーへズレた
+    assert.equal(h.isHeld(), false);
+    assert.equal(h.getTimerCount(), 0);
+    h.advanceTime(600);
+    assert.equal(h.getBuffer(), 'ABCDEF');
+  }
+
+  // 5. リピート中にシート展開（isBlocked=true）されたら自動停止＆解放
+  {
+    const h = createBsRepeatHarness('ABCDEFG');
+    h.ctrl.startPointer(8);
+    h.setBlocked(true);
+    h.advanceTime(400);
+    assert.equal(h.isHeld(), false);
+    assert.equal(h.getTimerCount(), 0);
+    assert.equal(h.getBuffer(), 'ABCDEF');
+  }
+});
+
+test('BS 長押し連続削除 (物理キーボード): Backspace のみ 70ms スロットル付きで e.repeat 許可、他キーの e.repeat は無視、blur で解放', () => {
+  const h = createBsRepeatHarness('ABCD');
+
+  // 1. 他キー（文字・Enter・Space）の e.repeat は引き続き無視される
+  for (const key of ['a', 'Enter', ' ', 'z']) {
+    const r = h.ctrl.handlePhysicalKeydown({ key, repeat: true });
+    assert.equal(r.fired, false, `${key} の repeat は発火しない`);
+    assert.equal(r.preventDefault, false);
+  }
+  assert.equal(h.getBuffer(), 'ABCD');
+
+  // 2. 初回 Backspace 押下で 1 文字削除＆押し込み状態保持
+  const first = h.ctrl.handlePhysicalKeydown({ key: 'Backspace', repeat: false });
+  assert.deepEqual(JSON.parse(JSON.stringify(first)), { handled: true, preventDefault: true, fired: true });
+  assert.equal(h.getBuffer(), 'ABC');
+  assert.equal(h.isHeld(), true);
+
+  // 3. 70ms 未満（+50ms）の Backspace repeat はスロットルで抑止
+  h.advanceTime(50);
+  const tooFast = h.ctrl.handlePhysicalKeydown({ key: 'Backspace', repeat: true });
+  assert.equal(tooFast.fired, false);
+  assert.equal(tooFast.preventDefault, true);
+  assert.equal(h.getBuffer(), 'ABC');
+
+  // 4. 70ms 到達（さらに +20ms）で Backspace repeat が発火
+  h.advanceTime(20);
+  const rep1 = h.ctrl.handlePhysicalKeydown({ key: 'Backspace', repeat: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(rep1)), { handled: true, preventDefault: true, fired: true });
+  assert.equal(h.getBuffer(), 'AB');
+
+  // 5. さらに 70ms ごとに連続削除し、空になったら repeat を弾く
+  h.advanceTime(70);
+  assert.equal(h.ctrl.handlePhysicalKeydown({ key: 'Backspace', repeat: true }).fired, true);
+  assert.equal(h.getBuffer(), 'A');
+  h.advanceTime(70);
+  assert.equal(h.ctrl.handlePhysicalKeydown({ key: 'Backspace', repeat: true }).fired, true);
+  assert.equal(h.getBuffer(), '');
+  h.advanceTime(100);
+  const whenEmpty = h.ctrl.handlePhysicalKeydown({ key: 'Backspace', repeat: true });
+  assert.equal(whenEmpty.fired, false);
+  assert.equal(whenEmpty.preventDefault, false);
+
+  // 6. シート展開中（blocked=true）は Backspace repeat も弾く
+  h.setBuffer('XY');
+  h.setBlocked(true);
+  h.advanceTime(100);
+  assert.equal(h.ctrl.handlePhysicalKeydown({ key: 'Backspace', repeat: true }).fired, false);
+  assert.equal(h.getBuffer(), 'XY');
+
+  // 7. blur / visibilitychange / pagehide 相当（stopAll）で物理 Backspace 押し込み状態も解放される
+  assert.equal(h.isHeld(), true);
+  h.ctrl.stopAll();
+  assert.equal(h.isHeld(), false);
+
+  // 8. 通常の keyup 経路（handlePhysicalBackspaceUp）でも解放される
+  h.setBlocked(false);
+  h.ctrl.handlePhysicalKeydown({ key: 'Backspace', repeat: false });
+  assert.equal(h.isHeld(), true);
+  h.ctrl.handlePhysicalBackspaceUp();
+  assert.equal(h.isHeld(), false);
+});
+
+test('BS 長押し連続削除 static contract (template.html): 構文正当性・二重発火防止・全停止トリガー配線', () => {
+  // テンプレート内スクリプト全体の構文検証（__WORD_ID_MIGRATION__ と __BLOOD3D_HOST_JS__ をダミー置換）
+  const tmplScript = extractInlineScript(TEMPLATE_HTML)
+    .replace(/__WORD_ID_MIGRATION__/g, '{}')
+    .replace(/__BLOOD3D_HOST_JS__/g, '')
+    .replace(/__GYMNOPEDIE_JS__/g, '');
+  assert.doesNotThrow(() => new vm.Script(tmplScript), 'template.html インラインスクリプト構文チェック');
+
+  // 定数とコントローラ定義
+  assert.match(TEMPLATE_HTML, /const KEY_BS_IDX = 19;/);
+  assert.match(TEMPLATE_HTML, /const BS_REPEAT_DELAY_MS = 380;/);
+  assert.match(TEMPLATE_HTML, /const BS_REPEAT_INTERVAL_MS = 85;/);
+  assert.match(TEMPLATE_HTML, /const BS_KEY_REPEAT_MIN_MS = 70;/);
+  assert.match(TEMPLATE_HTML, /function createBsRepeatController\(deps\)/);
+
+  // pointerdown は BS キー時に startPointer して return し、app_pointer(1) との二重発火を防ぐ（かつ wakeLoop(true) 不使用）
+  const downBody = /canvas\.addEventListener\('pointerdown', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(TEMPLATE_HTML);
+  assert.ok(downBody, 'canvas pointerdown ハンドラ');
+  assert.match(downBody[1], /if \(hitNow === KEY_BS_IDX\) \{\s*bsRepeat\.startPointer\(e\.pointerId\);\s*return;\s*\}/);
+  assert.match(downBody[1], /if \(hitKey === KEY_BS_IDX\) \{\s*bsRepeat\.startPointer\(e\.pointerId\);\s*return;\s*\}/);
+  assert.doesNotMatch(downBody[1], /wakeLoop\(true\)/);
+
+  // pointermove はタッチ含む追跡中 pointerId の座標を評価し、キー外移動で即停止する
+  const moveBody = /canvas\.addEventListener\('pointermove', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(TEMPLATE_HTML);
+  assert.ok(moveBody, 'canvas pointermove ハンドラ');
+  assert.match(moveBody[1], /bsRepeat\.isTrackingPointer\(e\.pointerId\)/);
+  assert.match(moveBody[1], /bsRepeat\.onPointerMove\(e\.pointerId, hoverKey\)/);
+
+  // 既存 pointerup リスナを壊さず、別リスナで全終了イベントを捕捉
+  assert.match(TEMPLATE_HTML, /canvas\.addEventListener\('pointerup', \(e\) => \{ finishZoomDeskTap\(e, false\); finishPeekDrag\(e, false\); finishPaperDrag\(e, false\); \}\);/);
+  assert.match(TEMPLATE_HTML, /canvas\.addEventListener\('pointerup', \(e\) => \{ bsRepeat\.stopPointer\(e\.pointerId\); \}\);/);
+  assert.match(TEMPLATE_HTML, /canvas\.addEventListener\('pointercancel', \(e\) => \{ bsRepeat\.stopPointer\(e\.pointerId\); \}\);/);
+  assert.match(TEMPLATE_HTML, /canvas\.addEventListener\('lostpointercapture', \(e\) => \{ bsRepeat\.stopPointer\(e\.pointerId\); \}\);/);
+  assert.match(TEMPLATE_HTML, /window\.addEventListener\('pointerup', \(e\) => \{ bsRepeat\.stopPointer\(e\.pointerId\); \}\);/);
+  assert.match(TEMPLATE_HTML, /window\.addEventListener\('pointercancel', \(e\) => \{ bsRepeat\.stopPointer\(e\.pointerId\); \}\);/);
+
+  // blur / pagehide / visibilitychange(hidden) / 状態遷移時の全停止
+  assert.match(TEMPLATE_HTML, /window\.addEventListener\('blur', \(\) => \{\s*stopBsRepeat\(\);\s*\}\);/);
+  assert.match(TEMPLATE_HTML, /window\.addEventListener\('pagehide', \(\) => \{\s*stopBsRepeat\(\);/);
+  assert.match(TEMPLATE_HTML, /if \(document\.hidden\) \{\s*stopBsRepeat\(\);/);
+  assert.match(TEMPLATE_HTML, /function stopPractice\(\) \{\s*if \(typeof stopBsRepeat === 'function'\) stopBsRepeat\(\);/);
+  assert.match(TEMPLATE_HTML, /function advancePrompt\(isSkip\) \{\s*if \(typeof stopBsRepeat === 'function'\) stopBsRepeat\(\);/);
+  assert.match(TEMPLATE_HTML, /function finishSession\(\) \{\s*quiz\.finished = true;\s*if \(typeof stopBsRepeat === 'function'\) stopBsRepeat\(\);/);
+  assert.match(TEMPLATE_HTML, /function closeAllSheets\(\) \{[\s\S]*?resetPeekTilt\(\);\s*if \(typeof stopBsRepeat === 'function'\) stopBsRepeat\(\);/);
+
+  // 物理キーボード keydown は repeat 時に Backspace のみ許可し、keyup でも Backspace 解放
+  const keydownBody = /window\.addEventListener\('keydown', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(TEMPLATE_HTML);
+  assert.ok(keydownBody, 'window keydown ハンドラ');
+  assert.match(keydownBody[1], /if \(e\.repeat\) \{\s*if \(e\.key !== 'Backspace'\) return;/);
+  assert.match(keydownBody[1], /anySheetOpen\(\) \|\| tag === 'INPUT' \|\| tag === 'TEXTAREA'/);
+  assert.match(keydownBody[1], /bsRepeat\.handlePhysicalKeydown\(e\)/);
+  const keyupBody = /window\.addEventListener\('keyup', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(TEMPLATE_HTML);
+  assert.ok(keyupBody, 'window keyup ハンドラ');
+  assert.match(keyupBody[1], /if \(k === 'Backspace'\) \{\s*bsRepeat\.handlePhysicalBackspaceUp\(\);\s*return;\s*\}/);
+});
+
+test('3D キー長押しコンテキストメニュー抑止・右クリックガード・CSS・音声解禁非干渉の検証', () => {
+  // 1. 動的検証: shouldIgnoreCanvasPointerDown（マウス右/中ボタンのみ無視、左ボタン・タッチ・ペンは許可）
+  const h = createBsRepeatHarness('ABCDE');
+  const ignoreDown = h.consts.shouldIgnoreCanvasPointerDown;
+  assert.equal(ignoreDown({ pointerType: 'mouse', button: 2 }), true, 'マウス右クリックは無視');
+  assert.equal(ignoreDown({ pointerType: 'mouse', button: 1 }), true, 'マウス中クリックは無視');
+  assert.equal(ignoreDown({ pointerType: 'mouse', button: 0 }), false, 'マウス左クリックは許可');
+  assert.equal(ignoreDown({ pointerType: 'mouse' }), false, 'button 未設定の合成イベントは許可');
+  assert.equal(ignoreDown({ pointerType: 'touch', button: 0 }), false, 'タッチは許可');
+  assert.equal(ignoreDown({ pointerType: 'touch', button: 2 }), false, 'タッチは button 値に関わらず許可');
+  assert.equal(ignoreDown({ pointerType: 'pen', button: 0 }), false, 'ペンは許可');
+
+  // 2. 動的検証: bsRepeat.isActive() の遷移（window contextmenu 条件抑止の根拠）
+  assert.equal(h.ctrl.isActive(), false, '通常時は isActive=false（シート内入力欄の右クリックを邪魔しない）');
+  h.ctrl.startPointer(21);
+  assert.equal(h.ctrl.isActive(), true, '3D BS 長押し中は isActive=true');
+  h.ctrl.onPointerMove(21, -1);
+  assert.equal(h.ctrl.isActive(), false, 'BS キー外へズレたら即 isActive=false');
+  h.ctrl.startPointer(22);
+  assert.equal(h.ctrl.isActive(), true);
+  h.ctrl.stopAll();
+  assert.equal(h.ctrl.isActive(), false, 'stopAll 後は isActive=false');
+  // 物理 Backspace のみ押下中は 3D ポインタ長押しではないため isActive=false
+  h.ctrl.handlePhysicalKeydown({ key: 'Backspace', repeat: false });
+  assert.equal(h.ctrl.isActive(), false);
+  h.ctrl.handlePhysicalBackspaceUp();
+
+  // 3. template.html とビルド済み index.html の BS リピートブロック一致
+  assert.equal(
+    extractBetween(BUILT_HTML, '// TESTABLE-APP19-BS-REPEAT-START', '// TESTABLE-APP19-BS-REPEAT-END'),
+    extractBetween(TEMPLATE_HTML, '// TESTABLE-APP19-BS-REPEAT-START', '// TESTABLE-APP19-BS-REPEAT-END'),
+  );
+
+  // 4. 静的契約: template.html / built index.html の両方で CSS・イベント抑止・音声解禁経路を確認
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    const glCss = /#gl\s*\{([^}]+)\}/.exec(html);
+    assert.ok(glCss, '#gl CSS ルールが存在');
+    assert.match(glCss[1], /touch-action:\s*none;/);
+    assert.match(glCss[1], /user-select:\s*none;/);
+    assert.match(glCss[1], /-webkit-user-select:\s*none;/);
+    assert.match(glCss[1], /-webkit-touch-callout:\s*none;/);
+    assert.match(glCss[1], /-webkit-tap-highlight-color:\s*transparent;/);
+
+    // html, body へ -webkit-touch-callout: none を付けて .sheet 内入力欄へ継承させない
+    const bodyCss = /html,\s*body\s*\{([^}]+)\}/.exec(html);
+    assert.ok(bodyCss, 'html, body CSS ルールが存在');
+    assert.doesNotMatch(bodyCss[1], /-webkit-touch-callout:\s*none/);
+
+    // canvas 常時抑止（contextmenu / selectstart / dragstart）と条件付き touchstart・window contextmenu
+    assert.match(html, /canvas\.addEventListener\('contextmenu', \(e\) => \{ e\.preventDefault\(\); \}\);/);
+    assert.match(html, /canvas\.addEventListener\('selectstart', \(e\) => \{ e\.preventDefault\(\); \}\);/);
+    assert.match(html, /canvas\.addEventListener\('dragstart', \(e\) => \{ e\.preventDefault\(\); \}\);/);
+    assert.match(
+      html,
+      /canvas\.addEventListener\('touchstart', \(e\) => \{\s*if \(!anySheetOpen\(\) && bsRepeat\.isActive\(\)\) e\.preventDefault\(\);\s*\}, \{ passive: false \}\);/,
+    );
+    assert.match(
+      html,
+      /window\.addEventListener\('contextmenu', \(e\) => \{\s*if \(bsRepeat\.isActive\(\)\) e\.preventDefault\(\);\s*\}\);/,
+    );
+
+    // canvas pointerdown 先頭にマウス右/中クリックガード
+    const downBody = /canvas\.addEventListener\('pointerdown', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(html);
+    assert.ok(downBody, 'canvas pointerdown ハンドラ');
+    assert.match(downBody[1], /^\s*if \(shouldIgnoreCanvasPointerDown\(e\)\) return;/);
+    assert.doesNotMatch(downBody[1], /wakeLoop\(true\)/);
+
+    // 既存の iPadOS Safari 音声解禁・ジャイロ許可経路が維持されていること
+    assert.match(html, /canvas\.addEventListener\('pointerup', ensureAudioIfNeeded\);/);
+    assert.match(html, /canvas\.addEventListener\('touchend', ensureAudioIfNeeded, \{ passive: true \}\);/);
+    assert.match(html, /canvas\.addEventListener\('click', ensureAudioIfNeeded\);/);
+    assert.match(html, /canvas\.addEventListener\('touchend', onCanvasGyroGesture, \{ passive: true \}\);/);
+    assert.match(html, /canvas\.addEventListener\('click', onCanvasGyroGesture\);/);
+  }
+});
+
 
 
 
