@@ -1790,30 +1790,77 @@ window.APP17_V2_RADICALS['秋虫'] = `
   <circle cx="112" cy="52" r="4.2" fill="#3a332c"/>
 </g>`;
 
-/* 翟（テキ・長い尾のキジ）: 小篆「翟」の骨格（冠羽と長い尾羽を持つキジ）に一致 */
+/* 翟（テキ・長い尾のキジ）: 甲骨文「翟」および現代漢字「曜（日＋羽＋隹）」の骨格（上＝V字に開く2枚の羽根＋下＝左向きに立つ長い尾のキジ）に一致。
+ * 「曜」描画時は w:120, h:188（preserveAspectRatio:none、横0.60倍・縦0.94倍）で縦長に拡大されるため、
+ * 200x200座標系内で横幅を広め（sx/sy≒1.57）に補正し、表示時に上下とも自然な1:1付近の比率と均一な線幅になるよう配置する。 */
 window.APP17_V2_RADICALS['翟'] = `
 <g stroke-linecap="round" stroke-linejoin="round">
-  <!-- 長く優美な尾羽（右下へ大きく伸びる） -->
-  <path d="M 114 108 C 138 124 162 146 182 174 C 164 164 142 152 122 138 C 110 130 104 120 104 112 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.8"/>
-  <path d="M 122 118 C 142 132 160 148 174 164" fill="none" stroke="#9e6d43" stroke-width="3"/>
-  <path d="M 136 124 L 130 136 M 150 136 L 144 148 M 162 148 L 156 158" fill="none" stroke="#6b4527" stroke-width="2.6"/>
-  <!-- 脚（二本） -->
-  <path d="M 86 144 L 84 176 M 84 176 L 72 182 M 84 176 L 94 182" fill="none" stroke="#3a332c" stroke-width="5"/>
-  <path d="M 106 144 L 108 176 M 108 176 L 98 182 M 108 176 L 120 182" fill="none" stroke="#3a332c" stroke-width="5"/>
-  <!-- 胴体（丸みのある胸と翼） -->
-  <path d="M 70 68 C 56 84 54 112 68 132 C 80 148 106 152 124 136 C 136 124 138 102 124 88 C 112 76 96 74 86 66 Z" fill="#68a365" stroke="#3a332c" stroke-width="5"/>
-  <path d="M 66 96 C 64 112 70 126 82 136" fill="none" stroke="#b5dcb0" stroke-width="3.6"/>
-  <!-- 重なる翼の羽 -->
-  <path d="M 80 86 C 96 84 118 92 130 108 C 118 124 96 128 80 118 C 72 110 72 94 80 86 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.4"/>
-  <path d="M 86 96 C 98 96 110 100 120 108 M 86 108 C 98 108 108 112 116 116" fill="none" stroke="#d4ab82" stroke-width="3"/>
-  <!-- 首と頭（深い緑） -->
-  <path d="M 68 74 C 66 56 68 38 80 30 C 92 24 104 32 104 46 C 104 58 96 68 92 78 Z" fill="#3f7340" stroke="#3a332c" stroke-width="4.8"/>
-  <!-- 冠羽（頭に立つ羽根） -->
-  <path d="M 92 30 C 100 20 112 16 122 18 C 116 26 106 32 96 36 Z" fill="#e36846" stroke="#3a332c" stroke-width="3.8"/>
-  <!-- くちばしと目の周り -->
-  <path d="M 70 42 L 48 48 L 70 54 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.2"/>
-  <ellipse cx="80" cy="44" rx="8" ry="5.5" fill="#e36846" stroke="#3a332c" stroke-width="2.6"/>
-  <circle cx="79" cy="44" r="2.5" fill="#3a332c"/>
+  <!-- 下半分: 左向きに立つ長い尾のキジ（隹＝鳥に対応・くちばし・冠羽・胴・2本の脚・右下へ伸びる尾羽） -->
+  <g transform="translate(22 98) scale(1.12 0.59) translate(-48 -16)">
+    <!-- 長く優美な尾羽（右下へ大きく伸びる） -->
+    <path d="M 114 108 C 138 124 162 146 182 174 C 164 164 142 152 122 138 C 110 130 104 120 104 112 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.4"/>
+    <path d="M 122 118 C 142 132 160 148 174 164" fill="none" stroke="#9e6d43" stroke-width="2.8"/>
+    <path d="M 136 124 L 130 136 M 150 136 L 144 148 M 162 148 L 156 158" fill="none" stroke="#6b4527" stroke-width="2.5"/>
+    <!-- 脚（二本） -->
+    <path d="M 86 144 L 84 176 M 84 176 L 72 182 M 84 176 L 94 182" fill="none" stroke="#3a332c" stroke-width="4.6"/>
+    <path d="M 106 144 L 108 176 M 108 176 L 98 182 M 108 176 L 120 182" fill="none" stroke="#3a332c" stroke-width="4.6"/>
+    <!-- 胴体（丸みのある胸と翼） -->
+    <path d="M 70 68 C 56 84 54 112 68 132 C 80 148 106 152 124 136 C 136 124 138 102 124 88 C 112 76 96 74 86 66 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.6"/>
+    <path d="M 66 96 C 64 112 70 126 82 136" fill="none" stroke="#b5dcb0" stroke-width="3.4"/>
+    <!-- 重なる翼の羽 -->
+    <path d="M 80 86 C 96 84 118 92 130 108 C 118 124 96 128 80 118 C 72 110 72 94 80 86 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.2"/>
+    <path d="M 86 96 C 98 96 110 100 120 108 M 86 108 C 98 108 108 112 116 116" fill="none" stroke="#d4ab82" stroke-width="2.8"/>
+    <!-- 首と頭（深い緑） -->
+    <path d="M 68 74 C 66 56 68 38 80 30 C 92 24 104 32 104 46 C 104 58 96 68 92 78 Z" fill="#3f7340" stroke="#3a332c" stroke-width="4.4"/>
+    <!-- 冠羽（頭に立つ羽根） -->
+    <path d="M 92 30 C 100 20 112 16 122 18 C 116 26 106 32 96 36 Z" fill="#e36846" stroke="#3a332c" stroke-width="3.6"/>
+    <!-- くちばしと目の周り -->
+    <path d="M 70 42 L 48 48 L 70 54 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4"/>
+    <ellipse cx="80" cy="44" rx="8" ry="5.5" fill="#e36846" stroke="#3a332c" stroke-width="2.5"/>
+    <circle cx="79" cy="44" r="2.5" fill="#3a332c"/>
+  </g>
+  <!-- 上半分: 2枚の羽根（小2「羽」イラストを流用し、甲骨文「翟」の上部シルエットに合わせてややV字に開く） -->
+  <!-- 右の羽根（奥・和紙白と淡い金茶の風切羽） -->
+  <g transform="translate(114 78) scale(1 0.638) rotate(24) translate(-122 -148)">
+    <!-- 羽柄（クイル） -->
+    <path d="M 122 148 C 124 160 128 170 132 178" fill="none" stroke="#3a332c" stroke-width="6.4"/>
+    <path d="M 122 148 C 124 160 128 170 132 178" fill="none" stroke="#fff6e8" stroke-width="2.8"/>
+    <!-- 右の羽弁（羽枝の切れ込みつき） -->
+    <path d="M 120 148 C 108 134 102 114 102 90 C 103 78 106 66 110 56 L 105 52 C 111 40 120 28 132 24 C 139 22 144 26 145 34 C 146 46 144 62 140 76 L 145 81 C 142 98 137 116 130 134 C 127 141 124 146 120 148 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="4.4"/>
+    <!-- 右の羽弁の淡い陰影 -->
+    <path d="M 132 28 C 139 30 142 44 139 66 C 136 90 130 116 122 140 C 128 122 132 96 132 68 C 132 48 132 36 132 28 Z" fill="#fae39e" opacity="0.65"/>
+    <!-- 右の羽軸 -->
+    <path d="M 132 32 C 128 60 124 96 122 148" fill="none" stroke="#3a332c" stroke-width="5.2"/>
+    <path d="M 132 32 C 128 60 124 96 122 148" fill="none" stroke="#fff6e8" stroke-width="2.6"/>
+    <!-- 右の羽枝の細やかな筋 -->
+    <path d="M 129 44 C 122 44 114 48 108 54" fill="none" stroke="#b58524" stroke-width="2.6"/>
+    <path d="M 127 64 C 119 64 111 68 105 74" fill="none" stroke="#b58524" stroke-width="2.6"/>
+    <path d="M 125 84 C 117 85 110 89 104 95" fill="none" stroke="#b58524" stroke-width="2.6"/>
+    <path d="M 124 104 C 117 105 111 110 106 116" fill="none" stroke="#b58524" stroke-width="2.6"/>
+    <path d="M 123 122 C 118 124 114 128 111 134" fill="none" stroke="#b58524" stroke-width="2.6"/>
+    <path d="M 130 56 C 134 54 138 54 142 56 M 128 80 C 133 78 137 78 141 80 M 126 104 C 130 102 134 102 137 105" fill="none" stroke="#d4ab82" stroke-width="2.4"/>
+  </g>
+  <!-- 左の羽根（手前・淡い空色と和紙白の軽やかな風切羽） -->
+  <g transform="translate(88 79) scale(1 0.638) rotate(-30) translate(-88 -152)">
+    <!-- 羽柄（クイル）と付け根の綿羽 -->
+    <path d="M 88 152 C 88 163 90 172 93 179" fill="none" stroke="#3a332c" stroke-width="6.2"/>
+    <path d="M 88 152 C 88 163 90 172 93 179" fill="none" stroke="#fff6e8" stroke-width="2.6"/>
+    <path d="M 87 154 C 80 155 75 159 73 165 M 90 156 C 95 157 99 161 100 166" fill="none" stroke="#9fc3e0" stroke-width="2.4"/>
+    <!-- 左の羽弁（羽枝の切れ込みつき） -->
+    <path d="M 88 152 C 74 136 66 112 67 86 C 68 74 71 62 76 50 L 71 46 C 78 34 88 26 99 24 C 106 23 111 28 112 37 C 113 50 111 68 107 84 L 112 89 C 109 106 103 124 96 140 C 94 146 91 150 88 152 Z" fill="#e8f5fb" stroke="#3a332c" stroke-width="4.6"/>
+    <!-- 左の羽弁の淡空色陰影 -->
+    <path d="M 98 28 C 86 34 76 52 72 78 C 69 104 75 128 87 146 C 85 120 87 92 92 64 C 95 48 97 36 98 28 Z" fill="#bce2f2" opacity="0.72"/>
+    <!-- 左の羽軸 -->
+    <path d="M 100 32 C 95 62 91 100 88 152" fill="none" stroke="#3a332c" stroke-width="5.2"/>
+    <path d="M 100 32 C 95 62 91 100 88 152" fill="none" stroke="#fff6e8" stroke-width="2.6"/>
+    <!-- 左の羽枝の細やかな筋 -->
+    <path d="M 97 46 C 88 46 80 50 74 56" fill="none" stroke="#5fa8cc" stroke-width="2.8"/>
+    <path d="M 94 66 C 85 66 76 70 70 76" fill="none" stroke="#5fa8cc" stroke-width="2.8"/>
+    <path d="M 92 86 C 83 87 75 91 69 98" fill="none" stroke="#5fa8cc" stroke-width="2.8"/>
+    <path d="M 91 106 C 83 108 77 113 72 120" fill="none" stroke="#5fa8cc" stroke-width="2.8"/>
+    <path d="M 90 126 C 84 128 79 132 76 138" fill="none" stroke="#5fa8cc" stroke-width="2.8"/>
+    <path d="M 98 58 C 102 56 106 56 109 58 M 96 82 C 101 80 105 80 109 82 M 94 106 C 98 104 102 104 105 107" fill="none" stroke="#5fa8cc" stroke-width="2.4"/>
+  </g>
 </g>`;
 
 /* 斗（ト・柄のついたます）: 小篆「斗」の骨格（穀物を量る枡の器＋長い柄）に一致 */
