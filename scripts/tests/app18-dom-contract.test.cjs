@@ -79,7 +79,10 @@ test('html.is-mobile の付与と backdrop-filter 対象セレクタの全無効
     for (const tok of backdropTokens) {
       const expectedSel = ('html.is-mobile ' + tok).replace(/\s+/g, ' ');
       assert.ok(mobileNoneSelectors.has(expectedSel), label + ': missing "html.is-mobile ' + tok + ' { backdrop-filter: none }"');
+      const expectedLowSel = ('html.is-low-tier ' + tok).replace(/\s+/g, ' ');
+      assert.ok(mobileNoneSelectors.has(expectedLowSel), label + ': missing "html.is-low-tier ' + tok + ' { backdrop-filter: none }"');
     }
+    assert.ok(html.includes("document.documentElement.classList.toggle('is-low-tier', isLow)"), label + ': html.is-low-tier toggle');
     assert.ok(/@media\s*\(pointer:\s*coarse\)/.test(extractStyle(html)), label + ': coarse pointer media query kept');
   }
 });
@@ -210,12 +213,61 @@ test('共通ホスト基盤のインライン埋め込みとテンプレート�
     'function isStandaloneMode() {',
     'function setCornerBarVisible(show) {',
     'function handleHostStatus(code, v0, v1, v2) {',
+    'function syncLowTierClass() {',
+    'function createAppDrs(profile) {',
     'function pushQualityToWasm() {',
     'function syncSize(force) {',
+    'function getPerfInfo() {',
     'async function runBench(opts) {',
   ];
   for (const sig of appFns) {
     assert.strictEqual(extractFunction(BUILT, sig), extractFunction(TEMPLATE, sig), 'built function out of sync: ' + sig);
   }
   assert.strictEqual(extractAppTestBlock(BUILT), extractAppTestBlock(TEMPLATE), '__appTest block out of sync');
+});
+
+test('app18 多端末対応配線（detectDeviceProfile / maxDesktopOutPixels / TBDR 深度破棄 / DPR 監視 / URL クエリ / 診断 API / ゼロアロケーション転送）', () => {
+  const requiredInBoth = [
+    "urlParams.get('quality')",
+    "urlParams.get('maxpx')",
+    "urlParams.get('maxPx')",
+    "urlParams.get('shared') === '1'",
+    'const preProfile = hostWebgl.detectDeviceProfile(window, navigator, null, {',
+    "const glPowerPref = (preProfile && preProfile.preferDefaultPower) ? 'default' : 'high-performance';",
+    'acquireWebGL2WithRetry(canvas, { powerPreference: glPowerPref }, 4)',
+    'deviceProfile = hostWebgl.detectDeviceProfile(window, navigator, ctx, {',
+    'maxDesktopOutPixels',
+    'mobileMinDpr: 0.75',
+    'desktopMaxDpr: profMaxDpr',
+    'allowCacheOnDesktop: true',
+    'allowCap30OnDesktop: true',
+    'storageEnabled: !isSharedDevice',
+    'shouldInvalidateCompositeDepth: () => (drs.getState().tier <= 1 || isMobile)',
+    'Math.abs(curDpr - lastSeenDpr) > 0.001',
+    'scheduleResizeSync(false)',
+    'drs.tryIdleStepUp(ts, { waitingMode: true',
+    'window.__app18Perf = { getPerfInfo };',
+    'getPerfInfo() { return getPerfInfo(); }',
+    'maxTextureSize: getDeviceMaxTextureSize()',
+    'isSoftwareRenderer: !!gpu.isSoftwareRenderer',
+    'maxOutPixels: isMobile ? maxMobileOutPixels : maxDesktopOutPixels',
+    "isLowTierClass: document.documentElement.classList.contains('is-low-tier')",
+  ];
+  for (const { label, html } of DOCS) {
+    for (const snippet of requiredInBoth) {
+      assert.ok(html.includes(snippet), label + ': missing multidevice snippet -> ' + snippet);
+    }
+  }
+
+  // ビルド済み HTML には共通ホストの detectDeviceProfile・maxDesktopOutPixels・supportsUniformSrcOffset（ゼロアロケーション gl_floats）が同梱される
+  for (const builtOnly of [
+    'function detectDeviceProfile(',
+    'maxDesktopOutPixels',
+    'supportsUniformSrcOffset',
+    'detectUniformSrcOffsetSupport',
+    'allowCacheOnDesktop',
+    'allowCap30OnDesktop',
+  ]) {
+    assert.ok(BUILT.includes(builtOnly), 'site/app18/index.html: missing bundled host feature -> ' + builtOnly);
+  }
 });

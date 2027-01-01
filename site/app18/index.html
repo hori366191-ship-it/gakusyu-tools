@@ -209,20 +209,29 @@
     #diag { background: rgba(16, 11, 8, .94); }
     #gl-notice, #fs-notice { background: rgba(16, 10, 6, .84); }
   }
-  /* html.is-mobile でも同様に無効化（iPadOS で外付けマウス／トラックパッドを接続して
-     pointer: fine になった場合でも合成負荷の高い backdrop-filter を適用しない） */
+  /* html.is-mobile および html.is-low-tier（T0 / ultra-low）ではライブ3D上の
+     backdrop-filter を無効化して合成負荷を削減（iPadOS 外付けマウス接続時や低性能 PC も含む） */
   html.is-mobile .pill,
   html.is-mobile .best-chip,
   html.is-mobile #diag,
   html.is-mobile #gl-notice,
-  html.is-mobile #fs-notice {
+  html.is-mobile #fs-notice,
+  html.is-low-tier .pill,
+  html.is-low-tier .best-chip,
+  html.is-low-tier #diag,
+  html.is-low-tier #gl-notice,
+  html.is-low-tier #fs-notice {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  html.is-mobile .pill { background: rgba(18, 12, 8, .88); }
-  html.is-mobile .best-chip { background: rgba(24, 14, 7, .90); }
-  html.is-mobile #diag { background: rgba(16, 11, 8, .94); }
-  html.is-mobile #gl-notice, html.is-mobile #fs-notice { background: rgba(16, 10, 6, .84); }
+  html.is-mobile .pill,
+  html.is-low-tier .pill { background: rgba(18, 12, 8, .88); }
+  html.is-mobile .best-chip,
+  html.is-low-tier .best-chip { background: rgba(24, 14, 7, .90); }
+  html.is-mobile #diag,
+  html.is-low-tier #diag { background: rgba(16, 11, 8, .94); }
+  html.is-mobile #gl-notice, html.is-mobile #fs-notice,
+  html.is-low-tier #gl-notice, html.is-low-tier #fs-notice { background: rgba(16, 10, 6, .84); }
 </style>
 </head>
 <body>
@@ -636,6 +645,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     var isMobile = !!cfg.isMobile;
     var storageEnabled = cfg.storageEnabled !== false;
     var allowCacheOnDesktop = !!cfg.allowCacheOnDesktop;
+    var allowCap30OnDesktop = !!cfg.allowCap30OnDesktop;
+    var canUseCap30 = isMobile || allowCap30OnDesktop;
     var storage = (cfg.storage !== undefined)
       ? cfg.storage
       : (typeof localStorage !== 'undefined' ? localStorage : null);
@@ -680,11 +691,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       return -1;
     }
 
-    function resolveDefaultInitialIndex() {
-      if (Number.isFinite(cfg.initialTier)) {
-        var idx = findIndexByTier(cfg.initialTier);
-        if (idx >= 0) return idx;
-      }
+    function resolveDefaultTopIndex() {
       if (isMobile) {
         for (var i = 0; i < tiers.length; i++) {
           if (!tiers[i].desktopOnly) return i;
@@ -693,13 +700,38 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       return 0;
     }
 
-    var initialTierIndex = resolveDefaultInitialIndex();
+    function resolveMaxTierIndex(defaultTop) {
+      if (!Number.isFinite(cfg.maxTier)) return defaultTop;
+      var exact = findIndexByTier(cfg.maxTier);
+      if (exact >= 0) return Math.max(defaultTop, exact);
+      // 降順ティア定義（例: [2, 1, 0]）で maxTier 以下の最上位ティアを選ぶ
+      if (tiers.length > 0 && tiers[0].tier >= tiers[tiers.length - 1].tier) {
+        for (var i = defaultTop; i < tiers.length; i++) {
+          if (tiers[i].tier <= cfg.maxTier) return i;
+        }
+        return tiers.length - 1;
+      }
+      return defaultTop;
+    }
+
+    var defaultTopIndex = resolveDefaultTopIndex();
+    var maxTierIndex = resolveMaxTierIndex(defaultTopIndex);
+
+    function resolveDefaultInitialIndex() {
+      if (Number.isFinite(cfg.initialTier)) {
+        var idx = findIndexByTier(cfg.initialTier);
+        if (idx >= 0) return Math.max(maxTierIndex, idx);
+      }
+      return maxTierIndex;
+    }
+
     var minAutoTierIndex = Number.isFinite(cfg.minAutoTierIndex)
       ? clamp(cfg.minAutoTierIndex | 0, 0, tiers.length - 1)
-      : initialTierIndex;
+      : maxTierIndex;
     var maxAutoTierIndex = Number.isFinite(cfg.maxAutoTierIndex)
       ? clamp(cfg.maxAutoTierIndex | 0, minAutoTierIndex, tiers.length - 1)
       : (tiers.length - 1);
+    var initialTierIndex = clamp(resolveDefaultInitialIndex(), minAutoTierIndex, maxAutoTierIndex);
 
     // 内部状態
     var tierIndex = initialTierIndex;
@@ -707,6 +739,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     var perfCap30 = false;
     var tierLocked = false;
     var scaleLocked = false;
+    var manualPreset = null;
     var cacheActive = storageEnabled;
     var displayIntervalMs = 16.67;
     var expectedMs = computeExpectedFrameMs(displayIntervalMs, tiers[tierIndex].want30);
@@ -764,9 +797,19 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       renderScale = clamp(roundScale(renderScale), td.scaleMin, td.scaleMax);
     }
 
+    function isManualLocked() {
+      return !!(manualPreset && manualPreset.locked);
+    }
+
+    function getManualPreset() {
+      if (!manualPreset) return null;
+      return Object.assign({}, manualPreset);
+    }
+
     function schedulePerfSave() {
       if (!storageEnabled || !cacheActive) return;
       if (!isMobile && !allowCacheOnDesktop) return;
+      if (isManualLocked()) return;
       perfSavePending = true;
       perfStableFrames = 0;
     }
@@ -850,6 +893,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         want30: perfCap30 || td.want30,
         tierLocked: tierLocked,
         scaleLocked: scaleLocked,
+        manualLocked: isManualLocked(),
+        manualPreset: getManualPreset(),
         displayIntervalMs: displayIntervalMs,
         expectedMs: expectedMs,
         slowScore: slowScore,
@@ -889,15 +934,16 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       perfCap30 = false;
       tierLocked = false;
       scaleLocked = false;
+      manualPreset = null;
 
       if (cacheActive && (isMobile || allowCacheOnDesktop)) {
         var cached = loadPerfProfile(storage, buildStorageOpts());
         if (cached) {
           var cIdx = findIndexByTier(cached.tier);
-          if (cIdx >= 0) {
+          if (cIdx >= minAutoTierIndex && cIdx <= maxAutoTierIndex) {
             tierIndex = cIdx;
             renderScale = cached.scale;
-            perfCap30 = !!cached.cap30;
+            perfCap30 = canUseCap30 ? !!cached.cap30 : false;
           }
         }
       }
@@ -928,6 +974,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     function saveCache() {
       if (!storageEnabled || !cacheActive) return false;
       if (!isMobile && !allowCacheOnDesktop) return false;
+      if (isManualLocked()) return false;
       return savePerfProfile(storage, buildStorageOpts(), {
         tier: currentTierDesc().tier,
         scale: renderScale,
@@ -936,7 +983,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     }
 
     function tickPerfSave() {
-      if (!perfSavePending) return false;
+      if (!perfSavePending || isManualLocked()) return false;
       if (resting) return false;
       if (adaptiveSkipFrames > 0 || slowScore !== 0 || severeFrames !== 0) {
         perfStableFrames = 0;
@@ -962,6 +1009,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       perfCap30 = false;
       tierLocked = false;
       scaleLocked = false;
+      manualPreset = null;
       cacheActive = storageEnabled;
       recoverCooldown = 0;
       recoverBackoff = recoverBase;
@@ -1007,6 +1055,103 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       return currentTierDesc().tier;
     }
 
+    // 手動画質プリセットの適用・解除（preset=null で自動 DRS 再開、locked: true 中は自動降格・昇格・キャッシュ上書きを抑止）
+    function setManualPreset(preset) {
+      var prevIdx = tierIndex;
+      var prevScale = renderScale;
+      var prevCap30 = perfCap30;
+      var prevLocked = isManualLocked();
+
+      if (preset === null || preset === undefined) {
+        var hadManualCap30 = !!(manualPreset && manualPreset.cap30);
+        manualPreset = null;
+        tierLocked = false;
+        scaleLocked = false;
+        if (tierIndex < minAutoTierIndex) {
+          tierIndex = minAutoTierIndex;
+          clampScaleToCurrentTier();
+        } else if (tierIndex > maxAutoTierIndex) {
+          tierIndex = maxAutoTierIndex;
+          clampScaleToCurrentTier();
+        }
+        if ((hadManualCap30 || !canUseCap30) && perfCap30) {
+          perfCap30 = false;
+        }
+        slowScore = 0;
+        severeFrames = 0;
+        fastFrames = 0;
+        cap30GoodFrames = 0;
+        recoverCooldown = 0;
+        recoverBackoff = recoverBase;
+        expectedMs = computeExpectedFrameMs(displayIntervalMs, perfCap30 || currentTierDesc().want30);
+        if (tierIndex !== prevIdx) qualityDirty = true;
+        if (tierIndex !== prevIdx || renderScale !== prevScale) {
+          sizeDirty = true;
+          adaptiveSkipFrames = Math.max(adaptiveSkipFrames, resizeSkipFrames);
+        }
+        if (prevLocked || tierIndex !== prevIdx || renderScale !== prevScale || perfCap30 !== prevCap30) {
+          notifyChange('manual_preset_clear');
+        }
+        return getState();
+      }
+
+      var p = preset || {};
+      var locked = p.locked !== undefined ? !!p.locked : true;
+      var hasTier = p.tier !== undefined && p.tier !== null && p.tier !== '' && Number.isFinite(Number(p.tier));
+      var hasScale = p.scale !== undefined && p.scale !== null && p.scale !== '' && Number.isFinite(Number(p.scale));
+
+      if (hasTier) {
+        var nextIdx = findIndexByTier(Number(p.tier));
+        if (nextIdx >= 0) {
+          tierIndex = nextIdx;
+          if (!hasScale) {
+            renderScale = tiers[tierIndex].scaleMax;
+          }
+        }
+      }
+      if (hasScale) {
+        renderScale = clamp(roundScale(Number(p.scale)), globalMinScale, globalMaxScale);
+      }
+      if (p.cap30 !== undefined) {
+        perfCap30 = !!p.cap30;
+      } else if (hasTier) {
+        perfCap30 = false;
+      }
+
+      if (locked) {
+        tierLocked = true;
+        scaleLocked = true;
+        perfSavePending = false;
+        perfStableFrames = 0;
+        var saved = {
+          tier: currentTierDesc().tier,
+          scale: renderScale,
+          cap30: perfCap30,
+          locked: true,
+        };
+        if (p.id !== undefined) saved.id = p.id;
+        if (p.name !== undefined) saved.name = p.name;
+        manualPreset = saved;
+      } else {
+        manualPreset = null;
+        tierLocked = false;
+        scaleLocked = false;
+      }
+
+      slowScore = 0;
+      severeFrames = 0;
+      fastFrames = 0;
+      cap30GoodFrames = 0;
+      expectedMs = computeExpectedFrameMs(displayIntervalMs, perfCap30 || currentTierDesc().want30);
+      if (tierIndex !== prevIdx) qualityDirty = true;
+      if (tierIndex !== prevIdx || renderScale !== prevScale) {
+        sizeDirty = true;
+        adaptiveSkipFrames = Math.max(adaptiveSkipFrames, resizeSkipFrames);
+      }
+      notifyChange(locked ? 'manual_preset' : 'manual_preset_clear');
+      return getState();
+    }
+
     function updateDisplay(rawRafMs, want30) {
       displayIntervalMs = updateDisplayInterval(displayIntervalMs, rawRafMs);
       var effectiveWant30 = (want30 !== undefined) ? !!want30 : (perfCap30 || currentTierDesc().want30);
@@ -1034,7 +1179,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         applyTierIndex(tierIndex + 1, tiers[tierIndex + 1].entryScale, 'demote_tier');
         return;
       }
-      if (td.allowCap30 && !perfCap30 && isMobile) {
+      if (td.allowCap30 && !perfCap30 && canUseCap30) {
         perfCap30 = true;
         expectedMs = computeExpectedFrameMs(displayIntervalMs, true);
         schedulePerfSave();
@@ -1081,6 +1226,12 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         return { changed: false, dropped: false, recovered: false, tier: currentTierDesc().tier, renderScale: renderScale, perfCap30: perfCap30 };
       }
       if ((o.targetFps !== undefined && o.targetFps !== 60) || o.interacted === false) {
+        return { changed: false, dropped: false, recovered: false, tier: currentTierDesc().tier, renderScale: renderScale, perfCap30: perfCap30 };
+      }
+      if (isManualLocked()) {
+        slowScore = 0;
+        severeFrames = 0;
+        fastFrames = 0;
         return { changed: false, dropped: false, recovered: false, tier: currentTierDesc().tier, renderScale: renderScale, perfCap30: perfCap30 };
       }
       if (scaleLocked && tierLocked) {
@@ -1191,7 +1342,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     // 待機自動昇格（armed による 1 段試し戻し・waitingMode による連続待機放置昇格の両方に対応）
     function tryIdleStepUp(nowMs, ctx) {
       var o = ctx || {};
-      if (o.benchActive || o.hidden || o.isPracticing || o.sheetOpen) return false;
+      if (isManualLocked() || o.benchActive || o.hidden || o.isPracticing || o.sheetOpen) return false;
       var t = Number.isFinite(nowMs) ? nowMs : getNow();
 
       if (o.waitingMode) {
@@ -1263,7 +1414,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         return false;
       }
       var isResting = (o.resting !== undefined) ? !!o.resting : resting;
-      if (!isMobile || isResting || scaleLocked || tierLocked || adaptiveSkipFrames > 0) {
+      if (!canUseCap30 || isResting || isManualLocked() || scaleLocked || tierLocked || adaptiveSkipFrames > 0) {
         cap30GoodFrames = 0;
         return false;
       }
@@ -1362,6 +1513,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       resetPerfProfile: resetPerfProfile,
       setScale: setScale,
       setQualityTier: setQualityTier,
+      setManualPreset: setManualPreset,
+      getManualPreset: getManualPreset,
       updateDisplay: updateDisplay,
       updateAdaptive: updateAdaptive,
       trackRestingIdle: trackRestingIdle,
@@ -1486,13 +1639,24 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     var o = opts || {};
     var raw = Number(o.dpr !== undefined ? o.dpr : o.rawDpr);
     var safeDpr = (Number.isFinite(raw) && raw > 0) ? raw : 1;
-    var desktopCap = (Number.isFinite(o.desktopMaxDpr) && o.desktopMaxDpr > 0) ? o.desktopMaxDpr : 2.0;
-    if (!o.isMobile) return Math.min(desktopCap, safeDpr);
+    var cssW = Math.max(1, Number(o.cssW) || 1);
+    var cssH = Math.max(1, Number(o.cssH) || 1);
+    if (!o.isMobile) {
+      var desktopCap = (Number.isFinite(o.desktopMaxDpr) && o.desktopMaxDpr > 0) ? o.desktopMaxDpr : 2.0;
+      var baseDesk = Math.min(desktopCap, safeDpr);
+      var maxDeskPx = Number(o.maxDesktopOutPixels);
+      if (Number.isFinite(maxDeskPx) && maxDeskPx > 0) {
+        var deskMin = (Number.isFinite(o.desktopMinDpr) && o.desktopMinDpr > 0) ? o.desktopMinDpr : 0.5;
+        var deskBudget = Math.sqrt(maxDeskPx / (cssW * cssH));
+        if (deskBudget < baseDesk) {
+          return Math.max(Math.min(deskMin, baseDesk), deskBudget);
+        }
+      }
+      return baseDesk;
+    }
 
     var mobileCap = (Number.isFinite(o.mobileMaxDpr) && o.mobileMaxDpr > 0) ? o.mobileMaxDpr : 1.5;
     var mobileMin = (Number.isFinite(o.mobileMinDpr) && o.mobileMinDpr > 0) ? o.mobileMinDpr : 0.5;
-    var cssW = Math.max(1, Number(o.cssW) || 1);
-    var cssH = Math.max(1, Number(o.cssH) || 1);
     var maxPx = Number(o.maxMobileOutPixels);
     var budget = (Number.isFinite(maxPx) && maxPx > 0) ? Math.sqrt(maxPx / (cssW * cssH)) : Infinity;
     return Math.max(mobileMin, Math.min(mobileCap, safeDpr, budget));
@@ -1515,6 +1679,15 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       : 1.0;
     var fullW = Math.max(1, Math.round(cssW * appliedDpr));
     var fullH = Math.max(1, Math.round(cssH * appliedDpr));
+    // Desktop 総画素上限適用時、四捨五入の端数繰り上げで上限を僅かに超過しないよう切り下げ補正する
+    var maxDeskPx = !o.isMobile ? Number(o.maxDesktopOutPixels) : Infinity;
+    if (!o.isMobile && Number.isFinite(maxDeskPx) && maxDeskPx > 0 && (fullW * fullH) > maxDeskPx) {
+      var deskMin = (Number.isFinite(o.desktopMinDpr) && o.desktopMinDpr > 0) ? o.desktopMinDpr : 0.5;
+      if (appliedDpr > deskMin + 1e-9) {
+        fullW = Math.max(1, Math.floor(cssW * appliedDpr));
+        fullH = Math.max(1, Math.floor(cssH * appliedDpr));
+      }
+    }
     var renW = Math.max(1, Math.round(fullW * scale));
     var renH = Math.max(1, Math.round(fullH * scale));
     var outMatchesRender = o.outMatchesRender !== undefined ? !!o.outMatchesRender : true;
@@ -1532,6 +1705,168 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       renH: renH,
       outW: outW,
       outH: outH,
+    };
+  }
+
+  var SOFTWARE_RENDERER_RE = /SwiftShader|llvmpipe|Software|Basic Render Driver|Microsoft Basic|Mesa OffScreen|Google SwiftShader/i;
+  var LOW_DESKTOP_GPU_RE = /Intel.*(UHD|HD Graphics)|Celeron|Atom|Mali|Adreno(?:\s*\(TM\))?\s*[345]/i;
+  var OLD_MOBILE_GPU_RE = /Adreno(?:\s*\(TM\))?\s*[2345]\d{2}|Mali-(?:4\d\d|T\d+|G[35]\d|G7[12]\b)|PowerVR\s*(?:SGX|(?:Rogue\s*)?GE8\d\d)|Apple\s*A(?:[789]|10)\b/i;
+
+  // WebGL2 コンテキストから最大テクスチャサイズ・レンダラ名・ソフトウェアレンダラ判定を安全に取得する
+  function detectGpuInfo(gl) {
+    var maxTextureSize = 2048;
+    var rendererName = '';
+    var vendorName = '';
+    var unmasked = false;
+
+    if (gl && typeof gl.getParameter === 'function') {
+      if (gl.MAX_TEXTURE_SIZE !== undefined) {
+        try {
+          var mts = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE));
+          if (Number.isFinite(mts) && mts > 0) maxTextureSize = mts | 0;
+        } catch (_) {}
+      }
+      if (typeof gl.getExtension === 'function') {
+        try {
+          var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+          if (dbg) {
+            if (dbg.UNMASKED_RENDERER_WEBGL !== undefined) {
+              var ur = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+              if (ur) {
+                rendererName = String(ur);
+                unmasked = true;
+              }
+            }
+            if (dbg.UNMASKED_VENDOR_WEBGL !== undefined) {
+              var uv = gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL);
+              if (uv) vendorName = String(uv);
+            }
+          }
+        } catch (_) {}
+      }
+      if (!rendererName && gl.RENDERER !== undefined) {
+        try {
+          var r = gl.getParameter(gl.RENDERER);
+          if (r) rendererName = String(r);
+        } catch (_) {}
+      }
+      if (!vendorName && gl.VENDOR !== undefined) {
+        try {
+          var v = gl.getParameter(gl.VENDOR);
+          if (v) vendorName = String(v);
+        } catch (_) {}
+      }
+    }
+
+    return {
+      maxTextureSize: maxTextureSize,
+      rendererName: rendererName,
+      vendorName: vendorName,
+      isSoftwareRenderer: SOFTWARE_RENDERER_RE.test(rendererName),
+      unmasked: unmasked,
+    };
+  }
+
+  // 端末・GPU 特性から 4 段階デバイスプロファイル（ultra-low / mobile / low-desktop / high-desktop）を判定する
+  function detectDeviceProfile(win, nav, gl, opts) {
+    var o = opts || {};
+    var w = win || (typeof window !== 'undefined' ? window : null);
+    var n = nav || (w && w.navigator) || (typeof navigator !== 'undefined' ? navigator : null);
+    var gpu = detectGpuInfo(gl);
+    var urlQuality = String(o.urlQuality || '').toLowerCase();
+    var isMobile = (o.isMobile !== undefined)
+      ? !!o.isMobile
+      : detectMobileDevice(w, n, { urlQuality: o.urlQuality, urlMobile: o.urlMobile });
+    var ua = String((n && n.userAgent) || '');
+    var isChromebook = /CrOS/i.test(ua);
+    var rawMem = Number(n && n.deviceMemory);
+    var deviceMemory = (Number.isFinite(rawMem) && rawMem > 0) ? rawMem : 0;
+    var rawCores = Number(n && n.hardwareConcurrency);
+    var hardwareConcurrency = (Number.isFinite(rawCores) && rawCores > 0) ? rawCores : 0;
+    var ignoreSw = !!o.ignoreSoftwareRenderer;
+
+    var isUltraLow = !!(gl && ((!ignoreSw && gpu.isSoftwareRenderer) || gpu.maxTextureSize <= 2048));
+    var isLowDesktop = !isMobile && (
+      isChromebook
+      || (deviceMemory > 0 && deviceMemory <= 4)
+      || (hardwareConcurrency > 0 && hardwareConcurrency <= 4 && LOW_DESKTOP_GPU_RE.test(gpu.rendererName))
+    );
+
+    var profile;
+    if (urlQuality === 'ultra-low') {
+      profile = 'ultra-low';
+    } else if (urlQuality === 'low-desktop') {
+      profile = 'low-desktop';
+    } else if (urlQuality === 'high-desktop') {
+      profile = 'high-desktop';
+    } else if (isUltraLow) {
+      profile = 'ultra-low';
+    } else if (isMobile) {
+      profile = 'mobile';
+    } else if (isLowDesktop) {
+      profile = 'low-desktop';
+    } else {
+      profile = 'high-desktop';
+    }
+
+    var recommendedTier;
+    var maxOutPixels;
+    var maxDpr;
+    var useHighResTextures;
+    var preferDefaultPower;
+    var cap30Default;
+
+    if (profile === 'ultra-low') {
+      recommendedTier = 0;
+      maxOutPixels = 650000;
+      maxDpr = 1.0;
+      useHighResTextures = false;
+      preferDefaultPower = true;
+      cap30Default = true;
+    } else if (profile === 'mobile') {
+      var lowMobile = (deviceMemory > 0 && deviceMemory <= 3) || OLD_MOBILE_GPU_RE.test(gpu.rendererName);
+      recommendedTier = lowMobile ? 1 : 2;
+      maxOutPixels = 1200000;
+      maxDpr = 1.5;
+      useHighResTextures = false;
+      preferDefaultPower = true;
+      cap30Default = false;
+    } else if (profile === 'low-desktop') {
+      recommendedTier = 1;
+      maxOutPixels = 1600000;
+      maxDpr = 1.5;
+      useHighResTextures = false;
+      preferDefaultPower = true;
+      cap30Default = false;
+    } else {
+      recommendedTier = 2;
+      maxOutPixels = 2800000;
+      maxDpr = 2.0;
+      useHighResTextures = true;
+      preferDefaultPower = false;
+      cap30Default = false;
+    }
+
+    if (o.urlTier !== null && o.urlTier !== undefined && o.urlTier !== '') {
+      var parsedTier = parseInt(String(o.urlTier), 10);
+      if (Number.isFinite(parsedTier)) {
+        recommendedTier = Math.max(0, parsedTier);
+      }
+    }
+
+    return {
+      profile: profile,
+      isMobile: isMobile,
+      isChromebook: isChromebook,
+      recommendedTier: recommendedTier,
+      maxOutPixels: maxOutPixels,
+      maxDpr: maxDpr,
+      useHighResTextures: useHighResTextures,
+      preferDefaultPower: preferDefaultPower,
+      cap30Default: cap30Default,
+      deviceMemory: deviceMemory,
+      hardwareConcurrency: hardwareConcurrency,
+      gpu: gpu,
     };
   }
 
@@ -1668,6 +2003,14 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     var drawCalls = 0;
     var lastResolvedTarget = 0;
     var compositeInvalidateTarget = 0;
+    var supportsUniformSrcOffset = false;
+
+    // WASM 線形メモリビューキャッシュ（メモリ grow 等で buffer 参照または byteLength が変化した時のみ再生成）
+    var cachedBuf = null;
+    var cachedBufLen = -1;
+    var cachedU8 = null;
+    var cachedU32 = null;
+    var cachedF32 = null;
 
     var programs = [null];
     var uniformLocs = [null];
@@ -1685,9 +2028,61 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       var mem = getMemory();
       return mem ? mem.buffer : null;
     }
-    function memU8() { return new Uint8Array(memBuffer()); }
-    function memU32() { return new Uint32Array(memBuffer()); }
-    function memF32() { return new Float32Array(memBuffer()); }
+
+    function ensureCachedBuf() {
+      var buf = memBuffer();
+      if (!buf) return null;
+      var blen = buf.byteLength;
+      if (buf !== cachedBuf || blen !== cachedBufLen) {
+        cachedBuf = buf;
+        cachedBufLen = blen;
+        cachedU8 = null;
+        cachedU32 = null;
+        cachedF32 = null;
+      }
+      return buf;
+    }
+
+    function memU8() {
+      var buf = ensureCachedBuf();
+      if (!buf) return null;
+      if (!cachedU8) cachedU8 = new Uint8Array(buf);
+      return cachedU8;
+    }
+
+    function memU32() {
+      var buf = ensureCachedBuf();
+      if (!buf) return null;
+      if (!cachedU32) cachedU32 = new Uint32Array(buf);
+      return cachedU32;
+    }
+
+    function memF32() {
+      var buf = ensureCachedBuf();
+      if (!buf) return null;
+      if (!cachedF32) cachedF32 = new Float32Array(buf);
+      return cachedF32;
+    }
+
+    // WebGL2 標準の uniform*fv(loc, data, srcOffset, srcLength) ゼロアロケーション転送対応を判定する
+    function detectUniformSrcOffsetSupport(ctx) {
+      if (cfg.useUniformSrcOffset !== undefined) return !!cfg.useUniformSrcOffset;
+      if (!ctx) return false;
+      if (typeof WebGL2RenderingContext !== 'undefined' && ctx instanceof WebGL2RenderingContext) {
+        return true;
+      }
+      if (ctx._supportsUniformSrcOffset === true) return true;
+      var fn = ctx.uniform1fv;
+      if (typeof fn === 'function') {
+        if (fn.length >= 4) return true;
+        try {
+          if (Function.prototype.toString.call(fn).indexOf('[native code]') >= 0) return true;
+        } catch (_) {}
+      }
+      var mfn = ctx.uniformMatrix4fv;
+      if (typeof mfn === 'function' && mfn.length >= 5) return true;
+      return false;
+    }
 
     function decodeBytes(bytes) {
       if (td) return td.decode(bytes);
@@ -1762,6 +2157,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     function initGlState(ctx) {
       gl = ctx;
       contextLost = false;
+      supportsUniformSrcOffset = detectUniformSrcOffsetSupport(ctx);
       var mobile = getIsMobile();
       extColorFloat = gl.getExtension('EXT_color_buffer_float');
       extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
@@ -1798,6 +2194,12 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       emptyVao = null;
       gl = null;
       contextLost = false;
+      supportsUniformSrcOffset = false;
+      cachedBuf = null;
+      cachedBufLen = -1;
+      cachedU8 = null;
+      cachedU32 = null;
+      cachedF32 = null;
     }
 
     function buildHdrCandidates() {
@@ -1923,42 +2325,58 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         }
         if (!entry.loc) return;
         var n = dataLen >>> 0;
+        if (n === 0) return;
         var off = (dataPtr >>> 0) >> 2;
-        var arr = memF32().subarray(off, off + n);
+        var f32 = memF32();
+        if (!f32) return;
         if (entry.isInt) {
-          gl.uniform1i(entry.loc, arr[0] | 0);
+          gl.uniform1i(entry.loc, f32[off] | 0);
           return;
         }
         // getActiveUniform の型情報が分かれば配列長に依らず厳密に送出する（float[32] と vec4[28] の衝突を防止）
+        // WebGL2 では srcOffset / srcLength により一時 TypedArray 生成なしのゼロアロケーションで送出する
         if (entry.type === gl.FLOAT) {
-          if (n === 1) gl.uniform1f(entry.loc, arr[0]);
-          else gl.uniform1fv(entry.loc, arr);
+          if (n === 1) gl.uniform1f(entry.loc, f32[off]);
+          else if (supportsUniformSrcOffset) gl.uniform1fv(entry.loc, f32, off, n);
+          else gl.uniform1fv(entry.loc, f32.subarray(off, off + n));
         } else if (entry.type === gl.FLOAT_VEC2) {
-          gl.uniform2fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform2fv(entry.loc, f32, off, n);
+          else gl.uniform2fv(entry.loc, f32.subarray(off, off + n));
         } else if (entry.type === gl.FLOAT_VEC3) {
-          gl.uniform3fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform3fv(entry.loc, f32, off, n);
+          else gl.uniform3fv(entry.loc, f32.subarray(off, off + n));
         } else if (entry.type === gl.FLOAT_VEC4) {
-          gl.uniform4fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform4fv(entry.loc, f32, off, n);
+          else gl.uniform4fv(entry.loc, f32.subarray(off, off + n));
         } else if (entry.type === gl.FLOAT_MAT3) {
-          gl.uniformMatrix3fv(entry.loc, false, arr);
+          if (supportsUniformSrcOffset) gl.uniformMatrix3fv(entry.loc, false, f32, off, n);
+          else gl.uniformMatrix3fv(entry.loc, false, f32.subarray(off, off + n));
         } else if (entry.type === gl.FLOAT_MAT4) {
-          gl.uniformMatrix4fv(entry.loc, false, arr);
+          if (supportsUniformSrcOffset) gl.uniformMatrix4fv(entry.loc, false, f32, off, n);
+          else gl.uniformMatrix4fv(entry.loc, false, f32.subarray(off, off + n));
         } else if (n === 1) {
-          gl.uniform1f(entry.loc, arr[0]);
+          gl.uniform1f(entry.loc, f32[off]);
         } else if (n === 2) {
-          gl.uniform2fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform2fv(entry.loc, f32, off, n);
+          else gl.uniform2fv(entry.loc, f32.subarray(off, off + n));
         } else if (n === 3) {
-          gl.uniform3fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform3fv(entry.loc, f32, off, n);
+          else gl.uniform3fv(entry.loc, f32.subarray(off, off + n));
         } else if (n === 4) {
-          gl.uniform4fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform4fv(entry.loc, f32, off, n);
+          else gl.uniform4fv(entry.loc, f32.subarray(off, off + n));
         } else if (n === 9) {
-          gl.uniformMatrix3fv(entry.loc, false, arr);
+          if (supportsUniformSrcOffset) gl.uniformMatrix3fv(entry.loc, false, f32, off, n);
+          else gl.uniformMatrix3fv(entry.loc, false, f32.subarray(off, off + n));
         } else if (n === 16) {
-          gl.uniformMatrix4fv(entry.loc, false, arr);
+          if (supportsUniformSrcOffset) gl.uniformMatrix4fv(entry.loc, false, f32, off, n);
+          else gl.uniformMatrix4fv(entry.loc, false, f32.subarray(off, off + n));
         } else if ((n & 3) === 0) {
-          gl.uniform4fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform4fv(entry.loc, f32, off, n);
+          else gl.uniform4fv(entry.loc, f32.subarray(off, off + n));
         } else {
-          gl.uniform1fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform1fv(entry.loc, f32, off, n);
+          else gl.uniform1fv(entry.loc, f32.subarray(off, off + n));
         }
       },
 
@@ -3008,6 +3426,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     resolveMaxMobileOutPixels: resolveMaxMobileOutPixels,
     computeEffectiveDpr: computeEffectiveDpr,
     computeCanvasDimensions: computeCanvasDimensions,
+    detectGpuInfo: detectGpuInfo,
+    detectDeviceProfile: detectDeviceProfile,
     parseGlResolveFlags: parseGlResolveFlags,
     acquireWebGL2WithRetry: acquireWebGL2WithRetry,
     bakeStagesAsync: bakeStagesAsync,
@@ -4972,18 +5392,64 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   const RANK_KEY_PREFIX = 'gakusyu-app18-ranking-v1-';
   const RANK_V2_PREFIX = 'gakusyu-app18-ranking-v2-';
 
-  // URL クエリ解析とモバイル判定（共通ホストの統一判定を使用）
+  // URL クエリ解析とモバイル・プロファイル・共有端末判定（共通ホストの統一判定を使用）
   const urlParams = new URLSearchParams(location.search);
   const urlMobile = urlParams.get('mobile');
+  const urlQuality = urlParams.get('quality');
   const urlTierParam = urlParams.get('tier');
   const urlScaleParam = urlParams.get('scale');
-  const isMobile = hostWebgl.detectMobileDevice(window, navigator, { urlMobile });
+  const urlMaxPxParam = urlParams.get('maxpx') !== null ? urlParams.get('maxpx') : urlParams.get('maxPx');
+  const isSharedDevice = urlParams.get('shared') === '1';
+  const isMobile = hostWebgl.detectMobileDevice(window, navigator, { urlMobile, urlQuality });
   // モバイル判定を CSS 側（html.is-mobile: backdrop-filter 無効化等）へ連動させる
   document.documentElement.classList.toggle('is-mobile', isMobile);
 
-  // 総ピクセル数上限（約 165 万 px）：ニキシー管の細い数字の視認性を維持しつつ自動降格へ委ねる
+  // WebGL2 取得前の暫定デバイスプロファイル（powerPreference 選定に使用）
+  const preProfile = hostWebgl.detectDeviceProfile(window, navigator, null, {
+    isMobile,
+    urlQuality,
+    urlMobile,
+    urlTier: urlTierParam,
+    urlMaxPx: urlMaxPxParam,
+  });
+  let deviceProfile = preProfile;
+
+  // 総ピクセル数上限（モバイル通常時は約 165 万 px でニキシー管の細い数字を維持、ultra-low や PC はプロファイル上限を使用）
   const MOBILE_MAX_PIXELS = 1650000;
-  const maxMobileOutPixels = hostWebgl.resolveMaxMobileOutPixels(isMobile, null, MOBILE_MAX_PIXELS);
+  function resolveMobileDefaultMaxPixels(profile) {
+    if (profile && profile.profile === 'ultra-low' && Number.isFinite(profile.maxOutPixels) && profile.maxOutPixels > 0) {
+      return Math.round(profile.maxOutPixels);
+    }
+    return MOBILE_MAX_PIXELS;
+  }
+  function resolveDesktopMaxPixels(profile) {
+    if (urlMaxPxParam !== null && urlMaxPxParam !== '') {
+      const n = Number(urlMaxPxParam);
+      if (Number.isFinite(n) && n > 0) {
+        return Math.max(300000, Math.min(16000000, Math.round(n)));
+      }
+    }
+    const pMax = profile && Number(profile.maxOutPixels);
+    return (Number.isFinite(pMax) && pMax > 0) ? Math.round(pMax) : 2800000;
+  }
+  let maxMobileOutPixels = hostWebgl.resolveMaxMobileOutPixels(
+    isMobile,
+    urlMaxPxParam,
+    resolveMobileDefaultMaxPixels(preProfile)
+  );
+  let maxDesktopOutPixels = resolveDesktopMaxPixels(preProfile);
+
+  function getDeviceMaxTextureSize() {
+    if (deviceProfile) {
+      if (deviceProfile.gpu && Number.isFinite(deviceProfile.gpu.maxTextureSize) && deviceProfile.gpu.maxTextureSize > 0) {
+        return deviceProfile.gpu.maxTextureSize | 0;
+      }
+      if (Number.isFinite(deviceProfile.maxTextureSize) && deviceProfile.maxTextureSize > 0) {
+        return deviceProfile.maxTextureSize | 0;
+      }
+    }
+    return 2048;
+  }
 
   // app18 学習キャッシュ設定（v5: 共通ホスト FFI 契約 v1 の 3 ティア番号 T2/T1/T0 へ統一。旧 v4/v3/v2/v1 を自動掃除）
   const PERF_STORAGE_KEY = 'gakusyu-app18-perf-v5';
@@ -5084,6 +5550,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   const hostStatus = { code: 0, v0: 0, v1: 0, v2: 0 };
   let outW = 1, outH = 1, renW = 1, renH = 1;
   let baseDpr = 1, appliedDpr = 1;
+  let lastSeenDpr = Number(window.devicePixelRatio) || 1;
   let lastTs = 0, lastDrawTs = 0, prevRafTs = 0;
   let fpsEma = 60, worstMs = 0, cpuMs = 0, resting = false;
   let lastInputTs = performance.now();
@@ -5159,37 +5626,70 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     };
   }
 
-  // ---- 共通ホスト基盤の初期化アダプタ（FFI 契約 v1: 3 ティア T2/T1/T0 + PC/Mobile 別軸） ----
-  const drs = hostDrs.createDrsController({
-    tiers: APP18_DRS_TIERS,
-    isMobile,
-    desktopTierDemote: true,
-    storageKey: PERF_STORAGE_KEY,
-    storageVersion: 2,
-    legacyKeys: PERF_LEGACY_KEYS,
-    globalMinScale: 0.50,
-    globalMaxScale: 1.00,
-    cacheMinScale: 0.65,
-    cacheMaxScale: 1.00,
-    superSevereSkipTier: true,
-    fastStreak: 25,
-    fastSlowPenalty: 6,
-    recoverBase: 30,
-    recoverMax: 600,
-    idleResetMs: 3000,
-    cap30RecoverFrames: 60,
-    cap30GoodElapsedMs: 37.5,
-    cap30GoodWorkMs: 16.0,
-    initialSkipFrames: 8,
-    resizeSkipFrames: 6,
-    wakeSkipFrames: 4,
-    perfSaveStableFrames: 30,
-  });
+  // ---- 共通ホスト基盤の初期化アダプタ（FFI 契約 v1: 3 ティア T2/T1/T0 + 4 段階プロファイル連動） ----
+  let drs = null;
+
+  function syncLowTierClass() {
+    const ds = drs ? drs.getState() : { tier: 2 };
+    const isLow = ds.tier <= 0 || !!(deviceProfile && deviceProfile.profile === 'ultra-low');
+    document.documentElement.classList.toggle('is-low-tier', isLow);
+  }
+
+  function buildDrsTiersForProfile(profile) {
+    const cap30Def = !!(profile && profile.cap30Default);
+    return APP18_DRS_TIERS.map((t) => (
+      t.tier === 0 ? Object.assign({}, t, { want30: cap30Def }) : Object.assign({}, t)
+    ));
+  }
+
+  function createAppDrs(profile) {
+    const p = profile || preProfile;
+    const recTier = Number.isFinite(p && p.recommendedTier) ? p.recommendedTier : 2;
+    const hasUrlTier = urlTierParam !== null && urlTierParam !== '';
+    return hostDrs.createDrsController({
+      tiers: buildDrsTiersForProfile(p),
+      isMobile,
+      desktopTierDemote: true,
+      allowCacheOnDesktop: true,
+      allowCap30OnDesktop: true,
+      maxTier: hasUrlTier ? 2 : recTier,
+      initialTier: recTier,
+      storageEnabled: !isSharedDevice,
+      storageKey: PERF_STORAGE_KEY,
+      storageVersion: 2,
+      legacyKeys: PERF_LEGACY_KEYS,
+      globalMinScale: 0.50,
+      globalMaxScale: 1.00,
+      cacheMinScale: 0.65,
+      cacheMaxScale: 1.00,
+      superSevereSkipTier: true,
+      fastStreak: 25,
+      fastSlowPenalty: 6,
+      recoverBase: 30,
+      recoverMax: 600,
+      idleResetMs: 3000,
+      cap30RecoverFrames: 60,
+      cap30GoodElapsedMs: 37.5,
+      cap30GoodWorkMs: 16.0,
+      initialSkipFrames: 8,
+      resizeSkipFrames: 6,
+      wakeSkipFrames: 4,
+      perfSaveStableFrames: 30,
+      onStateChange() {
+        sizeDirty = true;
+        syncLowTierClass();
+      },
+    });
+  }
+
+  drs = createAppDrs(preProfile);
+  syncLowTierClass();
 
   const webgl = hostWebgl.createWebGLBridge({
     canvas,
     getMemory: () => wasmMemory,
     isMobile: () => isMobile,
+    shouldInvalidateCompositeDepth: () => (drs.getState().tier <= 1 || isMobile),
     onError: (msg) => recordError(msg),
     onHostStatus: handleHostStatus,
     invertResolveBit0: true,
@@ -5265,8 +5765,11 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       const pNames = ['IDLE', 'PLAY', 'ERR', 'PRINT', 'FIN', 'STOP'];
       const rNames = ['1-9', '2-9', '6-9+'];
       const aNames = ['積', '乗数', '被乗数', '両方'];
+      const profName = deviceProfile ? deviceProfile.profile : 'unknown';
+      const maxTex = getDeviceMaxTextureSize();
       return [
         `VIEW: ${viewMode} | GAME: ${pNames[gi.phase] || gi.phase} Q${Math.min(20, gi.qIdx + 1)}/20 [${aNames[gi.answerMode] || gi.answerMode} / ${rNames[gi.rangeMode] || gi.rangeMode}] ${formatDs(gi.elapsedDs)}`,
+        `PROF: ${profName} | TEX: ${maxTex} | MAXPX: ${isMobile ? maxMobileOutPixels : maxDesktopOutPixels}`,
       ];
     },
     onToggle(open) {
@@ -5714,6 +6217,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     clearIdleStepUpTimer();
     prevTargetFps = 60;
     drs.resetPerfProfile();
+    syncLowTierClass();
     sizeDirty = true;
     wakeLoop();
   }
@@ -5728,15 +6232,21 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     const ds = drs.getState();
     const cssW = canvas.clientWidth || window.innerWidth;
     const cssH = canvas.clientHeight || window.innerHeight;
+    const curDpr = Number(window.devicePixelRatio) || 1;
+    lastSeenDpr = curDpr;
+    const profMaxDpr = (deviceProfile && Number.isFinite(deviceProfile.maxDpr) && deviceProfile.maxDpr > 0)
+      ? deviceProfile.maxDpr
+      : (isMobile ? 1.5 : 2.0);
     const dims = hostWebgl.computeCanvasDimensions({
       cssW,
       cssH,
-      dpr: window.devicePixelRatio || 1,
+      dpr: curDpr,
       isMobile,
-      mobileMaxDpr: 1.5,
-      mobileMinDpr: 1.0,
-      desktopMaxDpr: 2.0,
+      mobileMaxDpr: Math.min(1.5, profMaxDpr),
+      mobileMinDpr: 0.75,
+      desktopMaxDpr: profMaxDpr,
       maxMobileOutPixels,
+      maxDesktopOutPixels,
       renderScale: ds.renderScale,
       outMatchesRender: true,
     });
@@ -5776,6 +6286,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     if (sizeChanged) {
       drs.markSkipFrames(6);
     }
+    syncLowTierClass();
   }
 
   function scheduleResizeSync(immediate) {
@@ -6210,14 +6721,22 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       prevRafTs = ts;
       return;
     }
+
+    // ブラウザズーム・マルチディスプレイ移動時の DPR 変化を自動検知する
+    const curDpr = Number(window.devicePixelRatio) || 1;
+    if (Math.abs(curDpr - lastSeenDpr) > 0.001) {
+      lastSeenDpr = curDpr;
+      scheduleResizeSync(false);
+    }
+
     if (prevRafTs > 0) drs.updateDisplay(ts - prevRafTs);
     prevRafTs = ts;
     if (pendingMove) flushPendingMove();
 
     const ds0 = drs.getState();
     const busy = isAppBusy();
-    const idle30 = !benchActive && !ds0.perfCap30 && !busy && ((ts - lastInputTs) >= 2500);
-    const want30 = !benchActive && (ds0.perfCap30 || idle30);
+    const idle30 = !benchActive && !ds0.want30 && !busy && ((ts - lastInputTs) >= 2500);
+    const want30 = !benchActive && (ds0.want30 || idle30);
     const nextTargetFps = want30 ? 30 : 60;
     const resumedFrom30 = prevTargetFps < 60 && nextTargetFps === 60;
     if (resumedFrom30) {
@@ -6247,6 +6766,12 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     drs.updateCap30Recovery(elapsedMs, { resting, drawWorkMs });
     if (targetFps !== 60) drs.tickPerfSave();
     drs.trackRestingIdle(resting, ts, { benchActive, hidden: document.hidden });
+    if (resting || (!busy && idle30)) {
+      if (drs.tryIdleStepUp(ts, { waitingMode: true, benchActive, hidden: document.hidden })) {
+        sizeDirty = true;
+        syncLowTierClass();
+      }
+    }
     audio.pollTelemetry(performance.now());
 
     if (diagHud.isOpen()) {
@@ -6257,10 +6782,35 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     }
   }
 
+  function getPerfInfo() {
+    const ds = drs.getState();
+    const gs = webgl.getStats();
+    const gpu = (deviceProfile && deviceProfile.gpu) ? deviceProfile.gpu : {};
+    return {
+      profile: deviceProfile ? deviceProfile.profile : 'unknown',
+      maxTextureSize: getDeviceMaxTextureSize(),
+      isSoftwareRenderer: !!gpu.isSoftwareRenderer,
+      rendererName: gpu.rendererName || '',
+      maxOutPixels: isMobile ? maxMobileOutPixels : maxDesktopOutPixels,
+      tier: ds.tier,
+      renderScale: ds.renderScale,
+      perfCap30: ds.perfCap30,
+      want30: ds.want30,
+      targetFps,
+      isSharedDevice,
+      isLowTierClass: document.documentElement.classList.contains('is-low-tier'),
+      renW,
+      renH,
+      outW,
+      outH,
+      drawCalls: gs.drawCalls,
+    };
+  }
+
   async function boot() {
     try {
-      drs.initFromCache({ mobile: urlMobile, tier: urlTierParam, scale: urlScaleParam });
-      const ctx = await hostWebgl.acquireWebGL2WithRetry(canvas, { powerPreference: 'default' }, 4);
+      const glPowerPref = (preProfile && preProfile.preferDefaultPower) ? 'default' : 'high-performance';
+      const ctx = await hostWebgl.acquireWebGL2WithRetry(canvas, { powerPreference: glPowerPref }, 4);
       if (!ctx) {
         const supported = typeof window.WebGL2RenderingContext !== 'undefined';
         if (supported) {
@@ -6271,6 +6821,31 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         return;
       }
       webgl.initGlState(ctx);
+
+      // WebGL2 コンテキスト確定後に GPU 特性込みの 4 段階デバイスプロファイルを最終確定する
+      deviceProfile = hostWebgl.detectDeviceProfile(window, navigator, ctx, {
+        isMobile,
+        urlQuality,
+        urlMobile,
+        urlTier: urlTierParam,
+        urlMaxPx: urlMaxPxParam,
+        ignoreSoftwareRenderer: AUTOTEST_BENCH_ENABLED,
+      });
+      maxMobileOutPixels = hostWebgl.resolveMaxMobileOutPixels(
+        isMobile,
+        urlMaxPxParam,
+        resolveMobileDefaultMaxPixels(deviceProfile)
+      );
+      maxDesktopOutPixels = resolveDesktopMaxPixels(deviceProfile);
+
+      drs = createAppDrs(deviceProfile);
+      drs.initFromCache({
+        mobile: urlMobile,
+        tier: urlTierParam,
+        scale: urlScaleParam,
+        forceDisableCache: isSharedDevice || (urlQuality !== null && urlQuality !== '') || (urlMaxPxParam !== null && urlMaxPxParam !== ''),
+      });
+      syncLowTierClass();
 
       const wasmBytes = decodeBase64(WASM_B64);
       const { instance } = await WebAssembly.instantiate(wasmBytes, { env: envImports });
@@ -6500,7 +7075,10 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         },
         get benchResult() { return benchResult; },
         runBench(opts) { return runBench(opts); },
+        getPerfInfo() { return getPerfInfo(); },
       };
+
+      window.__app18Perf = { getPerfInfo };
 
       if (AUTOTEST_BENCH_ENABLED) {
         setTimeout(() => {

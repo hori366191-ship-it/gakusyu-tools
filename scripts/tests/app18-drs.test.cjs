@@ -12,10 +12,12 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const DRS_PATH = path.join(ROOT, 'site-src', '_shared', 'blood3d-host', 'drs.js');
+const WEBGL_PATH = path.join(ROOT, 'site-src', '_shared', 'blood3d-host', 'webgl-bridge.js');
 const TEMPLATE_PATH = path.join(ROOT, 'site-src', 'app18', 'web', 'template.html');
 const BUILT_PATH = path.join(ROOT, 'site', 'app18', 'index.html');
 
 const drsMod = require(DRS_PATH);
+const webglMod = require(WEBGL_PATH);
 const TEMPLATE = fs.readFileSync(TEMPLATE_PATH, 'utf8');
 const BUILT = fs.readFileSync(BUILT_PATH, 'utf8');
 
@@ -412,4 +414,139 @@ test('学習キャッシュ gakusyu-app18-perf-v5 の復元・TTL（7日/強制�
   for (const k of [PERF_STORAGE_KEY, ...PERF_LEGACY_KEYS]) {
     assert.strictEqual(envReset.storage.getItem(k), null, 'reset removes ' + k);
   }
+});
+
+test('多端末対応 DRS 配線: allowCacheOnDesktop / allowCap30OnDesktop / ?shared=1 / 4段階プロファイル / waitingMode', () => {
+  // 1) テンプレートとビルド成果物の配線契約
+  for (const [label, html] of [['template.html', TEMPLATE], ['site/app18/index.html', BUILT]]) {
+    assert.ok(html.includes('allowCacheOnDesktop: true,'), label + ': allowCacheOnDesktop enabled');
+    assert.ok(html.includes('allowCap30OnDesktop: true,'), label + ': allowCap30OnDesktop enabled');
+    assert.ok(html.includes('storageEnabled: !isSharedDevice,'), label + ': shared device disables storage');
+    assert.ok(html.includes('initialTier: recTier,'), label + ': initialTier wired to profile');
+    assert.ok(html.includes('maxTier: hasUrlTier ? 2 : recTier,'), label + ': maxTier wired to profile');
+    assert.ok(html.includes('want30: cap30Def'), label + ': cap30Default wired to tier 0 want30');
+    assert.ok(html.includes('waitingMode: true'), label + ': idle waitingMode wired');
+  }
+
+  // 2) Desktop で allowCacheOnDesktop + allowCap30OnDesktop を有効化したときキャッシュ保存と 30fps 防衛が機能する
+  const storage = createMemoryStorage();
+  let perfNow = 1000;
+  const clockNow = 1_800_000_000_000;
+  const desk = drsMod.createDrsController({
+    tiers: APP18_DRS_TIERS,
+    isMobile: false,
+    desktopTierDemote: true,
+    allowCacheOnDesktop: true,
+    allowCap30OnDesktop: true,
+    storageEnabled: true,
+    storage,
+    storageKey: PERF_STORAGE_KEY,
+    storageVersion: 2,
+    legacyKeys: PERF_LEGACY_KEYS,
+    ua: 'UA-DESK',
+    now: () => perfNow,
+    clockNow: () => clockNow,
+    globalMinScale: 0.50,
+    globalMaxScale: 1.00,
+    cacheMinScale: 0.65,
+    cacheMaxScale: 1.00,
+    initialSkipFrames: 0,
+    resizeSkipFrames: 0,
+    wakeSkipFrames: 0,
+    cap30RecoverFrames: 60,
+    cap30GoodElapsedMs: 37.5,
+    cap30GoodWorkMs: 16.0,
+  });
+  desk.initFromCache({});
+  desk.setQualityTier(0, false, 0.65);
+  for (let i = 0; i < 8; i++) desk.updateAdaptive(45.0, { targetFps: 60 });
+  assert.strictEqual(desk.getState().perfCap30, true, 'desktop enters perfCap30 when allowCap30OnDesktop is true');
+  assert.strictEqual(desk.saveCache(), true, 'desktop saves perf cache when allowCacheOnDesktop is true');
+  assert.ok(storage.getItem(PERF_STORAGE_KEY), 'desktop cache written to storage');
+
+  // 共有端末（storageEnabled: false / ?shared=1 相当）では読み書きともに抑止される
+  const sharedStorage = createMemoryStorage({
+    [PERF_STORAGE_KEY]: JSON.stringify({
+      v: 2, tier: 0, scale: 0.72, cap30: true, ua: 'UA-DESK', ts: clockNow - 1000,
+    }),
+  });
+  const sharedCtrl = drsMod.createDrsController({
+    tiers: APP18_DRS_TIERS,
+    isMobile: false,
+    desktopTierDemote: true,
+    allowCacheOnDesktop: true,
+    allowCap30OnDesktop: true,
+    storageEnabled: false,
+    storage: sharedStorage,
+    storageKey: PERF_STORAGE_KEY,
+    storageVersion: 2,
+    ua: 'UA-DESK',
+    now: () => perfNow,
+    clockNow: () => clockNow,
+  });
+  const stShared = sharedCtrl.initFromCache({});
+  assert.strictEqual(stShared.tier, 2, 'shared device ignores cached tier');
+  assert.strictEqual(stShared.storageEnabled, false, 'shared device disables storage');
+  assert.strictEqual(sharedCtrl.saveCache(), false, 'shared device refuses cache write');
+
+  // 3) ultra-low / low-desktop プロファイルと maxDesktopOutPixels の整合
+  const profUltra = webglMod.detectDeviceProfile(null, { userAgent: 'Mozilla/5.0' }, null, {
+    isMobile: false,
+    urlQuality: 'ultra-low',
+  });
+  assert.strictEqual(profUltra.profile, 'ultra-low');
+  assert.strictEqual(profUltra.recommendedTier, 0);
+  assert.strictEqual(profUltra.cap30Default, true);
+  assert.strictEqual(profUltra.preferDefaultPower, true);
+  assert.strictEqual(profUltra.maxOutPixels, 650000);
+
+  const profLowDesk = webglMod.detectDeviceProfile(null, { userAgent: 'Mozilla/5.0' }, null, {
+    isMobile: false,
+    urlQuality: 'low-desktop',
+  });
+  assert.strictEqual(profLowDesk.profile, 'low-desktop');
+  assert.strictEqual(profLowDesk.recommendedTier, 1);
+  assert.strictEqual(profLowDesk.maxOutPixels, 1600000);
+
+  const profHighDesk = webglMod.detectDeviceProfile(null, { userAgent: 'Mozilla/5.0' }, null, {
+    isMobile: false,
+    urlQuality: 'high-desktop',
+  });
+  assert.strictEqual(profHighDesk.profile, 'high-desktop');
+  assert.strictEqual(profHighDesk.recommendedTier, 2);
+  assert.strictEqual(profHighDesk.preferDefaultPower, false);
+  assert.strictEqual(profHighDesk.maxOutPixels, 2800000);
+
+  // 4K 相当 Desktop 画面でも maxDesktopOutPixels で出力総画素が上限内に収まる
+  const dims4k = webglMod.computeCanvasDimensions({
+    cssW: 2560,
+    cssH: 1440,
+    dpr: 2.0,
+    isMobile: false,
+    desktopMaxDpr: profLowDesk.maxDpr,
+    maxDesktopOutPixels: profLowDesk.maxOutPixels,
+    renderScale: 1.0,
+    outMatchesRender: true,
+  });
+  assert.ok(dims4k.outW * dims4k.outH <= profLowDesk.maxOutPixels, 'low-desktop pixel budget enforced');
+
+  // waitingMode による待機昇格（idleStepUpArmed が false でも十分放置で昇格）
+  const waitCtrl = drsMod.createDrsController({
+    tiers: APP18_DRS_TIERS,
+    isMobile: false,
+    desktopTierDemote: true,
+    allowCacheOnDesktop: true,
+    allowCap30OnDesktop: true,
+    initialTier: 1,
+    maxTier: 2,
+    storageEnabled: false,
+    now: () => perfNow,
+    initialSkipFrames: 0,
+    resizeSkipFrames: 0,
+  });
+  waitCtrl.initFromCache({});
+  assert.strictEqual(waitCtrl.getState().tier, 1);
+  perfNow = 5000;
+  assert.strictEqual(waitCtrl.tryIdleStepUp(5000, { waitingMode: true }), true, 'waitingMode promotes from T1 to T2');
+  assert.strictEqual(waitCtrl.getState().tier, 2);
 });

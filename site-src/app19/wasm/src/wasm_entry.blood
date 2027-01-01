@@ -82,6 +82,20 @@ pub fn app_set_quality(handle: u32, mobile: u32) {
     }
 }
 
+// テクスチャ品質（high_res=0 で低性能 PC の机ベイク・シャドウを 1024² へ抑え VRAM を削減）
+@export("app_set_tex_quality")
+pub fn app_set_tex_quality(handle: u32, high_res: u32) {
+    if handle == 0 { return }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+            app19.app.app_set_tex_quality(mut st, high_res)
+            std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+        }
+    }
+}
+
 // 自動 3 段階品質ティア（2=標準 / 1=軽量 / 0=30FPS防衛）を設定する（0..2 へクランプ）
 @export("app_set_quality_tier")
 pub fn app_set_quality_tier(handle: u32, tier: i32) {

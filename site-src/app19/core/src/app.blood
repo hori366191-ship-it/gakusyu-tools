@@ -32,6 +32,12 @@ pub fn app_set_quality(mut s: AppState, mobile: bool) needs { app19.host.Gl } {
     s.rest_frames = 0
 }
 
+// テクスチャ品質設定（app_bake 前に呼び出し、high_res=0 で低性能 PC の机ベイク・シャドウを 1024² へ抑える）
+pub fn app_set_tex_quality(mut s: AppState, high_res: u32) needs { app19.host.Gl } {
+    app19.renderer.render_set_tex_quality(mut s.render, high_res)
+    s.rest_frames = 0
+}
+
 // 自動 3 段階品質ティア設定（2=標準 / 1=軽量 / 0=30FPS防衛、範囲外は 0..2 へクランプ）
 pub fn app_set_quality_tier(mut s: AppState, tier: i32) needs { app19.host.Gl } {
     app19.renderer.render_set_tier(mut s.render, tier)
@@ -83,12 +89,14 @@ pub fn app_reset_render(mut s: AppState) {
     let mob: bool = s.render.mobile_mode
     let smp: bool = s.render.simple_mode
     let tier: i32 = s.render.quality_tier
+    let tqo: i32 = s.render.tex_quality_override
     let pspan: f32 = s.render.paper_span
     let pth: u32 = s.render.paper_tex_h
     s.render = app19.renderer.render_new()
     s.render.mobile_mode = mob
     s.render.simple_mode = smp
     s.render.quality_tier = tier
+    s.render.tex_quality_override = tqo
     s.render.paper_span = pspan
     s.render.paper_tex_h = pth
     s.render.shadow_dirty = true

@@ -364,6 +364,8 @@
     var isMobile = !!cfg.isMobile;
     var storageEnabled = cfg.storageEnabled !== false;
     var allowCacheOnDesktop = !!cfg.allowCacheOnDesktop;
+    var allowCap30OnDesktop = !!cfg.allowCap30OnDesktop;
+    var canUseCap30 = isMobile || allowCap30OnDesktop;
     var storage = (cfg.storage !== undefined)
       ? cfg.storage
       : (typeof localStorage !== 'undefined' ? localStorage : null);
@@ -408,11 +410,7 @@
       return -1;
     }
 
-    function resolveDefaultInitialIndex() {
-      if (Number.isFinite(cfg.initialTier)) {
-        var idx = findIndexByTier(cfg.initialTier);
-        if (idx >= 0) return idx;
-      }
+    function resolveDefaultTopIndex() {
       if (isMobile) {
         for (var i = 0; i < tiers.length; i++) {
           if (!tiers[i].desktopOnly) return i;
@@ -421,13 +419,38 @@
       return 0;
     }
 
-    var initialTierIndex = resolveDefaultInitialIndex();
+    function resolveMaxTierIndex(defaultTop) {
+      if (!Number.isFinite(cfg.maxTier)) return defaultTop;
+      var exact = findIndexByTier(cfg.maxTier);
+      if (exact >= 0) return Math.max(defaultTop, exact);
+      // 降順ティア定義（例: [2, 1, 0]）で maxTier 以下の最上位ティアを選ぶ
+      if (tiers.length > 0 && tiers[0].tier >= tiers[tiers.length - 1].tier) {
+        for (var i = defaultTop; i < tiers.length; i++) {
+          if (tiers[i].tier <= cfg.maxTier) return i;
+        }
+        return tiers.length - 1;
+      }
+      return defaultTop;
+    }
+
+    var defaultTopIndex = resolveDefaultTopIndex();
+    var maxTierIndex = resolveMaxTierIndex(defaultTopIndex);
+
+    function resolveDefaultInitialIndex() {
+      if (Number.isFinite(cfg.initialTier)) {
+        var idx = findIndexByTier(cfg.initialTier);
+        if (idx >= 0) return Math.max(maxTierIndex, idx);
+      }
+      return maxTierIndex;
+    }
+
     var minAutoTierIndex = Number.isFinite(cfg.minAutoTierIndex)
       ? clamp(cfg.minAutoTierIndex | 0, 0, tiers.length - 1)
-      : initialTierIndex;
+      : maxTierIndex;
     var maxAutoTierIndex = Number.isFinite(cfg.maxAutoTierIndex)
       ? clamp(cfg.maxAutoTierIndex | 0, minAutoTierIndex, tiers.length - 1)
       : (tiers.length - 1);
+    var initialTierIndex = clamp(resolveDefaultInitialIndex(), minAutoTierIndex, maxAutoTierIndex);
 
     // 内部状態
     var tierIndex = initialTierIndex;
@@ -435,6 +458,7 @@
     var perfCap30 = false;
     var tierLocked = false;
     var scaleLocked = false;
+    var manualPreset = null;
     var cacheActive = storageEnabled;
     var displayIntervalMs = 16.67;
     var expectedMs = computeExpectedFrameMs(displayIntervalMs, tiers[tierIndex].want30);
@@ -492,9 +516,19 @@
       renderScale = clamp(roundScale(renderScale), td.scaleMin, td.scaleMax);
     }
 
+    function isManualLocked() {
+      return !!(manualPreset && manualPreset.locked);
+    }
+
+    function getManualPreset() {
+      if (!manualPreset) return null;
+      return Object.assign({}, manualPreset);
+    }
+
     function schedulePerfSave() {
       if (!storageEnabled || !cacheActive) return;
       if (!isMobile && !allowCacheOnDesktop) return;
+      if (isManualLocked()) return;
       perfSavePending = true;
       perfStableFrames = 0;
     }
@@ -578,6 +612,8 @@
         want30: perfCap30 || td.want30,
         tierLocked: tierLocked,
         scaleLocked: scaleLocked,
+        manualLocked: isManualLocked(),
+        manualPreset: getManualPreset(),
         displayIntervalMs: displayIntervalMs,
         expectedMs: expectedMs,
         slowScore: slowScore,
@@ -617,15 +653,16 @@
       perfCap30 = false;
       tierLocked = false;
       scaleLocked = false;
+      manualPreset = null;
 
       if (cacheActive && (isMobile || allowCacheOnDesktop)) {
         var cached = loadPerfProfile(storage, buildStorageOpts());
         if (cached) {
           var cIdx = findIndexByTier(cached.tier);
-          if (cIdx >= 0) {
+          if (cIdx >= minAutoTierIndex && cIdx <= maxAutoTierIndex) {
             tierIndex = cIdx;
             renderScale = cached.scale;
-            perfCap30 = !!cached.cap30;
+            perfCap30 = canUseCap30 ? !!cached.cap30 : false;
           }
         }
       }
@@ -656,6 +693,7 @@
     function saveCache() {
       if (!storageEnabled || !cacheActive) return false;
       if (!isMobile && !allowCacheOnDesktop) return false;
+      if (isManualLocked()) return false;
       return savePerfProfile(storage, buildStorageOpts(), {
         tier: currentTierDesc().tier,
         scale: renderScale,
@@ -664,7 +702,7 @@
     }
 
     function tickPerfSave() {
-      if (!perfSavePending) return false;
+      if (!perfSavePending || isManualLocked()) return false;
       if (resting) return false;
       if (adaptiveSkipFrames > 0 || slowScore !== 0 || severeFrames !== 0) {
         perfStableFrames = 0;
@@ -690,6 +728,7 @@
       perfCap30 = false;
       tierLocked = false;
       scaleLocked = false;
+      manualPreset = null;
       cacheActive = storageEnabled;
       recoverCooldown = 0;
       recoverBackoff = recoverBase;
@@ -735,6 +774,103 @@
       return currentTierDesc().tier;
     }
 
+    // 手動画質プリセットの適用・解除（preset=null で自動 DRS 再開、locked: true 中は自動降格・昇格・キャッシュ上書きを抑止）
+    function setManualPreset(preset) {
+      var prevIdx = tierIndex;
+      var prevScale = renderScale;
+      var prevCap30 = perfCap30;
+      var prevLocked = isManualLocked();
+
+      if (preset === null || preset === undefined) {
+        var hadManualCap30 = !!(manualPreset && manualPreset.cap30);
+        manualPreset = null;
+        tierLocked = false;
+        scaleLocked = false;
+        if (tierIndex < minAutoTierIndex) {
+          tierIndex = minAutoTierIndex;
+          clampScaleToCurrentTier();
+        } else if (tierIndex > maxAutoTierIndex) {
+          tierIndex = maxAutoTierIndex;
+          clampScaleToCurrentTier();
+        }
+        if ((hadManualCap30 || !canUseCap30) && perfCap30) {
+          perfCap30 = false;
+        }
+        slowScore = 0;
+        severeFrames = 0;
+        fastFrames = 0;
+        cap30GoodFrames = 0;
+        recoverCooldown = 0;
+        recoverBackoff = recoverBase;
+        expectedMs = computeExpectedFrameMs(displayIntervalMs, perfCap30 || currentTierDesc().want30);
+        if (tierIndex !== prevIdx) qualityDirty = true;
+        if (tierIndex !== prevIdx || renderScale !== prevScale) {
+          sizeDirty = true;
+          adaptiveSkipFrames = Math.max(adaptiveSkipFrames, resizeSkipFrames);
+        }
+        if (prevLocked || tierIndex !== prevIdx || renderScale !== prevScale || perfCap30 !== prevCap30) {
+          notifyChange('manual_preset_clear');
+        }
+        return getState();
+      }
+
+      var p = preset || {};
+      var locked = p.locked !== undefined ? !!p.locked : true;
+      var hasTier = p.tier !== undefined && p.tier !== null && p.tier !== '' && Number.isFinite(Number(p.tier));
+      var hasScale = p.scale !== undefined && p.scale !== null && p.scale !== '' && Number.isFinite(Number(p.scale));
+
+      if (hasTier) {
+        var nextIdx = findIndexByTier(Number(p.tier));
+        if (nextIdx >= 0) {
+          tierIndex = nextIdx;
+          if (!hasScale) {
+            renderScale = tiers[tierIndex].scaleMax;
+          }
+        }
+      }
+      if (hasScale) {
+        renderScale = clamp(roundScale(Number(p.scale)), globalMinScale, globalMaxScale);
+      }
+      if (p.cap30 !== undefined) {
+        perfCap30 = !!p.cap30;
+      } else if (hasTier) {
+        perfCap30 = false;
+      }
+
+      if (locked) {
+        tierLocked = true;
+        scaleLocked = true;
+        perfSavePending = false;
+        perfStableFrames = 0;
+        var saved = {
+          tier: currentTierDesc().tier,
+          scale: renderScale,
+          cap30: perfCap30,
+          locked: true,
+        };
+        if (p.id !== undefined) saved.id = p.id;
+        if (p.name !== undefined) saved.name = p.name;
+        manualPreset = saved;
+      } else {
+        manualPreset = null;
+        tierLocked = false;
+        scaleLocked = false;
+      }
+
+      slowScore = 0;
+      severeFrames = 0;
+      fastFrames = 0;
+      cap30GoodFrames = 0;
+      expectedMs = computeExpectedFrameMs(displayIntervalMs, perfCap30 || currentTierDesc().want30);
+      if (tierIndex !== prevIdx) qualityDirty = true;
+      if (tierIndex !== prevIdx || renderScale !== prevScale) {
+        sizeDirty = true;
+        adaptiveSkipFrames = Math.max(adaptiveSkipFrames, resizeSkipFrames);
+      }
+      notifyChange(locked ? 'manual_preset' : 'manual_preset_clear');
+      return getState();
+    }
+
     function updateDisplay(rawRafMs, want30) {
       displayIntervalMs = updateDisplayInterval(displayIntervalMs, rawRafMs);
       var effectiveWant30 = (want30 !== undefined) ? !!want30 : (perfCap30 || currentTierDesc().want30);
@@ -762,7 +898,7 @@
         applyTierIndex(tierIndex + 1, tiers[tierIndex + 1].entryScale, 'demote_tier');
         return;
       }
-      if (td.allowCap30 && !perfCap30 && isMobile) {
+      if (td.allowCap30 && !perfCap30 && canUseCap30) {
         perfCap30 = true;
         expectedMs = computeExpectedFrameMs(displayIntervalMs, true);
         schedulePerfSave();
@@ -809,6 +945,12 @@
         return { changed: false, dropped: false, recovered: false, tier: currentTierDesc().tier, renderScale: renderScale, perfCap30: perfCap30 };
       }
       if ((o.targetFps !== undefined && o.targetFps !== 60) || o.interacted === false) {
+        return { changed: false, dropped: false, recovered: false, tier: currentTierDesc().tier, renderScale: renderScale, perfCap30: perfCap30 };
+      }
+      if (isManualLocked()) {
+        slowScore = 0;
+        severeFrames = 0;
+        fastFrames = 0;
         return { changed: false, dropped: false, recovered: false, tier: currentTierDesc().tier, renderScale: renderScale, perfCap30: perfCap30 };
       }
       if (scaleLocked && tierLocked) {
@@ -919,7 +1061,7 @@
     // 待機自動昇格（armed による 1 段試し戻し・waitingMode による連続待機放置昇格の両方に対応）
     function tryIdleStepUp(nowMs, ctx) {
       var o = ctx || {};
-      if (o.benchActive || o.hidden || o.isPracticing || o.sheetOpen) return false;
+      if (isManualLocked() || o.benchActive || o.hidden || o.isPracticing || o.sheetOpen) return false;
       var t = Number.isFinite(nowMs) ? nowMs : getNow();
 
       if (o.waitingMode) {
@@ -991,7 +1133,7 @@
         return false;
       }
       var isResting = (o.resting !== undefined) ? !!o.resting : resting;
-      if (!isMobile || isResting || scaleLocked || tierLocked || adaptiveSkipFrames > 0) {
+      if (!canUseCap30 || isResting || isManualLocked() || scaleLocked || tierLocked || adaptiveSkipFrames > 0) {
         cap30GoodFrames = 0;
         return false;
       }
@@ -1090,6 +1232,8 @@
       resetPerfProfile: resetPerfProfile,
       setScale: setScale,
       setQualityTier: setQualityTier,
+      setManualPreset: setManualPreset,
+      getManualPreset: getManualPreset,
       updateDisplay: updateDisplay,
       updateAdaptive: updateAdaptive,
       trackRestingIdle: trackRestingIdle,

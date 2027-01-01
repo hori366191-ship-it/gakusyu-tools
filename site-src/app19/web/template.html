@@ -758,6 +758,25 @@
   html.is-mobile .pill:not(.pill-start):not(.user-badge) { background: rgba(18, 12, 8, .88); }
   html.is-mobile .bgm-pill { background: rgba(24, 16, 10, .92); }
   html.is-mobile .sheet-backdrop { background: rgba(12, 8, 4, .86); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  /* 低ティア（T0 / ultra-low）時もライブ 3D 上の backdrop-filter を無効化して合成負荷を抑える */
+  html.is-low-tier .chip, html.is-low-tier .pill, html.is-low-tier .bgm-pill {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  html.is-low-tier #btn-paper-zoom-exit { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(18, 12, 8, .82); }
+  html.is-low-tier .chip { background: rgba(18, 12, 8, .82); }
+  html.is-low-tier .pill:not(.pill-start):not(.user-badge) { background: rgba(18, 12, 8, .88); }
+  html.is-low-tier .bgm-pill { background: rgba(24, 16, 10, .92); }
+  html.is-low-tier .sheet-backdrop { background: rgba(12, 8, 4, .86); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  html.is-low-tier .play-bar .tier-chip-extra,
+  html.is-low-tier .chip.tier-chip-extra {
+    background: rgba(24, 54, 86, .94);
+    border-color: rgba(147, 197, 253, .62);
+    color: #eaf4ff;
+    font-weight: 700;
+    letter-spacing: .01em;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, .40);
+  }
   /* フェーズ7 P7-6：モバイル（pointer: coarse）はライブ 3D 上の backdrop-filter を無効化して省電力化。
      PC のすりガラス演出は変更せず、モバイルのみ背景不透明度を少し上げて視認性を保つ */
   @media (pointer: coarse) {
@@ -804,6 +823,7 @@
   <button id="btn-word-search" class="pill" type="button">検索</button>
   <button id="btn-karte" class="pill" type="button">カルテ</button>
   <button id="btn-view" class="pill" type="button">視点: 俯瞰</button>
+  <button id="btn-fullscreen" class="pill" type="button" aria-pressed="false" aria-label="全画面切替">⛶ 全画面</button>
   <button id="btn-settings" class="pill" type="button" aria-label="設定を開く">⚙ 設定</button>
 </div>
 
@@ -859,10 +879,6 @@
         <div class="settings-row">
           <span class="settings-label">簡易表示</span>
           <button id="btn-simple" class="btn-sub settings-toggle" type="button" aria-pressed="true">簡易: ON</button>
-        </div>
-        <div class="settings-row" id="settings-row-fullscreen">
-          <span class="settings-label">全画面表示</span>
-          <button id="btn-fullscreen" class="btn-sub settings-toggle" type="button" aria-pressed="false" aria-label="全画面切替">⛶ 全画面</button>
         </div>
       </div>
       <div class="settings-section">
@@ -1024,9 +1040,21 @@
   const isSharedDevice = urlParamsInit.get('shared') === '1';
   const urlQuality = (urlParamsInit.get('quality') || '').toLowerCase();
   const urlMobile = urlParamsInit.get('mobile');
+  const urlTierParam = urlParamsInit.get('tier');
+  const urlMaxPx = urlParamsInit.get('maxpx') !== null ? urlParamsInit.get('maxpx') : urlParamsInit.get('maxPx');
   const isMobile = hostWebgl.detectMobileDevice(window, navigator, { urlQuality, urlMobile });
-  // 判定結果を最速タイミングで CSS（html.is-mobile）へ反映し、backdrop-filter 軽減の適用源を一本化する
+  // WebGL2 取得前の暫定デバイスプロファイル（powerPreference 選定および初期画素上限に使用）
+  const preProfile = hostWebgl.detectDeviceProfile(window, navigator, null, {
+    isMobile,
+    urlQuality,
+    urlMobile,
+    urlTier: urlTierParam,
+    urlMaxPx,
+  });
+  let deviceProfile = preProfile;
+  // 判定結果を最速タイミングで CSS（html.is-mobile / html.is-low-tier）へ反映し、backdrop-filter 軽減の適用源を一本化する
   document.documentElement.classList.toggle('is-mobile', isMobile);
+  document.documentElement.classList.toggle('is-low-tier', !!(preProfile && preProfile.profile === 'ultra-low'));
 
   const canvas = document.getElementById('gl');
   const diagEl = document.getElementById('diag');
@@ -1055,7 +1083,6 @@
   const btnSimplePlay = document.getElementById('btn-simple-play');
   const btnFullscreen = document.getElementById('btn-fullscreen');
   const btnFullscreenPlay = document.getElementById('btn-fullscreen-play');
-  const settingsRowFullscreen = document.getElementById('settings-row-fullscreen');
   const btnMute = document.getElementById('btn-mute');
   const btnDiag = document.getElementById('btn-diag');
   const btnPerfReset = document.getElementById('btn-perf-reset');
@@ -1525,7 +1552,7 @@
     getMemory: () => wasmMemory,
     isMobile: () => isMobile,
     onError: (msg) => recordError(msg),
-    shouldInvalidateCompositeDepth: () => (typeof qualityTier === 'number' ? qualityTier <= 1 : false),
+    shouldInvalidateCompositeDepth: () => ((typeof qualityTier === 'number' ? qualityTier <= 1 : false) || isMobile),
     anisotropic1024Override: true,
     mobileMaxSamples: 2,
     desktopMaxSamples: 4,
@@ -2514,11 +2541,8 @@
     };
     if (btnFullscreen) {
       setVisibility(btnFullscreen);
-      btnFullscreen.textContent = active ? '⛶ 全画面解除' : '⛶ 全画面';
+      btnFullscreen.textContent = active ? '⛶ 解除' : '⛶ 全画面';
       btnFullscreen.setAttribute('aria-pressed', active ? 'true' : 'false');
-    }
-    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-      setVisibility(document.getElementById('settings-row-fullscreen'));
     }
     if (btnFullscreenPlay) {
       setVisibility(btnFullscreenPlay);
@@ -9636,12 +9660,29 @@
     return reason;
   }
 
+  function resolveMobileMaxPixels(profile) {
+    const defPx = (profile && profile.profile === 'ultra-low') ? profile.maxOutPixels : undefined;
+    return hostWebgl.resolveMaxMobileOutPixels(isMobile, urlMaxPx, defPx);
+  }
+
+  function resolveDesktopMaxPixels(profile) {
+    if (urlMaxPx !== null && urlMaxPx !== '') {
+      const n = Number(urlMaxPx);
+      if (Number.isFinite(n) && n > 0) {
+        return Math.max(300000, Math.min(16000000, Math.round(n)));
+      }
+    }
+    const pMax = profile && Number(profile.maxOutPixels);
+    return (Number.isFinite(pMax) && pMax > 0) ? Math.round(pMax) : 2800000;
+  }
+
   let outW = 1, outH = 1, renW = 1, renH = 1, renderScale = 1.0;
   let appliedDpr = 1, baseDpr = 1;
   let qualityTier = 2;
   let lastObservedStep = 4;
   let lastMeasuredMs = 16.67;
-  let maxMobileOutPixels = hostWebgl.resolveMaxMobileOutPixels(isMobile, urlParamsInit.get('maxPx'));
+  let maxMobileOutPixels = resolveMobileMaxPixels(preProfile);
+  let maxDesktopOutPixels = resolveDesktopMaxPixels(preProfile);
   let lastRafTs = 0;
   let sizeDirty = true;
   let lastDevicePixelRatio = window.devicePixelRatio || 1;
@@ -9667,27 +9708,52 @@
   let wasmResizeApplied = false;
   const VIEW_NAMES = ['視点: 俯瞰', '視点: 斜め', '視点: キー', '視点: 印刷機', '視点: ランプ', '視点: 練習', '視点: 紙ズーム'];
 
-  const drs = hostDrs.createDrsController({
-    tiers: APP19_DRS_TIERS,
-    isMobile,
-    desktopTierDemote: true,
-    storageEnabled: !isSharedDevice,
-    storageKey: PERF_STORAGE_KEY,
-    storageVersion: 1,
-    initialSkipFrames: ADAPTIVE_SKIP_FRAMES,
-    resizeSkipFrames: ADAPTIVE_SKIP_FRAMES,
-    wakeSkipFrames: ADAPTIVE_SKIP_FRAMES,
-    onStateChange: (st, reason) => {
-      qualityTier = st.tier;
-      renderScale = st.renderScale;
-      sizeDirty = true;
-      const nextStep = stepFromDrsState(st);
-      if (autotestMonitor && nextStep !== lastObservedStep) {
-        autotestMonitor.onTransition(lastObservedStep, nextStep, mapDrsTransitionReason(reason), lastMeasuredMs);
-      }
-      lastObservedStep = nextStep;
-    },
-  });
+  function syncLowTierClass() {
+    const ds = drs ? drs.getState() : { tier: qualityTier };
+    const isLow = ds.tier <= 0 || !!(deviceProfile && deviceProfile.profile === 'ultra-low');
+    document.documentElement.classList.toggle('is-low-tier', isLow);
+  }
+
+  function buildDrsTiersForProfile(profile) {
+    const cap30Def = !!(profile && profile.cap30Default);
+    return APP19_DRS_TIERS.map((t) => (
+      t.tier === 0 ? Object.assign({}, t, { want30: cap30Def }) : Object.assign({}, t)
+    ));
+  }
+
+  function createAppDrs(profile) {
+    const p = profile || preProfile;
+    const recTier = Number.isFinite(p && p.recommendedTier) ? p.recommendedTier : 2;
+    const hasUrlTier = urlTierParam !== null && urlTierParam !== '';
+    return hostDrs.createDrsController({
+      tiers: buildDrsTiersForProfile(p),
+      isMobile,
+      desktopTierDemote: true,
+      allowCacheOnDesktop: true,
+      allowCap30OnDesktop: true,
+      maxTier: hasUrlTier ? 2 : recTier,
+      initialTier: recTier,
+      storageEnabled: !isSharedDevice,
+      storageKey: PERF_STORAGE_KEY,
+      storageVersion: 1,
+      initialSkipFrames: ADAPTIVE_SKIP_FRAMES,
+      resizeSkipFrames: ADAPTIVE_SKIP_FRAMES,
+      wakeSkipFrames: ADAPTIVE_SKIP_FRAMES,
+      onStateChange: (st, reason) => {
+        qualityTier = st.tier;
+        renderScale = st.renderScale;
+        sizeDirty = true;
+        syncLowTierClass();
+        const nextStep = stepFromDrsState(st);
+        if (autotestMonitor && nextStep !== lastObservedStep) {
+          autotestMonitor.onTransition(lastObservedStep, nextStep, mapDrsTransitionReason(reason), lastMeasuredMs);
+        }
+        lastObservedStep = nextStep;
+      },
+    });
+  }
+
+  let drs = createAppDrs(preProfile);
   {
     const initSt = drs.initFromCache({
       tier: urlParamsInit.get('tier'),
@@ -9697,6 +9763,7 @@
     qualityTier = initSt.tier;
     renderScale = initSt.renderScale;
     lastObservedStep = stepFromDrsState(initSt);
+    syncLowTierClass();
   }
 
   // Blood3DHost.diag 診断 HUD（6F 間引き描画・トグル時 AnalyserNode オンデマンド接続）
@@ -9778,14 +9845,16 @@
     qualityTier = st.tier;
     renderScale = st.renderScale;
     sizeDirty = true;
+    syncLowTierClass();
     markAdaptiveSkipFrames();
   }
-  // 学習キャッシュと画質状態を初期状態（Tier 2 / scale 1.00 / cap30 解除）へ戻す
+  // 学習キャッシュと画質状態を初期状態（推奨ティア / scale 1.00 / cap30 解除）へ戻す
   function resetPerfProfile() {
     const st = drs.resetPerfProfile();
     qualityTier = st.tier;
     renderScale = st.renderScale;
     lastObservedStep = stepFromDrsState(st);
+    syncLowTierClass();
     sizeDirty = true;
     syncSize(true);
     wakeLoop(true);
@@ -9901,12 +9970,20 @@
     if (!needApply && wasmResizeApplied && !forceImmediate) return;
     const cssW = Math.max(1, Math.round(window.innerWidth));
     const cssH = Math.max(1, Math.round(window.innerHeight));
+    const profRef = (typeof deviceProfile !== 'undefined' && deviceProfile) ? deviceProfile : null;
+    const profMaxDpr = (profRef && Number.isFinite(profRef.maxDpr) && profRef.maxDpr > 0)
+      ? profRef.maxDpr
+      : (isMobile ? 1.5 : 2.0);
+    const deskMaxPx = (typeof maxDesktopOutPixels !== 'undefined') ? maxDesktopOutPixels : Infinity;
     const dims = hostWebgl.computeCanvasDimensions({
       cssW,
       cssH,
       dpr: window.devicePixelRatio || 1,
       isMobile,
+      mobileMaxDpr: Math.min(1.5, profMaxDpr),
+      desktopMaxDpr: profMaxDpr,
       maxMobileOutPixels,
+      maxDesktopOutPixels: deskMaxPx,
       renderScale: ds.renderScale,
       outMatchesRender: true,
     });
@@ -9969,6 +10046,7 @@
       drs.consumeDirty();
       markAdaptiveSkipFrames();
     }
+    if (typeof syncLowTierClass === 'function') syncLowTierClass();
     if (diagHud.isOpen()) diagHud.render(null, null, true);
     // WASM 側 rest_frames = 0 + 最低 1 回のフル描画を保証（初回起動時の未描画防止）
     wakeLoop(true);
@@ -10553,6 +10631,7 @@
         webglBridge.initGlState(gl);
         wasmExports.app_reset_render?.(appHandle);
         wasmExports.app_set_quality?.(appHandle, isMobile ? 1 : 0);
+        wasmExports.app_set_tex_quality?.(appHandle, (deviceProfile && deviceProfile.useHighResTextures) ? 1 : 0);
         wasmExports.app_set_quality_tier?.(appHandle, qualityTier);
         wasmExports.app_set_simple_mode?.(appHandle, simpleMode ? 1 : 0);
         wasmExports.app_set_paper_config?.(appHandle, paperTexConfig.texH, paperTexConfig.spanDist);
@@ -10731,7 +10810,7 @@
       ? (wasmExports.app_is_busy(appHandle) | 0)
       : 1;
     const dsNow = drs.getState();
-    const want30 = !benchActive && (dsNow.perfCap30 || (((isBusy === 0) || anySheetOpen()) && ((ts - lastInputTs) >= 2500)));
+    const want30 = !benchActive && (dsNow.want30 || (((isBusy === 0) || anySheetOpen()) && ((ts - lastInputTs) >= 2500)));
     const nextTargetFps = want30 ? 30 : 60;
     // 30fps 待機から 60fps へ復帰した直後は、間引いていたフレームの間隔を評価しない（誤降格防止）
     if (prevTargetFps < 60 && nextTargetFps === 60) {
@@ -10762,13 +10841,39 @@
   }
 
   async function boot() {
+    const glPowerPref = (preProfile && preProfile.preferDefaultPower) ? 'default' : 'high-performance';
     const ctx = await hostWebgl.acquireWebGL2WithRetry(
       canvas,
-      { powerPreference: isMobile ? 'default' : 'high-performance' },
+      { powerPreference: glPowerPref },
       4
     );
     if (!ctx) { recordError('WebGL2 を初期化できませんでした。'); return; }
     webglBridge.initGlState(ctx);
+
+    // WebGL2 コンテキスト確定後に GPU 特性込みの 4 段階デバイスプロファイルを最終確定する
+    deviceProfile = hostWebgl.detectDeviceProfile(window, navigator, ctx, {
+      isMobile,
+      urlQuality,
+      urlMobile,
+      urlTier: urlTierParam,
+      urlMaxPx,
+      ignoreSoftwareRenderer: urlParamsInit.get('autotest') === 'bench',
+    });
+    maxMobileOutPixels = resolveMobileMaxPixels(deviceProfile);
+    maxDesktopOutPixels = resolveDesktopMaxPixels(deviceProfile);
+
+    drs = createAppDrs(deviceProfile);
+    {
+      const initSt = drs.initFromCache({
+        tier: urlParamsInit.get('tier'),
+        scale: urlParamsInit.get('scale'),
+        mobile: urlParamsInit.get('mobile'),
+      });
+      qualityTier = initSt.tier;
+      renderScale = initSt.renderScale;
+      lastObservedStep = stepFromDrsState(initSt);
+    }
+    syncLowTierClass();
 
     const wasmBytes = decodeBase64(WASM_B64);
     const { instance } = await WebAssembly.instantiate(wasmBytes, { env: envImports });
@@ -10792,9 +10897,12 @@
     appHandle = wasmExports.app_init(handle, 192601, reducedMotionInit ? 1 : 0) >>> 0;
     // ジャイロ自動有効化（非 Apple Chrome 151+ 含むサイレント自動許可／iPadOS 過去許可復元）
     autoEnableGyroTilt();
-    // モバイル品質プロファイル・品質ティア・簡易モード・紙設定を app_bake 前に適用
+    // モバイル品質プロファイル・テクスチャ品質・品質ティア・簡易モード・紙設定を app_bake 前に適用
     if (typeof wasmExports.app_set_quality === 'function') {
       wasmExports.app_set_quality(appHandle, isMobile ? 1 : 0);
+    }
+    if (typeof wasmExports.app_set_tex_quality === 'function') {
+      wasmExports.app_set_tex_quality(appHandle, (deviceProfile && deviceProfile.useHighResTextures) ? 1 : 0);
     }
     if (typeof wasmExports.app_set_quality_tier === 'function') {
       wasmExports.app_set_quality_tier(appHandle, qualityTier);
@@ -11305,6 +11413,37 @@
           paperMipDirty,
           wasmResizeApplied,
           bgmOutputConnected: !!(gymPlayer && typeof gymPlayer.getState === 'function' && gymPlayer.getState().outputConnected),
+          profile: deviceProfile ? deviceProfile.profile : 'unknown',
+          maxDesktopOutPixels,
+          maxOutPixels: isMobile ? maxMobileOutPixels : maxDesktopOutPixels,
+          isLowTierClass: document.documentElement.classList.contains('is-low-tier'),
+        };
+      },
+      // 多端末デバイスプロファイル・画質・VRAM 状態の観測フック（読み取り専用・スリープを起こさない）
+      getPerfInfo() {
+        const ds = drs.getState();
+        const gs = webglBridge.getStats();
+        const gpu = (deviceProfile && deviceProfile.gpu) ? deviceProfile.gpu : {};
+        return {
+          profile: deviceProfile ? deviceProfile.profile : 'unknown',
+          maxTextureSize: Number.isFinite(gpu.maxTextureSize) && gpu.maxTextureSize > 0 ? (gpu.maxTextureSize | 0) : 2048,
+          isSoftwareRenderer: !!gpu.isSoftwareRenderer,
+          rendererName: gpu.rendererName || '',
+          useHighResTextures: !!(deviceProfile && deviceProfile.useHighResTextures),
+          maxOutPixels: isMobile ? maxMobileOutPixels : maxDesktopOutPixels,
+          maxMobileOutPixels,
+          maxDesktopOutPixels,
+          tier: ds.tier,
+          renderScale: ds.renderScale,
+          perfCap30: ds.perfCap30,
+          want30: ds.want30,
+          targetFps,
+          isLowTierClass: document.documentElement.classList.contains('is-low-tier'),
+          renW,
+          renH,
+          outW,
+          outH,
+          drawCalls: gs.drawCalls,
         };
       },
       // フェーズ7 省電力状態の観測フック（読み取り専用・スリープを起こさない）
@@ -11345,7 +11484,7 @@
     };
     // Blood3DHost.diag.wrapAppTestMethods：操作系フック呼出前に rAF スリープを即時解除（読み取り専用は除外）
     const testReadOnlyKeys = new Set([
-      'getPowerState', 'getGyroState', 'stats', 'getBgmState', 'typedBuffer', 'paperHistory', 'paperViewOffset',
+      'getPowerState', 'getGyroState', 'getPerfInfo', 'stats', 'getBgmState', 'typedBuffer', 'paperHistory', 'paperViewOffset',
       'paperViewTarget', 'paperViewBase', 'paperPointerDebug', 'sfxHistory', 'errors', 'manifest',
       'loadedGrades', 'wordCount', 'loadedWordCount', 'getWordStat', 'getStoreSnapshot', 'getSyncState',
       'getCarriageX', 'hoverKey', 'currentWord', 'queue', 'isPracticing', 'isSimpleMode',
@@ -11355,6 +11494,7 @@
     ]);
     hostDiag.wrapAppTestMethods(window.__appTest, () => wakeLoop(true), testReadOnlyKeys);
     window.__app19Debug = window.__appTest;
+    window.__app19Test = window.__appTest;
     window.addEventListener('resize', () => { sizeDirty = true; syncSize(); });
     // bfcache 復帰（モバイルの戻る／進む）時のサイズ不整合・スリープ固着を解消
     window.addEventListener('pageshow', (e) => {

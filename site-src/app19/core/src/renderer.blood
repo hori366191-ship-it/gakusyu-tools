@@ -71,6 +71,9 @@ pub struct RenderState {
     pub last_light_vp: app19.math.Mat4
     // フェーズ10：自動 3 段階品質ティア（2=標準 / 1=軽量 / 0=30FPS防衛）とシャドウ描画カウンタ
     pub quality_tier: i32
+    // テクスチャ品質上書き（-1=未指定/従来mobile_mode準拠, 0=1024低VRAM, 1=2048高精細）と確保済み机ベイク解像度
+    pub tex_quality_override: i32
+    pub desk_tex_res_alloc: u32
     // ベンチ用アブレーションマスク（0 は通常と 100% 同一描画）と MSAA 強制切替（-1=通常 / 0=MSAA 無効）
     pub bench_mask: u32
     pub bench_msaa: i32
@@ -148,6 +151,8 @@ pub fn render_new() -> RenderState {
         shadow_dirty: true,
         last_light_vp: app19.math.mat4_id(),
         quality_tier: 2,
+        tex_quality_override: -1,
+        desk_tex_res_alloc: 0,
         bench_mask: 0,
         bench_msaa: -1,
         shadow_draws: 0,
@@ -193,11 +198,25 @@ pub fn render_set_bench_msaa(mut r: RenderState, samples: i32) needs { app19.hos
     }
 }
 
-// 品質ティアとモバイル判定からシャドウマップ解像度を決める（Tier 0 は 512²、Tier 1/2 は従来どおり）
+// 机ベイクテクスチャ解像度（明示指定がなければ Desktop=2048 / Mobile=1024 で後方互換）
+pub fn desk_tex_res_for(r: RenderState) -> u32 {
+    if r.tex_quality_override == 0 {
+        1024
+    } else if r.tex_quality_override > 0 {
+        2048
+    } else if r.mobile_mode {
+        1024
+    } else {
+        2048
+    }
+}
+
+// 品質ティア・モバイル判定・テクスチャ品質指定からシャドウマップ解像度を決める
+// （Tier 0 は 512²、モバイルまたは低 VRAM 指定時は 1024²、それ以外は 2048²）
 pub fn shadow_res_for(r: RenderState) -> u32 {
     if r.quality_tier <= 0 {
         512
-    } else if r.mobile_mode {
+    } else if r.mobile_mode || r.tex_quality_override == 0 {
         1024
     } else {
         2048
@@ -304,11 +323,28 @@ priv fn bake_wood_tex_gpu(mut r: RenderState) needs { app19.host.Gl } {
     app19.host.Gl.bake_mips(r.t_wood)
 }
 
-// 起動時 GPU 事前ベイク：机 albedo+rough / 法線（1024 mobile・2048 desktop RGBA8 + mipmap）
-// simple_mode 変更時にも再実行して整合を保つ
+// 起動時 GPU 事前ベイク：机 albedo+rough / 法線（1024 mobile/低VRAM・2048 high-desktop RGBA8 + mipmap）
+// simple_mode / テクスチャ品質変更時にも再実行して整合を保つ
 priv fn bake_desk_textures(mut r: RenderState) needs { app19.host.Gl } {
-    if r.prog_bake_desk == 0 || r.t_desk_alb == 0 || r.t_desk_nrm == 0 { return }
-    let ds: u32 = if r.mobile_mode { 1024 } else { 2048 }
+    if r.prog_bake_desk == 0 || r.t_wood == 0 { return }
+    let ds: u32 = desk_tex_res_for(r)
+    if r.t_desk_alb == 0 || r.t_desk_nrm == 0 || r.desk_tex_res_alloc != ds {
+        if r.t_desk_alb != 0 {
+            app19.host.Gl.free(0, r.t_desk_alb)
+            r.t_desk_alb = 0
+        }
+        if r.t_desk_nrm != 0 {
+            app19.host.Gl.free(0, r.t_desk_nrm)
+            r.t_desk_nrm = 0
+        }
+        r.t_desk_alb = app19.host.Gl.bake_target(ds, ds, 1)
+        r.t_desk_nrm = app19.host.Gl.bake_target(ds, ds, 1)
+        if r.t_desk_alb == 0 || r.t_desk_nrm == 0 {
+            r.desk_tex_res_alloc = 0
+            return
+        }
+        r.desk_tex_res_alloc = ds
+    }
     app19.host.Gl.state(0)
     app19.host.Gl.use_prog(r.prog_bake_desk)
     app19.host.Gl.bind(5, 10000 + r.t_wood)
@@ -329,6 +365,19 @@ priv fn bake_desk_textures(mut r: RenderState) needs { app19.host.Gl } {
     app19.host.Gl.bake_mips(r.t_desk_alb)
     app19.host.Gl.bake_mips(r.t_desk_nrm)
     r.desk_bake_simple = if r.simple_mode { 1 } else { 0 }
+}
+
+// テクスチャ品質設定（high_res=0 で机ベイク・シャドウを 1024² に抑え VRAM を約 32MB 削減）
+pub fn render_set_tex_quality(mut r: RenderState, high_res: u32) needs { app19.host.Gl } {
+    let next: i32 = if high_res != 0 { 1 } else { 0 }
+    r.tex_quality_override = next
+    let want: u32 = desk_tex_res_for(r)
+    if (r.baked_mask & 1) != 0 && r.desk_tex_res_alloc != want {
+        bake_desk_textures(mut r)
+    }
+    ensure_shadow_target(mut r)
+    r.shadow_dirty = true
+    r.shadow_frame = 0
 }
 
 // simpleMode 起動時に遅延生成されたテープ静止画テクスチャを必要時に生成する
@@ -384,15 +433,13 @@ pub fn render_bake(mut r: RenderState, step: u32) needs { app19.host.Gl } {
         r.t_desk_alb = 0
         r.t_desk_nrm = 0
         r.t_wood = 0
+        r.desk_tex_res_alloc = 0
         r.desk_bake_simple = -1
         // 1) GPU env LUT（128x256 HDR・粗さ 4 バンド）
         bake_env_lut(mut r)
         // 2) GPU 木目テクスチャ（512x512 REPEAT + mipmap）
         bake_wood_tex_gpu(mut r)
-        // 3) GPU 机 albedo+rough / 法線（1024 mobile・2048 desktop）
-        let ds: u32 = if r.mobile_mode { 1024 } else { 2048 }
-        r.t_desk_alb = app19.host.Gl.bake_target(ds, ds, 1)
-        r.t_desk_nrm = app19.host.Gl.bake_target(ds, ds, 1)
+        // 3) GPU 机 albedo+rough / 法線（1024 mobile/低VRAM・2048 high-desktop）
         bake_desk_textures(mut r)
         r.baked_mask = r.baked_mask | 1
     } else if step == 1 {
@@ -454,6 +501,7 @@ pub fn render_free(mut r: RenderState) needs { app19.host.Gl } {
     r.t_desk_alb = 0
     r.t_desk_nrm = 0
     r.t_wood = 0
+    r.desk_tex_res_alloc = 0
     r.desk_bake_simple = -1
     r.baked_mask = 0
 }

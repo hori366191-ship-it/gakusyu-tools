@@ -74,13 +74,24 @@
     var o = opts || {};
     var raw = Number(o.dpr !== undefined ? o.dpr : o.rawDpr);
     var safeDpr = (Number.isFinite(raw) && raw > 0) ? raw : 1;
-    var desktopCap = (Number.isFinite(o.desktopMaxDpr) && o.desktopMaxDpr > 0) ? o.desktopMaxDpr : 2.0;
-    if (!o.isMobile) return Math.min(desktopCap, safeDpr);
+    var cssW = Math.max(1, Number(o.cssW) || 1);
+    var cssH = Math.max(1, Number(o.cssH) || 1);
+    if (!o.isMobile) {
+      var desktopCap = (Number.isFinite(o.desktopMaxDpr) && o.desktopMaxDpr > 0) ? o.desktopMaxDpr : 2.0;
+      var baseDesk = Math.min(desktopCap, safeDpr);
+      var maxDeskPx = Number(o.maxDesktopOutPixels);
+      if (Number.isFinite(maxDeskPx) && maxDeskPx > 0) {
+        var deskMin = (Number.isFinite(o.desktopMinDpr) && o.desktopMinDpr > 0) ? o.desktopMinDpr : 0.5;
+        var deskBudget = Math.sqrt(maxDeskPx / (cssW * cssH));
+        if (deskBudget < baseDesk) {
+          return Math.max(Math.min(deskMin, baseDesk), deskBudget);
+        }
+      }
+      return baseDesk;
+    }
 
     var mobileCap = (Number.isFinite(o.mobileMaxDpr) && o.mobileMaxDpr > 0) ? o.mobileMaxDpr : 1.5;
     var mobileMin = (Number.isFinite(o.mobileMinDpr) && o.mobileMinDpr > 0) ? o.mobileMinDpr : 0.5;
-    var cssW = Math.max(1, Number(o.cssW) || 1);
-    var cssH = Math.max(1, Number(o.cssH) || 1);
     var maxPx = Number(o.maxMobileOutPixels);
     var budget = (Number.isFinite(maxPx) && maxPx > 0) ? Math.sqrt(maxPx / (cssW * cssH)) : Infinity;
     return Math.max(mobileMin, Math.min(mobileCap, safeDpr, budget));
@@ -103,6 +114,15 @@
       : 1.0;
     var fullW = Math.max(1, Math.round(cssW * appliedDpr));
     var fullH = Math.max(1, Math.round(cssH * appliedDpr));
+    // Desktop 総画素上限適用時、四捨五入の端数繰り上げで上限を僅かに超過しないよう切り下げ補正する
+    var maxDeskPx = !o.isMobile ? Number(o.maxDesktopOutPixels) : Infinity;
+    if (!o.isMobile && Number.isFinite(maxDeskPx) && maxDeskPx > 0 && (fullW * fullH) > maxDeskPx) {
+      var deskMin = (Number.isFinite(o.desktopMinDpr) && o.desktopMinDpr > 0) ? o.desktopMinDpr : 0.5;
+      if (appliedDpr > deskMin + 1e-9) {
+        fullW = Math.max(1, Math.floor(cssW * appliedDpr));
+        fullH = Math.max(1, Math.floor(cssH * appliedDpr));
+      }
+    }
     var renW = Math.max(1, Math.round(fullW * scale));
     var renH = Math.max(1, Math.round(fullH * scale));
     var outMatchesRender = o.outMatchesRender !== undefined ? !!o.outMatchesRender : true;
@@ -120,6 +140,168 @@
       renH: renH,
       outW: outW,
       outH: outH,
+    };
+  }
+
+  var SOFTWARE_RENDERER_RE = /SwiftShader|llvmpipe|Software|Basic Render Driver|Microsoft Basic|Mesa OffScreen|Google SwiftShader/i;
+  var LOW_DESKTOP_GPU_RE = /Intel.*(UHD|HD Graphics)|Celeron|Atom|Mali|Adreno(?:\s*\(TM\))?\s*[345]/i;
+  var OLD_MOBILE_GPU_RE = /Adreno(?:\s*\(TM\))?\s*[2345]\d{2}|Mali-(?:4\d\d|T\d+|G[35]\d|G7[12]\b)|PowerVR\s*(?:SGX|(?:Rogue\s*)?GE8\d\d)|Apple\s*A(?:[789]|10)\b/i;
+
+  // WebGL2 コンテキストから最大テクスチャサイズ・レンダラ名・ソフトウェアレンダラ判定を安全に取得する
+  function detectGpuInfo(gl) {
+    var maxTextureSize = 2048;
+    var rendererName = '';
+    var vendorName = '';
+    var unmasked = false;
+
+    if (gl && typeof gl.getParameter === 'function') {
+      if (gl.MAX_TEXTURE_SIZE !== undefined) {
+        try {
+          var mts = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE));
+          if (Number.isFinite(mts) && mts > 0) maxTextureSize = mts | 0;
+        } catch (_) {}
+      }
+      if (typeof gl.getExtension === 'function') {
+        try {
+          var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+          if (dbg) {
+            if (dbg.UNMASKED_RENDERER_WEBGL !== undefined) {
+              var ur = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+              if (ur) {
+                rendererName = String(ur);
+                unmasked = true;
+              }
+            }
+            if (dbg.UNMASKED_VENDOR_WEBGL !== undefined) {
+              var uv = gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL);
+              if (uv) vendorName = String(uv);
+            }
+          }
+        } catch (_) {}
+      }
+      if (!rendererName && gl.RENDERER !== undefined) {
+        try {
+          var r = gl.getParameter(gl.RENDERER);
+          if (r) rendererName = String(r);
+        } catch (_) {}
+      }
+      if (!vendorName && gl.VENDOR !== undefined) {
+        try {
+          var v = gl.getParameter(gl.VENDOR);
+          if (v) vendorName = String(v);
+        } catch (_) {}
+      }
+    }
+
+    return {
+      maxTextureSize: maxTextureSize,
+      rendererName: rendererName,
+      vendorName: vendorName,
+      isSoftwareRenderer: SOFTWARE_RENDERER_RE.test(rendererName),
+      unmasked: unmasked,
+    };
+  }
+
+  // 端末・GPU 特性から 4 段階デバイスプロファイル（ultra-low / mobile / low-desktop / high-desktop）を判定する
+  function detectDeviceProfile(win, nav, gl, opts) {
+    var o = opts || {};
+    var w = win || (typeof window !== 'undefined' ? window : null);
+    var n = nav || (w && w.navigator) || (typeof navigator !== 'undefined' ? navigator : null);
+    var gpu = detectGpuInfo(gl);
+    var urlQuality = String(o.urlQuality || '').toLowerCase();
+    var isMobile = (o.isMobile !== undefined)
+      ? !!o.isMobile
+      : detectMobileDevice(w, n, { urlQuality: o.urlQuality, urlMobile: o.urlMobile });
+    var ua = String((n && n.userAgent) || '');
+    var isChromebook = /CrOS/i.test(ua);
+    var rawMem = Number(n && n.deviceMemory);
+    var deviceMemory = (Number.isFinite(rawMem) && rawMem > 0) ? rawMem : 0;
+    var rawCores = Number(n && n.hardwareConcurrency);
+    var hardwareConcurrency = (Number.isFinite(rawCores) && rawCores > 0) ? rawCores : 0;
+    var ignoreSw = !!o.ignoreSoftwareRenderer;
+
+    var isUltraLow = !!(gl && ((!ignoreSw && gpu.isSoftwareRenderer) || gpu.maxTextureSize <= 2048));
+    var isLowDesktop = !isMobile && (
+      isChromebook
+      || (deviceMemory > 0 && deviceMemory <= 4)
+      || (hardwareConcurrency > 0 && hardwareConcurrency <= 4 && LOW_DESKTOP_GPU_RE.test(gpu.rendererName))
+    );
+
+    var profile;
+    if (urlQuality === 'ultra-low') {
+      profile = 'ultra-low';
+    } else if (urlQuality === 'low-desktop') {
+      profile = 'low-desktop';
+    } else if (urlQuality === 'high-desktop') {
+      profile = 'high-desktop';
+    } else if (isUltraLow) {
+      profile = 'ultra-low';
+    } else if (isMobile) {
+      profile = 'mobile';
+    } else if (isLowDesktop) {
+      profile = 'low-desktop';
+    } else {
+      profile = 'high-desktop';
+    }
+
+    var recommendedTier;
+    var maxOutPixels;
+    var maxDpr;
+    var useHighResTextures;
+    var preferDefaultPower;
+    var cap30Default;
+
+    if (profile === 'ultra-low') {
+      recommendedTier = 0;
+      maxOutPixels = 650000;
+      maxDpr = 1.0;
+      useHighResTextures = false;
+      preferDefaultPower = true;
+      cap30Default = true;
+    } else if (profile === 'mobile') {
+      var lowMobile = (deviceMemory > 0 && deviceMemory <= 3) || OLD_MOBILE_GPU_RE.test(gpu.rendererName);
+      recommendedTier = lowMobile ? 1 : 2;
+      maxOutPixels = 1200000;
+      maxDpr = 1.5;
+      useHighResTextures = false;
+      preferDefaultPower = true;
+      cap30Default = false;
+    } else if (profile === 'low-desktop') {
+      recommendedTier = 1;
+      maxOutPixels = 1600000;
+      maxDpr = 1.5;
+      useHighResTextures = false;
+      preferDefaultPower = true;
+      cap30Default = false;
+    } else {
+      recommendedTier = 2;
+      maxOutPixels = 2800000;
+      maxDpr = 2.0;
+      useHighResTextures = true;
+      preferDefaultPower = false;
+      cap30Default = false;
+    }
+
+    if (o.urlTier !== null && o.urlTier !== undefined && o.urlTier !== '') {
+      var parsedTier = parseInt(String(o.urlTier), 10);
+      if (Number.isFinite(parsedTier)) {
+        recommendedTier = Math.max(0, parsedTier);
+      }
+    }
+
+    return {
+      profile: profile,
+      isMobile: isMobile,
+      isChromebook: isChromebook,
+      recommendedTier: recommendedTier,
+      maxOutPixels: maxOutPixels,
+      maxDpr: maxDpr,
+      useHighResTextures: useHighResTextures,
+      preferDefaultPower: preferDefaultPower,
+      cap30Default: cap30Default,
+      deviceMemory: deviceMemory,
+      hardwareConcurrency: hardwareConcurrency,
+      gpu: gpu,
     };
   }
 
@@ -256,6 +438,14 @@
     var drawCalls = 0;
     var lastResolvedTarget = 0;
     var compositeInvalidateTarget = 0;
+    var supportsUniformSrcOffset = false;
+
+    // WASM 線形メモリビューキャッシュ（メモリ grow 等で buffer 参照または byteLength が変化した時のみ再生成）
+    var cachedBuf = null;
+    var cachedBufLen = -1;
+    var cachedU8 = null;
+    var cachedU32 = null;
+    var cachedF32 = null;
 
     var programs = [null];
     var uniformLocs = [null];
@@ -273,9 +463,61 @@
       var mem = getMemory();
       return mem ? mem.buffer : null;
     }
-    function memU8() { return new Uint8Array(memBuffer()); }
-    function memU32() { return new Uint32Array(memBuffer()); }
-    function memF32() { return new Float32Array(memBuffer()); }
+
+    function ensureCachedBuf() {
+      var buf = memBuffer();
+      if (!buf) return null;
+      var blen = buf.byteLength;
+      if (buf !== cachedBuf || blen !== cachedBufLen) {
+        cachedBuf = buf;
+        cachedBufLen = blen;
+        cachedU8 = null;
+        cachedU32 = null;
+        cachedF32 = null;
+      }
+      return buf;
+    }
+
+    function memU8() {
+      var buf = ensureCachedBuf();
+      if (!buf) return null;
+      if (!cachedU8) cachedU8 = new Uint8Array(buf);
+      return cachedU8;
+    }
+
+    function memU32() {
+      var buf = ensureCachedBuf();
+      if (!buf) return null;
+      if (!cachedU32) cachedU32 = new Uint32Array(buf);
+      return cachedU32;
+    }
+
+    function memF32() {
+      var buf = ensureCachedBuf();
+      if (!buf) return null;
+      if (!cachedF32) cachedF32 = new Float32Array(buf);
+      return cachedF32;
+    }
+
+    // WebGL2 標準の uniform*fv(loc, data, srcOffset, srcLength) ゼロアロケーション転送対応を判定する
+    function detectUniformSrcOffsetSupport(ctx) {
+      if (cfg.useUniformSrcOffset !== undefined) return !!cfg.useUniformSrcOffset;
+      if (!ctx) return false;
+      if (typeof WebGL2RenderingContext !== 'undefined' && ctx instanceof WebGL2RenderingContext) {
+        return true;
+      }
+      if (ctx._supportsUniformSrcOffset === true) return true;
+      var fn = ctx.uniform1fv;
+      if (typeof fn === 'function') {
+        if (fn.length >= 4) return true;
+        try {
+          if (Function.prototype.toString.call(fn).indexOf('[native code]') >= 0) return true;
+        } catch (_) {}
+      }
+      var mfn = ctx.uniformMatrix4fv;
+      if (typeof mfn === 'function' && mfn.length >= 5) return true;
+      return false;
+    }
 
     function decodeBytes(bytes) {
       if (td) return td.decode(bytes);
@@ -350,6 +592,7 @@
     function initGlState(ctx) {
       gl = ctx;
       contextLost = false;
+      supportsUniformSrcOffset = detectUniformSrcOffsetSupport(ctx);
       var mobile = getIsMobile();
       extColorFloat = gl.getExtension('EXT_color_buffer_float');
       extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
@@ -386,6 +629,12 @@
       emptyVao = null;
       gl = null;
       contextLost = false;
+      supportsUniformSrcOffset = false;
+      cachedBuf = null;
+      cachedBufLen = -1;
+      cachedU8 = null;
+      cachedU32 = null;
+      cachedF32 = null;
     }
 
     function buildHdrCandidates() {
@@ -511,42 +760,58 @@
         }
         if (!entry.loc) return;
         var n = dataLen >>> 0;
+        if (n === 0) return;
         var off = (dataPtr >>> 0) >> 2;
-        var arr = memF32().subarray(off, off + n);
+        var f32 = memF32();
+        if (!f32) return;
         if (entry.isInt) {
-          gl.uniform1i(entry.loc, arr[0] | 0);
+          gl.uniform1i(entry.loc, f32[off] | 0);
           return;
         }
         // getActiveUniform の型情報が分かれば配列長に依らず厳密に送出する（float[32] と vec4[28] の衝突を防止）
+        // WebGL2 では srcOffset / srcLength により一時 TypedArray 生成なしのゼロアロケーションで送出する
         if (entry.type === gl.FLOAT) {
-          if (n === 1) gl.uniform1f(entry.loc, arr[0]);
-          else gl.uniform1fv(entry.loc, arr);
+          if (n === 1) gl.uniform1f(entry.loc, f32[off]);
+          else if (supportsUniformSrcOffset) gl.uniform1fv(entry.loc, f32, off, n);
+          else gl.uniform1fv(entry.loc, f32.subarray(off, off + n));
         } else if (entry.type === gl.FLOAT_VEC2) {
-          gl.uniform2fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform2fv(entry.loc, f32, off, n);
+          else gl.uniform2fv(entry.loc, f32.subarray(off, off + n));
         } else if (entry.type === gl.FLOAT_VEC3) {
-          gl.uniform3fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform3fv(entry.loc, f32, off, n);
+          else gl.uniform3fv(entry.loc, f32.subarray(off, off + n));
         } else if (entry.type === gl.FLOAT_VEC4) {
-          gl.uniform4fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform4fv(entry.loc, f32, off, n);
+          else gl.uniform4fv(entry.loc, f32.subarray(off, off + n));
         } else if (entry.type === gl.FLOAT_MAT3) {
-          gl.uniformMatrix3fv(entry.loc, false, arr);
+          if (supportsUniformSrcOffset) gl.uniformMatrix3fv(entry.loc, false, f32, off, n);
+          else gl.uniformMatrix3fv(entry.loc, false, f32.subarray(off, off + n));
         } else if (entry.type === gl.FLOAT_MAT4) {
-          gl.uniformMatrix4fv(entry.loc, false, arr);
+          if (supportsUniformSrcOffset) gl.uniformMatrix4fv(entry.loc, false, f32, off, n);
+          else gl.uniformMatrix4fv(entry.loc, false, f32.subarray(off, off + n));
         } else if (n === 1) {
-          gl.uniform1f(entry.loc, arr[0]);
+          gl.uniform1f(entry.loc, f32[off]);
         } else if (n === 2) {
-          gl.uniform2fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform2fv(entry.loc, f32, off, n);
+          else gl.uniform2fv(entry.loc, f32.subarray(off, off + n));
         } else if (n === 3) {
-          gl.uniform3fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform3fv(entry.loc, f32, off, n);
+          else gl.uniform3fv(entry.loc, f32.subarray(off, off + n));
         } else if (n === 4) {
-          gl.uniform4fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform4fv(entry.loc, f32, off, n);
+          else gl.uniform4fv(entry.loc, f32.subarray(off, off + n));
         } else if (n === 9) {
-          gl.uniformMatrix3fv(entry.loc, false, arr);
+          if (supportsUniformSrcOffset) gl.uniformMatrix3fv(entry.loc, false, f32, off, n);
+          else gl.uniformMatrix3fv(entry.loc, false, f32.subarray(off, off + n));
         } else if (n === 16) {
-          gl.uniformMatrix4fv(entry.loc, false, arr);
+          if (supportsUniformSrcOffset) gl.uniformMatrix4fv(entry.loc, false, f32, off, n);
+          else gl.uniformMatrix4fv(entry.loc, false, f32.subarray(off, off + n));
         } else if ((n & 3) === 0) {
-          gl.uniform4fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform4fv(entry.loc, f32, off, n);
+          else gl.uniform4fv(entry.loc, f32.subarray(off, off + n));
         } else {
-          gl.uniform1fv(entry.loc, arr);
+          if (supportsUniformSrcOffset) gl.uniform1fv(entry.loc, f32, off, n);
+          else gl.uniform1fv(entry.loc, f32.subarray(off, off + n));
         }
       },
 
@@ -1596,6 +1861,8 @@
     resolveMaxMobileOutPixels: resolveMaxMobileOutPixels,
     computeEffectiveDpr: computeEffectiveDpr,
     computeCanvasDimensions: computeCanvasDimensions,
+    detectGpuInfo: detectGpuInfo,
+    detectDeviceProfile: detectDeviceProfile,
     parseGlResolveFlags: parseGlResolveFlags,
     acquireWebGL2WithRetry: acquireWebGL2WithRetry,
     bakeStagesAsync: bakeStagesAsync,

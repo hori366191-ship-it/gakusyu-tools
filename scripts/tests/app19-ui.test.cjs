@@ -549,7 +549,7 @@ test('全画面トグル: 標準/WebKit/Android PWAイマーシブ切替・navig
   assert.equal(r1.active, true);
   assert.equal(std.getFsRequestCalls(), 1);
   assert.deepEqual(JSON.parse(JSON.stringify(std.getFsRequestArgs()[0])), { navigationUI: 'hide' });
-  assert.equal(std.btnFullscreen.textContent, '⛶ 全画面解除');
+  assert.equal(std.btnFullscreen.textContent, '⛶ 解除');
   assert.equal(std.btnFullscreenPlay.textContent, '⛶ 解除');
   assert.equal(std.btnFullscreen.getAttribute('aria-pressed'), 'true');
   assert.equal(std.btnFullscreenPlay.getAttribute('aria-pressed'), 'true');
@@ -600,7 +600,7 @@ test('全画面トグル: 標準/WebKit/Android PWAイマーシブ切替・navig
   // 全画面突入中にブラウザが (display-mode: fullscreen) を真にしても解除ボタンを隠さないこと
   assert.equal(androidPwa.btnFullscreen.style.display, '');
   assert.equal(androidPwa.btnFullscreenPlay.style.display, '');
-  assert.equal(androidPwa.btnFullscreen.textContent, '⛶ 全画面解除');
+  assert.equal(androidPwa.btnFullscreen.textContent, '⛶ 解除');
   assert.equal(androidPwa.btnFullscreenPlay.textContent, '⛶ 解除');
   androidPwa.flushRaf();
   assert.deepEqual(androidPwa.getSyncSizeArgs(), [true, true]);
@@ -2852,8 +2852,8 @@ test('フェーズ10 モバイル画素数予算（1.10M px）と ?maxPx= クラ
   assert.equal(dims.outW, dims.renW);
   assert.equal(dims.outH, dims.renH);
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /maxMobileOutPixels = hostWebgl\.resolveMaxMobileOutPixels\(isMobile, urlParamsInit\.get\('maxPx'\)\)/);
-    assert.match(html, /hostWebgl\.computeCanvasDimensions\(\{[\s\S]*?outMatchesRender: true/);
+    assert.match(html, /hostWebgl\.resolveMaxMobileOutPixels\(isMobile, urlMaxPx/);
+    assert.match(html, /hostWebgl\.computeCanvasDimensions\(\{[\s\S]*?maxDesktopOutPixels:[\s\S]*?outMatchesRender: true/);
   }
 });
 
@@ -3546,7 +3546,7 @@ test('GPU 最適化3: HDR R11F_G11F_B10F 優先・Bloom FBO 遅延確保・inval
   assert.match(BUILT_HTML, /compositeInvalidateTarget = shouldInvalidateCompositeDepth\(\) \? lastResolvedTarget : 0;/);
   assert.match(BUILT_HTML, /if \(rt && rt\.depthTex && shouldInvalidateCompositeDepth\(\) && typeof gl\.invalidateFramebuffer === 'function'\) \{\s*\n\s*gl\.bindFramebuffer\(gl\.DRAW_FRAMEBUFFER, rt\.fbo\);\s*\n\s*gl\.invalidateFramebuffer\(gl\.DRAW_FRAMEBUFFER, \[gl\.DEPTH_ATTACHMENT\]\);/);
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /shouldInvalidateCompositeDepth:\s*\(\) => \(typeof qualityTier === 'number' \? qualityTier <= 1 : false\),/);
+    assert.match(html, /shouldInvalidateCompositeDepth:\s*\(\) => \(\(typeof qualityTier === 'number' \? qualityTier <= 1 : false\) \|\| isMobile\),/);
   }
   // Bloom FBO 遅延確保（モバイルは a/b を割り当てない / Tier<2 は保持しない）
   const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
@@ -3648,7 +3648,7 @@ test('A16 最適化3: 机 evalAntiqueDesk の起動時 GPU 事前ベイク（alb
   assert.match(desk, /albedo = vec3\(0\.16, 0\.082, 0\.036\);/, '側面フォールバック');
   // renderer
   assert.match(renderer, /priv fn bake_desk_textures\(mut r: RenderState\)/);
-  assert.match(renderer, /let ds: u32 = if r\.mobile_mode \{ 1024 \} else \{ 2048 \}/);
+  assert.match(renderer, /let ds: u32 = desk_tex_res_for\(r\)/);
   assert.match(renderer, /r\.t_desk_alb = app19\.host\.Gl\.bake_target\(ds, ds, 1\)\s*\n\s*r\.t_desk_nrm = app19\.host\.Gl\.bake_target\(ds, ds, 1\)/);
   assert.match(renderer, /app19\.host\.Gl\.bake_mips\(r\.t_desk_alb\)\s*\n\s*app19\.host\.Gl\.bake_mips\(r\.t_desk_nrm\)/);
   assert.match(renderer, /app19\.host\.Gl\.floats\(prog, "uDeskAlb", u8\)/);
@@ -6370,7 +6370,7 @@ test('待機時ボタン上下分離＆設定シート＆プレイ中バー整�
       'btn-shared-switch',
     ]);
 
-    // 1b. 右上バー .corner-bar-top は「検索」「カルテ」「視点」「設定」の 4 ボタン確定順序
+    // 1b. 右上バー .corner-bar-top は「検索」「カルテ」「視点」「全画面」「設定」の 5 ボタン確定順序
     const cornerTopMatch = html.match(/<div class="corner-bar-top" aria-label="待機メニュー">([\s\S]*?)<\/div>/);
     assert.ok(cornerTopMatch, '.corner-bar-top が存在する');
     const cornerTopIds = Array.from(cornerTopMatch[1].matchAll(/id="([^"]+)"/g), (m) => m[1]);
@@ -6378,6 +6378,7 @@ test('待機時ボタン上下分離＆設定シート＆プレイ中バー整�
       'btn-word-search',
       'btn-karte',
       'btn-view',
+      'btn-fullscreen',
       'btn-settings',
     ]);
 
@@ -6416,17 +6417,19 @@ test('待機時ボタン上下分離＆設定シート＆プレイ中バー整�
       'btn-exit-play',
     ]);
 
-    // 3. #sheet-settings 内に 5 コントロール＋#tilt-perm-box＋#sync-box が揃う
+    // 3. #sheet-settings 内に設定コントロール＋#tilt-perm-box＋#sync-box が揃う（全画面ボタンは .corner-bar-top へ移設済み）
     const settingsStart = html.indexOf('<div id="sheet-settings"');
     const karteStart = html.indexOf('<div id="sheet-karte"');
     assert.ok(settingsStart > 0 && karteStart > settingsStart);
     const settingsHtml = html.slice(settingsStart, karteStart);
     for (const id of [
-      'btn-case', 'btn-simple', 'settings-row-fullscreen', 'btn-fullscreen',
+      'btn-case', 'btn-simple',
       'btn-mute', 'tilt-perm-box', 'btn-tilt-perm-retry', 'sync-box', 'sync-auth-form', 'btn-diag',
     ]) {
       assert.ok(settingsHtml.includes(`id="${id}"`), `#sheet-settings 内に ${id} が存在する`);
     }
+    assert.ok(!settingsHtml.includes('id="settings-row-fullscreen"'), '#sheet-settings 内に settings-row-fullscreen が残っていないこと');
+    assert.ok(!settingsHtml.includes('id="btn-fullscreen"'), '#sheet-settings 内に btn-fullscreen が重複配置されていないこと');
     assert.match(settingsHtml, /data-close="sheet-settings"/);
 
     // 4. anySheetOpen / closeAllSheets / __appTest.openSheet('settings' / 'course-auth')
@@ -6965,6 +6968,128 @@ test('3D キー長押しコンテキストメニュー抑止・右クリック�
     assert.match(html, /canvas\.addEventListener\('touchend', onCanvasGyroGesture, \{ passive: true \}\);/);
     assert.match(html, /canvas\.addEventListener\('click', onCanvasGyroGesture\);/);
   }
+});
+
+test('全方位多端末対応（app20 準拠）契約: detectDeviceProfile・PC画素上限・Desktop学習/30fps防衛・html.is-low-tier・VRAM最適化・ゼロアロケーション同梱', () => {
+  // 1. 動的検証: detectDeviceProfile による 4 段階プロファイルと PC 画素上限 / DPR / useHighResTextures
+  const mkGl = (maxTex, renderer) => ({
+    MAX_TEXTURE_SIZE: 0x0D33,
+    RENDERER: 0x1F01,
+    VENDOR: 0x1F00,
+    getParameter(p) {
+      if (p === 0x0D33) return maxTex;
+      if (p === 0x9246) return renderer;
+      if (p === 0x1F01) return renderer;
+      return '';
+    },
+    getExtension(name) {
+      return name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 0x9246, UNMASKED_VENDOR_WEBGL: 0x9245 } : null;
+    },
+  });
+  const winDesk = { matchMedia: () => ({ matches: false }) };
+  const navHigh = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', deviceMemory: 16, hardwareConcurrency: 12 };
+  const navCrOS = { userAgent: 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0)', deviceMemory: 4, hardwareConcurrency: 4 };
+
+  const pHigh = hostWebgl.detectDeviceProfile(winDesk, navHigh, mkGl(16384, 'ANGLE (NVIDIA RTX 4060)'), {});
+  assert.equal(pHigh.profile, 'high-desktop');
+  assert.equal(pHigh.recommendedTier, 2);
+  assert.equal(pHigh.maxOutPixels, 2800000);
+  assert.equal(pHigh.maxDpr, 2.0);
+  assert.equal(pHigh.useHighResTextures, true);
+  assert.equal(pHigh.preferDefaultPower, false);
+  assert.equal(pHigh.cap30Default, false);
+
+  const pLow = hostWebgl.detectDeviceProfile(winDesk, navCrOS, mkGl(8192, 'ANGLE (Intel UHD Graphics 600)'), {});
+  assert.equal(pLow.profile, 'low-desktop');
+  assert.equal(pLow.recommendedTier, 1);
+  assert.equal(pLow.maxOutPixels, 1600000);
+  assert.equal(pLow.maxDpr, 1.5);
+  assert.equal(pLow.useHighResTextures, false);
+  assert.equal(pLow.preferDefaultPower, true);
+  assert.equal(pLow.cap30Default, false);
+
+  const pUltra = hostWebgl.detectDeviceProfile(winDesk, navHigh, mkGl(2048, 'Google SwiftShader'), {});
+  assert.equal(pUltra.profile, 'ultra-low');
+  assert.equal(pUltra.recommendedTier, 0);
+  assert.equal(pUltra.maxOutPixels, 650000);
+  assert.equal(pUltra.maxDpr, 1.0);
+  assert.equal(pUltra.useHighResTextures, false);
+  assert.equal(pUltra.preferDefaultPower, true);
+  assert.equal(pUltra.cap30Default, true);
+
+  // PC 総画素上限（maxDesktopOutPixels）が 4K/高 DPR PC で正しく機能すること
+  const dimsHigh = hostWebgl.computeCanvasDimensions({
+    cssW: 2560, cssH: 1440, dpr: 2, isMobile: false,
+    desktopMaxDpr: pHigh.maxDpr, maxDesktopOutPixels: pHigh.maxOutPixels, renderScale: 1.0, outMatchesRender: true,
+  });
+  assert.ok(dimsHigh.outW * dimsHigh.outH <= pHigh.maxOutPixels, 'high-desktop で 2.8M px 上限を遵守');
+  const dimsUltra = hostWebgl.computeCanvasDimensions({
+    cssW: 1920, cssH: 1080, dpr: 2, isMobile: false,
+    desktopMaxDpr: pUltra.maxDpr, maxDesktopOutPixels: pUltra.maxOutPixels, renderScale: 1.0, outMatchesRender: true,
+  });
+  assert.ok(dimsUltra.outW * dimsUltra.outH <= pUltra.maxOutPixels, 'ultra-low で 0.65M px 上限を遵守');
+
+  // 2. 静的契約: template.html とビルド済み index.html の両方で全配線を確認
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // URL パラメータ（?quality= / ?maxpx= & ?maxPx= 両対応 / ?shared=1）
+    assert.match(html, /const urlMaxPx = urlParamsInit\.get\('maxpx'\) !== null \? urlParamsInit\.get\('maxpx'\) : urlParamsInit\.get\('maxPx'\);/);
+    assert.match(html, /const isSharedDevice = urlParamsInit\.get\('shared'\) === '1';/);
+
+    // WebGL2 取得前の preProfile と powerPreference 接続、取得後の deviceProfile 確定
+    assert.match(html, /const preProfile = hostWebgl\.detectDeviceProfile\(window, navigator, null, \{[\s\S]*?urlQuality,[\s\S]*?urlMaxPx,[\s\S]*?\}\);/);
+    assert.match(html, /const glPowerPref = \(preProfile && preProfile\.preferDefaultPower\) \? 'default' : 'high-performance';/);
+    assert.match(html, /hostWebgl\.acquireWebGL2WithRetry\(\s*canvas,\s*\{ powerPreference: glPowerPref \},\s*4\s*\)/);
+    assert.match(html, /deviceProfile = hostWebgl\.detectDeviceProfile\(window, navigator, ctx, \{[\s\S]*?urlQuality,[\s\S]*?urlMaxPx,[\s\S]*?\}\);/);
+
+    // computeCanvasDimensions への maxDesktopOutPixels / desktopMaxDpr / mobileMaxDpr 接続
+    assert.match(html, /function resolveDesktopMaxPixels\(profile\)/);
+    assert.match(html, /hostWebgl\.computeCanvasDimensions\(\{[\s\S]*?mobileMaxDpr:\s*Math\.min\(1\.5, profMaxDpr\),[\s\S]*?desktopMaxDpr:\s*profMaxDpr,[\s\S]*?maxMobileOutPixels,[\s\S]*?maxDesktopOutPixels:/);
+
+    // createDrsController への Desktop 学習キャッシュ・30fps 防衛・maxTier / initialTier / want30 接続
+    assert.match(html, /function buildDrsTiersForProfile\(profile\)/);
+    assert.match(html, /t\.tier === 0 \? Object\.assign\(\{\}, t, \{ want30: cap30Def \}\) : Object\.assign\(\{\}, t\)/);
+    assert.match(html, /hostDrs\.createDrsController\(\{[\s\S]*?allowCacheOnDesktop:\s*true,[\s\S]*?allowCap30OnDesktop:\s*true,[\s\S]*?maxTier:\s*hasUrlTier \? 2 : recTier,[\s\S]*?initialTier:\s*recTier,[\s\S]*?storageEnabled:\s*!isSharedDevice,[\s\S]*?storageKey:\s*PERF_STORAGE_KEY,/);
+    assert.match(html, /const want30 = !benchActive && \(dsNow\.want30 \|\|/);
+
+    // 低ティア時 CSS ブラー停止（html.is-low-tier）と syncLowTierClass()
+    assert.match(html, /html\.is-low-tier \.chip, html\.is-low-tier \.pill, html\.is-low-tier \.bgm-pill \{\s*backdrop-filter: none;\s*-webkit-backdrop-filter: none;\s*\}/);
+    assert.match(html, /html\.is-low-tier \.sheet-backdrop \{[^}]*backdrop-filter: none;[^}]*-webkit-backdrop-filter: none;/);
+    assert.match(html, /function syncLowTierClass\(\) \{[\s\S]*?ds\.tier <= 0 \|\| !!\(deviceProfile && deviceProfile\.profile === 'ultra-low'\)[\s\S]*?document\.documentElement\.classList\.toggle\('is-low-tier', isLow\);/);
+
+    // shouldInvalidateCompositeDepth の (tier <= 1 || isMobile) 補強
+    assert.match(html, /shouldInvalidateCompositeDepth:\s*\(\) => \(\(typeof qualityTier === 'number' \? qualityTier <= 1 : false\) \|\| isMobile\),/);
+
+    // テクスチャ品質 FFI（起動時・コンテキスト復帰時）
+    assert.match(html, /wasmExports\.app_set_tex_quality\(appHandle, \(deviceProfile && deviceProfile\.useHighResTextures\) \? 1 : 0\)/);
+    assert.match(html, /wasmExports\.app_set_tex_quality\?\.\(appHandle, \(deviceProfile && deviceProfile\.useHighResTextures\) \? 1 : 0\)/);
+
+    // window.__app19Test / getPerfInfo() の診断項目と読み取り専用登録
+    assert.match(html, /window\.__app19Test = window\.__appTest;/);
+    assert.match(html, /'getPowerState', 'getGyroState', 'getPerfInfo'/);
+    assert.match(html, /getPerfInfo\(\) \{[\s\S]*?profile:[\s\S]*?maxTextureSize:[\s\S]*?isSoftwareRenderer:[\s\S]*?maxOutPixels:[\s\S]*?isLowTierClass: document\.documentElement\.classList\.contains\('is-low-tier'\)/);
+
+    // 既存全画面実装（isAppleTouchFullscreenRisk / pwa-install.js）が無傷であること
+    assert.match(html, /function isAppleTouchFullscreenRisk\(/);
+    assert.match(html, /pwa-install\.js/);
+  }
+
+  // 3. ビルド成果物に共通ホスト webgl-bridge.js のゼロアロケーション転送（supportsUniformSrcOffset）と detectDeviceProfile が同梱済み
+  assert.match(BUILT_HTML, /function detectDeviceProfile\(/);
+  assert.match(BUILT_HTML, /supportsUniformSrcOffset/);
+  assert.match(BUILT_HTML, /gl\.uniformMatrix4fv\(entry\.loc, false, f32, off, n\)/);
+
+  // 4. Blood 側 VRAM 最適化（app_set_tex_quality / desk_tex_res_for / shadow_res_for）の静的契約
+  const rendererSrc = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'app.blood'), 'utf8');
+  const wasmSrc = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'wasm', 'src', 'wasm_entry.blood'), 'utf8');
+  assert.match(rendererSrc, /pub tex_quality_override: i32/);
+  assert.match(rendererSrc, /pub desk_tex_res_alloc: u32/);
+  assert.match(rendererSrc, /pub fn desk_tex_res_for\(r: RenderState\) -> u32/);
+  assert.match(rendererSrc, /r\.mobile_mode \|\| r\.tex_quality_override == 0/);
+  assert.match(rendererSrc, /pub fn render_set_tex_quality\(mut r: RenderState, high_res: u32\)/);
+  assert.match(appSrc, /pub fn app_set_tex_quality\(mut s: AppState, high_res: u32\)/);
+  assert.match(appSrc, /s\.render\.tex_quality_override = tqo/);
+  assert.match(wasmSrc, /@export\("app_set_tex_quality"\)/);
 });
 
 
