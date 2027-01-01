@@ -1,0 +1,843 @@
+namespace app20.wasm
+
+// JS 共通ホスト（site-src/_shared/blood3d-host/・FFI 契約 v1）からインポートする WebGL2 / Audio / UI ブリッジ
+extern service WasmEnv {
+    fn gl_program(vs: [u8], fs: [u8]) -> u32 = "gl_program"
+    fn gl_use(prog: u32) = "gl_use"
+    fn gl_floats(prog: u32, name: [u8], data: [f32]) = "gl_floats"
+    fn gl_bind(unit: u32, tex: u32) = "gl_bind"
+    fn gl_mesh(verts: [f32], indices: [u32]) -> u32 = "gl_mesh"
+    fn gl_draw(mesh_id: u32, inst_count: u32) = "gl_draw"
+    fn gl_draw_range(mesh_id: u32, first: u32, count: u32) = "gl_draw_range"
+    fn gl_image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32 = "gl_image"
+    fn gl_table(tex: u32, w: u32, h: u32, data: [f32]) -> u32 = "gl_table"
+    fn gl_target(w: u32, h: u32, kind: u32, samples: u32) -> u32 = "gl_target"
+    fn gl_bake_target(w: u32, h: u32, kind: u32) -> u32 = "gl_bake_target"
+    fn gl_bake_mips(target_id: u32) = "gl_bake_mips"
+    fn gl_free(kind: u32, id: u32) = "gl_free"
+    fn gl_into(target_id: u32, w: u32, h: u32, clear_flags: u32) = "gl_into"
+    fn gl_resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32) = "gl_resolve"
+    fn gl_state(flags: u32) = "gl_state"
+    fn gl_full() = "gl_full"
+    fn host_pcm(id: u32, samples: [f32]) = "host_pcm"
+    fn host_sfx(id: u32, gain: f32, pan: f32, pitch: f32) = "host_sfx"
+    fn host_layer(id: u32, gain: f32) = "host_layer"
+    fn host_status(code: u32, v0: i32, v1: i32, v2: i32) = "host_status"
+}
+
+layer GlLive: app20.host.Gl needs { WasmEnv } {
+    fn program(vs: [u8], fs: [u8]) -> u32 { WasmEnv.gl_program(vs, fs) }
+    fn use_prog(prog: u32) { WasmEnv.gl_use(prog) }
+    fn floats(prog: u32, name: [u8], data: [f32]) { WasmEnv.gl_floats(prog, name, data) }
+    fn bind(unit: u32, tex: u32) { WasmEnv.gl_bind(unit, tex) }
+    fn mesh(verts: [f32], indices: [u32]) -> u32 { WasmEnv.gl_mesh(verts, indices) }
+    fn draw(mesh_id: u32, inst_count: u32) { WasmEnv.gl_draw(mesh_id, inst_count) }
+    fn draw_range(mesh_id: u32, first: u32, count: u32) { WasmEnv.gl_draw_range(mesh_id, first, count) }
+    fn image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32 { WasmEnv.gl_image(tex, w, h, fmt, pixels) }
+    fn table(tex: u32, w: u32, h: u32, data: [f32]) -> u32 { WasmEnv.gl_table(tex, w, h, data) }
+    fn target(w: u32, h: u32, kind: u32, samples: u32) -> u32 { WasmEnv.gl_target(w, h, kind, samples) }
+    fn bake_target(w: u32, h: u32, kind: u32) -> u32 { WasmEnv.gl_bake_target(w, h, kind) }
+    fn bake_mips(target_id: u32) { WasmEnv.gl_bake_mips(target_id) }
+    fn free(kind: u32, id: u32) { WasmEnv.gl_free(kind, id) }
+    fn into(target_id: u32, w: u32, h: u32, clear_flags: u32) { WasmEnv.gl_into(target_id, w, h, clear_flags) }
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32) { WasmEnv.gl_resolve(src_target, dst_target, w, h, flags) }
+    fn state(flags: u32) { WasmEnv.gl_state(flags) }
+    fn full() { WasmEnv.gl_full() }
+}
+
+layer AudioLive: app20.host.AudioHost needs { WasmEnv } {
+    fn pcm(id: u32, samples: [f32]) { WasmEnv.host_pcm(id, samples) }
+    fn sfx(id: u32, gain: f32, pan: f32, pitch: f32) { WasmEnv.host_sfx(id, gain, pan, pitch) }
+    fn layer(id: u32, gain: f32) { WasmEnv.host_layer(id, gain) }
+}
+
+layer UiLive: app20.host.UiHost needs { WasmEnv } {
+    fn status(code: u32, v0: i32, v1: i32, v2: i32) { WasmEnv.host_status(code, v0, v1, v2) }
+}
+
+// --- 共通 FFI 契約 v1 エクスポート ---
+
+@export("app_state_size")
+pub fn app_state_size() -> u32 {
+    std.mem.size_of<app20.app.AppState>().to_u32()
+}
+
+@export("app_init")
+pub fn app_init(handle: u32, seed: u32, reduced: u32) -> u32 {
+    if handle == 0 {
+        return 0
+    }
+    let st = app20.app.app_new(seed, reduced)
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+    }
+    handle
+}
+
+@export("app_set_quality")
+pub fn app_set_quality(handle: u32, mobile: u32) {
+    if handle == 0 {
+        return
+    }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            app20.app.set_quality_mobile(mut st, mobile)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+        }
+    }
+}
+
+@export("app_set_tex_quality")
+pub fn app_set_tex_quality(handle: u32, high_res: u32) {
+    if handle == 0 {
+        return
+    }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            app20.app.set_tex_quality(mut st, high_res)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+        }
+    }
+}
+
+@export("app_set_quality_tier")
+pub fn app_set_quality_tier(handle: u32, tier: i32) {
+    if handle == 0 {
+        return
+    }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            app20.app.set_quality_tier(mut st, tier)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+        }
+    }
+}
+
+@export("app_apply_view_config")
+pub fn app_apply_view_config(handle: u32, rw: u32, rh: u32, ow: u32, oh: u32, tier: i32) {
+    if handle == 0 {
+        return
+    }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            app20.app.apply_view_config(mut st, rw, rh, ow, oh, tier)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+        }
+    }
+}
+
+@export("app_resize")
+pub fn app_resize(handle: u32, rw: u32, rh: u32, ow: u32, oh: u32) {
+    if handle == 0 {
+        return
+    }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            app20.app.resize_view(mut st, rw, rh, ow, oh)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+        }
+    }
+}
+
+@export("app_reset_render")
+pub fn app_reset_render(handle: u32) {
+    if handle == 0 {
+        return
+    }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+        app20.app.reset_render(mut st)
+        std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+    }
+}
+
+@export("app_bake_count")
+pub fn app_bake_count() -> u32 {
+    app20.renderer.BAKE_STEPS
+}
+
+@export("app_bake")
+pub fn app_bake(handle: u32, step: u32) {
+    if handle == 0 {
+        return
+    }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            app20.app.bake_step(mut st, step)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+        }
+    }
+}
+
+@export("app_is_busy")
+pub fn app_is_busy(handle: u32) -> u32 {
+    if handle == 0 {
+        return 0
+    }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+        app20.app.is_busy(st)
+    }
+}
+
+@export("app_activity_level")
+pub fn app_activity_level(handle: u32) -> i32 {
+    if handle == 0 {
+        return 0
+    }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+        app20.app.activity_level(st)
+    }
+}
+
+@export("app_get_anchor_version")
+pub fn app_get_anchor_version(handle: u32) -> u32 {
+    if handle == 0 {
+        return 0
+    }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+        app20.app.get_anchor_version(st)
+    }
+}
+
+@export("app_wake")
+pub fn app_wake(handle: u32) {
+    if handle == 0 {
+        return
+    }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+        app20.app.wake(mut st)
+        std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+    }
+}
+
+@export("app_frame")
+pub fn app_frame(handle: u32, dt: f32, draw_flag: u32) -> u32 {
+    if handle == 0 {
+        return 0
+    }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            let drew = app20.app.frame(mut st, dt, draw_flag)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+            drew
+        }
+    }
+}
+
+@export("app_dial_tex_id")
+pub fn app_dial_tex_id(handle: u32) -> u32 {
+    if handle == 0 {
+        return 0
+    }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+        st.render.tex_dial
+    }
+}
+
+@export("app_battery_tex_id")
+pub fn app_battery_tex_id(handle: u32) -> u32 {
+    if handle == 0 {
+        return 0
+    }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+        st.render.tex_battery
+    }
+}
+
+@export("app_sound_count")
+pub fn app_sound_count() -> u32 {
+    app20.synth.SOUND_COUNT
+}
+
+@export("app_sound")
+pub fn app_sound(id: u32) {
+    provide { WasmEnv, AudioLive } {
+        app20.synth.bake_sound(id)
+    }
+}
+
+// --- app20 固有 回路制御・操作・計測 FFI エクスポート ---
+
+@export("app_load_preset")
+pub fn app_load_preset(handle: u32, preset_id: u32) -> u32 {
+    if handle == 0 {
+        return app20.circuit.STATUS_SINGULAR
+    }
+    let res: (u32, app20.app.UiNotice) = provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            let notice = app20.app.load_preset(mut st, preset_id)
+            let status = st.solution.status
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+            (status, notice)
+        }
+    }
+    // リエンタラント防止: 状態書き戻し完了後に UiHost.status を通知する
+    provide { WasmEnv, UiLive } {
+        app20.app.flush_notice(res.1)
+    }
+    res.0
+}
+
+@export("app_set_branch")
+pub fn app_set_branch(
+    handle: u32,
+    branch_id: u32,
+    kind: u32,
+    value_a: f32,
+    value_b: f32,
+    closed: u32,
+) -> u32 {
+    if handle == 0 {
+        return app20.circuit.STATUS_SINGULAR
+    }
+    let res: (u32, app20.app.UiNotice) = provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            let notice = app20.app.set_branch(mut st, branch_id, kind, value_a, value_b, closed)
+            let status = st.solution.status
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+            (status, notice)
+        }
+    }
+    provide { WasmEnv, UiLive } {
+        app20.app.flush_notice(res.1)
+    }
+    res.0
+}
+
+@export("app_set_branch_reversed")
+pub fn app_set_branch_reversed(handle: u32, branch_id: u32, rev: u32) -> u32 {
+    if handle == 0 {
+        return app20.circuit.STATUS_SINGULAR
+    }
+    let res: (u32, app20.app.UiNotice) = provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            let notice = app20.app.set_branch_reversed(mut st, branch_id, rev)
+            let status = st.solution.status
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+            (status, notice)
+        }
+    }
+    provide { WasmEnv, UiLive } {
+        app20.app.flush_notice(res.1)
+    }
+    res.0
+}
+
+@export("app_set_ground_node")
+pub fn app_set_ground_node(handle: u32, node_id: u32) -> u32 {
+    if handle == 0 {
+        return app20.circuit.STATUS_SINGULAR
+    }
+    provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            let status = app20.app.set_ground_node(mut st, node_id)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+            status
+        }
+    }
+}
+
+@export("app_set_probes")
+pub fn app_set_probes(handle: u32, pos_node: u32, neg_node: u32) -> f32 {
+    if handle == 0 {
+        return 0.0
+    }
+    provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            let dv = app20.app.set_probes(mut st, pos_node, neg_node)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+            dv
+        }
+    }
+}
+
+@export("app_set_view_flags")
+pub fn app_set_view_flags(
+    handle: u32,
+    lift_target_0_100: u32,
+    eq_color_on: u32,
+    flow_mode: u32,
+    camera_preset: u32,
+) {
+    if handle == 0 {
+        return
+    }
+    provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            app20.app.set_view_flags(mut st, lift_target_0_100, eq_color_on, flow_mode, camera_preset)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+        }
+    }
+}
+
+@export("app_pointer")
+pub fn app_pointer(handle: u32, kind: u32, x: f32, y: f32, dx: f32, dy: f32) -> i32 {
+    if handle == 0 {
+        return -1
+    }
+    let res: (i32, app20.app.UiNotice) = provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            let r = app20.app.handle_pointer(mut st, kind, x, y, dx, dy)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+            r
+        }
+    }
+    provide { WasmEnv, UiLive } {
+        app20.app.flush_notice(res.1)
+    }
+    res.0
+}
+
+@export("app_set_selected")
+pub fn app_set_selected(handle: u32, target_id: u32) {
+    if handle == 0 {
+        return
+    }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+        app20.app.set_selected(mut st, target_id)
+        std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+    }
+}
+
+@export("app_set_bench_mask")
+pub fn app_set_bench_mask(handle: u32, mask: u32) {
+    if handle == 0 {
+        return
+    }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+        app20.app.set_bench_mask(mut st, mask)
+        std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+    }
+}
+
+@export("app_set_bench_msaa")
+pub fn app_set_bench_msaa(handle: u32, samples: i32) {
+    if handle == 0 {
+        return
+    }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            app20.app.set_bench_msaa(mut st, samples)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+        }
+    }
+}
+
+// 回路解テレメトリをフラットな f32 配列へ一括書き出しする
+// レイアウト:
+//   [0..8): status, node_count, branch_count, eq_group_count, total_supply_w, total_load_w, eq_resistance_ohm, probe_dv
+//   ノード部 (node_count * 3): [node_v, node_eq_group, node_floating]
+//   ブランチ部 (branch_count * 3): [branch_i, branch_v, branch_p]
+@export("app_read_telemetry")
+pub fn app_read_telemetry(handle: u32, out_ptr: u32, max_floats: u32) -> u32 {
+    if handle == 0 || out_ptr == 0 || max_floats < 8 {
+        return 0
+    }
+    provide { std.Unsafe } {
+        let st_ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(st_ptr)
+        let out = std.ffi.MutPtr.from_raw<f32>(out_ptr.to_u64())
+        let cap = max_floats.to_u64()
+        let c = st.circuit
+        let sol = st.solution
+
+        std.ffi.MutPtr.write_at<f32>(out, 0, sol.status.to_f32())
+        std.ffi.MutPtr.write_at<f32>(out, 1, c.node_count.to_f32())
+        std.ffi.MutPtr.write_at<f32>(out, 2, c.branch_count.to_f32())
+        std.ffi.MutPtr.write_at<f32>(out, 3, sol.eq_group_count.to_f32())
+        std.ffi.MutPtr.write_at<f32>(out, 4, sol.total_supply_w.to_f32())
+        std.ffi.MutPtr.write_at<f32>(out, 5, sol.total_load_w.to_f32())
+        std.ffi.MutPtr.write_at<f32>(out, 6, sol.eq_resistance_ohm.to_f32())
+        std.ffi.MutPtr.write_at<f32>(out, 7, sol.probe_dv.to_f32())
+
+        let cursor: u64 = 8
+        let n64 = c.node_count.to_u64()
+        for ni in 0..n64 {
+            if cursor + 3 > cap {
+                return cursor.to_u32()
+            }
+            std.ffi.MutPtr.write_at<f32>(out, cursor, sol.node_v[ni].to_f32())
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 1, sol.node_eq_group[ni].to_f32())
+            let flt: f32 = if sol.node_floating[ni] { 1.0 } else { 0.0 }
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 2, flt)
+            cursor += 3
+        }
+
+        let m64 = c.branch_count.to_u64()
+        for bi in 0..m64 {
+            if cursor + 3 > cap {
+                return cursor.to_u32()
+            }
+            std.ffi.MutPtr.write_at<f32>(out, cursor, sol.branch_i[bi].to_f32())
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 1, sol.branch_v[bi].to_f32())
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 2, sol.branch_p[bi].to_f32())
+            cursor += 3
+        }
+
+        // 後方互換拡張: 末尾 4 floats にエラー原因診断を追記（max_floats >= cursor + 4 のときのみ）
+        if cursor + 4 <= cap {
+            std.ffi.MutPtr.write_at<f32>(out, cursor, sol.error_kind.to_f32())
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 1, sol.error_primary_branch.to_f32())
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 2, sol.error_secondary_branch.to_f32())
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 3, sol.error_branch_mask.to_f32())
+            cursor += 4
+        }
+
+        cursor.to_u32()
+    }
+}
+
+// 回路トポロジをフラットな f32 配列へ一括書き出しする（web/template.html の parseTopologyBuffer と完全一致）
+// レイアウト:
+//   [0..6): preset_id, node_count, branch_count, ground_node, probe_pos, probe_neg
+//   ノード部 (node_count * 2): [x, z]
+//   ブランチ部 (branch_count * 9): [node_a, node_b, kind, value_a, value_b, closed, reversed, editable, has_switch]
+@export("app_read_topology")
+pub fn app_read_topology(handle: u32, out_ptr: u32, max_floats: u32) -> u32 {
+    if handle == 0 || out_ptr == 0 || max_floats < 6 {
+        return 0
+    }
+    provide { std.Unsafe } {
+        let st_ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(st_ptr)
+        let out = std.ffi.MutPtr.from_raw<f32>(out_ptr.to_u64())
+        let cap = max_floats.to_u64()
+        let c = st.circuit
+
+        std.ffi.MutPtr.write_at<f32>(out, 0, c.preset_id.to_f32())
+        std.ffi.MutPtr.write_at<f32>(out, 1, c.node_count.to_f32())
+        std.ffi.MutPtr.write_at<f32>(out, 2, c.branch_count.to_f32())
+        std.ffi.MutPtr.write_at<f32>(out, 3, c.ground_node.to_f32())
+        std.ffi.MutPtr.write_at<f32>(out, 4, c.probe_pos.to_f32())
+        std.ffi.MutPtr.write_at<f32>(out, 5, c.probe_neg.to_f32())
+
+        let cursor: u64 = 6
+        let n64 = c.node_count.to_u64()
+        for ni in 0..n64 {
+            if cursor + 2 > cap {
+                return cursor.to_u32()
+            }
+            std.ffi.MutPtr.write_at<f32>(out, cursor, c.nodes[ni].x)
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 1, c.nodes[ni].z)
+            cursor += 2
+        }
+
+        let m64 = c.branch_count.to_u64()
+        for bi in 0..m64 {
+            if cursor + 9 > cap {
+                return cursor.to_u32()
+            }
+            let br = c.branches[bi]
+            std.ffi.MutPtr.write_at<f32>(out, cursor, br.node_a.to_f32())
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 1, br.node_b.to_f32())
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 2, br.kind.to_f32())
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 3, br.value_a.to_f32())
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 4, br.value_b.to_f32())
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 5, if br.closed { 1.0 } else { 0.0 })
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 6, if br.reversed { 1.0 } else { 0.0 })
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 7, if br.editable { 1.0 } else { 0.0 })
+            std.ffi.MutPtr.write_at<f32>(out, cursor + 8, if br.has_switch { 1.0 } else { 0.0 })
+            cursor += 9
+        }
+
+        cursor.to_u32()
+    }
+}
+
+// --- Phase 10 新規 FFI 4 本（ホバー連動・3D ガイドリング・副作用なしピック・画面投影アンカー） ---
+
+@export("app_set_hover")
+pub fn app_set_hover(ptr: u32, ui_id: i32) {
+    if ptr == 0 {
+        return
+    }
+    provide { std.Unsafe } {
+        let st_ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(ptr.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(st_ptr)
+        app20.app.set_hover(mut st, ui_id)
+        std.ffi.MutPtr.write<app20.app.AppState>(st_ptr, st)
+    }
+}
+
+@export("app_set_guide")
+pub fn app_set_guide(ptr: u32, branch_mask: u32, node_mask: u32, mode: i32) {
+    if ptr == 0 {
+        return
+    }
+    provide { std.Unsafe } {
+        let st_ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(ptr.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(st_ptr)
+        app20.app.set_guide(mut st, branch_mask, node_mask, mode)
+        std.ffi.MutPtr.write<app20.app.AppState>(st_ptr, st)
+    }
+}
+
+@export("app_pick_at")
+pub fn app_pick_at(ptr: u32, nx: f32, ny: f32) -> i32 {
+    if ptr == 0 {
+        return -1
+    }
+    provide { std.Unsafe } {
+        let st_ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(ptr.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(st_ptr)
+        app20.app.pick_at(st, nx, ny)
+    }
+}
+
+// 現在のカメラ VP 行列で全アンカーを正規化画面座標 (nx, ny, vis) へ投影しフラット書き出しする
+// レイアウト:
+//   [0..6): node_count, branch_count, lift_t, has_caliper(1/0), caliper_nx, caliper_ny
+//   [6..9): vm_nx, vm_ny, vm_vis
+//   [9 .. 9 + N*3): 各ノード (nx, ny, vis)
+//   [9 + N*3 .. 9 + N*3 + M*3): 各ブランチ部品中央 (nx, ny, vis)
+@export("app_read_screen_anchors")
+pub fn app_read_screen_anchors(ptr: u32, out_ptr: u32, max_floats: i32) -> i32 {
+    if ptr == 0 || out_ptr == 0 || max_floats < 9 {
+        return 0
+    }
+    provide { std.Unsafe } {
+        let st_ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(ptr.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(st_ptr)
+        let out = std.ffi.MutPtr.from_raw<f32>(out_ptr.to_u64())
+        let res = app20.app.read_screen_anchors_array(st)
+        let arr = res.0
+        let total = res.1
+        let limit = if max_floats < total { max_floats } else { total }
+        let lim64 = limit.to_u64()
+        for i in 0..lim64 {
+            std.ffi.MutPtr.write_at<f32>(out, i, arr[i])
+        }
+        limit
+    }
+}
+
+// --- 自由回路ビルダー拡張 FFI 8 本 ---
+
+@export("app_begin_custom")
+pub fn app_begin_custom(handle: u32, mode: u32) -> i32 {
+    if handle == 0 {
+        return -1
+    }
+    let res: (i32, app20.app.UiNotice) = provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            let r = app20.app.begin_custom(mut st, mode)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+            r
+        }
+    }
+    provide { WasmEnv, UiLive } {
+        app20.app.flush_notice(res.1)
+    }
+    res.0
+}
+
+@export("app_custom_add_branch_grid")
+pub fn app_custom_add_branch_grid(
+    handle: u32,
+    gx0: u32,
+    gz0: u32,
+    gx1: u32,
+    gz1: u32,
+    kind: u32,
+    val_a: f32,
+    val_b: f32,
+    has_switch: u32,
+) -> i32 {
+    if handle == 0 {
+        return -1
+    }
+    let res: (i32, app20.app.UiNotice) = provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            let r = app20.app.custom_add_branch_grid(mut st, gx0, gz0, gx1, gz1, kind, val_a, val_b, has_switch)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+            r
+        }
+    }
+    provide { WasmEnv, UiLive } {
+        app20.app.flush_notice(res.1)
+    }
+    res.0
+}
+
+@export("app_custom_add_branch_nodes")
+pub fn app_custom_add_branch_nodes(
+    handle: u32,
+    node_a: u32,
+    node_b: u32,
+    kind: u32,
+    val_a: f32,
+    val_b: f32,
+    has_switch: u32,
+) -> i32 {
+    if handle == 0 {
+        return -1
+    }
+    let res: (i32, app20.app.UiNotice) = provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            let r = app20.app.custom_add_branch_nodes(mut st, node_a, node_b, kind, val_a, val_b, has_switch)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+            r
+        }
+    }
+    provide { WasmEnv, UiLive } {
+        app20.app.flush_notice(res.1)
+    }
+    res.0
+}
+
+@export("app_custom_add_branch_endpoints")
+pub fn app_custom_add_branch_endpoints(
+    handle: u32,
+    ep_a: i32,
+    ep_b: i32,
+    kind: u32,
+    val_a: f32,
+    val_b: f32,
+    has_switch: u32,
+) -> i32 {
+    if handle == 0 {
+        return -1
+    }
+    let res: (i32, app20.app.UiNotice) = provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            let r = app20.app.custom_add_branch_endpoints(mut st, ep_a, ep_b, kind, val_a, val_b, has_switch)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+            r
+        }
+    }
+    provide { WasmEnv, UiLive } {
+        app20.app.flush_notice(res.1)
+    }
+    res.0
+}
+
+@export("app_custom_remove_branch")
+pub fn app_custom_remove_branch(handle: u32, branch_id: u32) -> i32 {
+    if handle == 0 {
+        return -1
+    }
+    let res: (i32, app20.app.UiNotice) = provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+            let r = app20.app.custom_remove_branch(mut st, branch_id)
+            std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+            r
+        }
+    }
+    provide { WasmEnv, UiLive } {
+        app20.app.flush_notice(res.1)
+    }
+    res.0
+}
+
+@export("app_custom_load_snapshot")
+pub fn app_custom_load_snapshot(handle: u32, ptr: u32, len: u32) -> i32 {
+    if handle == 0 || ptr == 0 || len < 5 {
+        return -1
+    }
+    let res: (i32, app20.app.UiNotice) = provide { WasmEnv, AudioLive } {
+        provide { std.Unsafe } {
+            let st_ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app20.app.AppState>(st_ptr)
+            let src = std.ffi.MutPtr.from_raw<f32>(ptr.to_u64())
+            // スナップショット最大長は 5 + 16*2 + 24*9 = 253 floats
+            let copy_len: u64 = if len > 256 { 256 } else { len.to_u64() }
+            let buf: [f32; 256] = [0.0; 256]
+            for i in 0..copy_len {
+                buf[i] = std.ffi.MutPtr.read_at<f32>(src, i)
+            }
+            let r = app20.app.custom_load_snapshot_slice(mut st, buf[0..copy_len])
+            if r.0 >= 0 {
+                std.ffi.MutPtr.write<app20.app.AppState>(st_ptr, st)
+            }
+            r
+        }
+    }
+    provide { WasmEnv, UiLive } {
+        app20.app.flush_notice(res.1)
+    }
+    res.0
+}
+
+@export("app_pick_board_grid")
+pub fn app_pick_board_grid(handle: u32, nx: f32, ny: f32) -> i32 {
+    if handle == 0 {
+        return -1
+    }
+    provide { std.Unsafe } {
+        let st_ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(st_ptr)
+        app20.app.pick_board_grid(st, nx, ny)
+    }
+}
+
+@export("app_set_build_preview")
+pub fn app_set_build_preview(handle: u32, active: u32, start_ep: i32, hover_ep: i32) -> i32 {
+    if handle == 0 {
+        return 0
+    }
+    provide { std.Unsafe } {
+        let st_ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(st_ptr)
+        let changed = app20.app.set_build_preview(mut st, active, start_ep, hover_ep)
+        std.ffi.MutPtr.write<app20.app.AppState>(st_ptr, st)
+        changed
+    }
+}

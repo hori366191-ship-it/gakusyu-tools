@@ -1,0 +1,394 @@
+namespace app20.m2_assets_tests
+
+// 浮動小数点の近似一致ヘルパー
+priv fn approx_f32(a: f32, b: f32, eps: f32) -> bool {
+    std.f32.abs(a - b) <= eps
+}
+
+// 共通メッシュ厳密検証ヘルパー
+// - 頂点配列が 14 の倍数、非空
+// - インデックス配列が 3 の倍数、非空、全要素が頂点数未満
+// - 全浮動小数点が有限値
+// - 全法線の長さが 0.95..1.05
+// - roughness / metalness が [0.0, 1.0]、mat_id が [0.0, 9.0]
+// - min_y が [min_y_lo, min_y_hi] に収まる
+priv fn assert_valid_mesh(
+    mb: app20.math_geo.MeshBuilder,
+    min_y_lo: f32,
+    min_y_hi: f32,
+) {
+    let vf = app20.math_geo.VERTEX_FLOATS
+    assert mb.verts.len() > 0
+    assert mb.verts.len() % vf == 0
+    assert mb.indices.len() > 0
+    assert mb.indices.len() % 3 == 0
+
+    let vcount = mb.verts.len() / vf
+    let vcount_u32 = vcount.to_u32()
+
+    for ii in 0..mb.indices.len() {
+        assert mb.indices[ii] < vcount_u32
+    }
+
+    let min_y: f32 = 1.0e9
+    for vi in 0..vcount {
+        let o = vi * vf
+        for k in 0..vf {
+            assert std.f32.is_finite(mb.verts[o + k])
+        }
+        let y = mb.verts[o + 1]
+        if y < min_y {
+            min_y = y
+        }
+        let nx = mb.verts[o + 3]
+        let ny = mb.verts[o + 4]
+        let nz = mb.verts[o + 5]
+        let nlen = std.f32.sqrt(nx * nx + ny * ny + nz * nz)
+        assert nlen >= 0.95 && nlen <= 1.05
+
+        let rough = mb.verts[o + 11]
+        let metal = mb.verts[o + 12]
+        let mat_id = mb.verts[o + 13]
+        assert rough >= 0.0 && rough <= 1.0
+        assert metal >= 0.0 && metal <= 1.0
+        assert mat_id >= 0.0 && mat_id <= 9.0
+    }
+
+    assert min_y >= min_y_lo && min_y <= min_y_hi
+}
+
+// 1. ベクトル演算・行列演算・逆行列・ゼロ除算ガード検証
+test "math_geo vectors matrices and invert_4x4 work safely" {
+    let a = app20.math_geo.v3(1.0, 2.0, 3.0)
+    let b = app20.math_geo.v3(-2.0, 0.5, 4.0)
+    let c = app20.math_geo.add(a, b)
+    assert approx_f32(c.x, -1.0, 1.0e-5)
+    assert approx_f32(c.y, 2.5, 1.0e-5)
+    assert approx_f32(c.z, 7.0, 1.0e-5)
+
+    let d = app20.math_geo.cross(app20.math_geo.v3(1.0, 0.0, 0.0), app20.math_geo.v3(0.0, 1.0, 0.0))
+    assert approx_f32(d.z, 1.0, 1.0e-5)
+
+    // ゼロベクトルでも NaN を出さずフォールバック単位ベクトルへ収まる
+    let zn = app20.math_geo.norm_safe(app20.math_geo.v3_zero(), app20.math_geo.v3(0.0, 1.0, 0.0))
+    assert approx_f32(app20.math_geo.len(zn), 1.0, 1.0e-5)
+    assert approx_f32(zn.y, 1.0, 1.0e-5)
+
+    // 複合アフィン変換行列と逆行列の積が単位行列へ一致する
+    let m = app20.math_geo.mul(
+        app20.math_geo.translate(1.5, -0.4, 2.2),
+        app20.math_geo.mul(
+            app20.math_geo.rot_y(0.73),
+            app20.math_geo.mul(
+                app20.math_geo.rot_x(-0.42),
+                app20.math_geo.mat4_scale(1.2, 0.85, 1.4),
+            ),
+        ),
+    )
+    let inv = app20.math_geo.invert_4x4(m)
+    let prod = app20.math_geo.mul(m, inv)
+    for col in 0..4 {
+        for row in 0..4 {
+            let expected: f32 = if col == row { 1.0 } else { 0.0 }
+            assert approx_f32(prod.m[col * 4 + row], expected, 1.0e-4)
+        }
+    }
+
+    // ゼロ行列・縮退 look_at・異常 perspective でも全要素有限値
+    let zero_m = app20.math_geo.Mat4 { m: [0.0; 16] }
+    let inv_zero = app20.math_geo.invert_4x4(zero_m)
+    assert approx_f32(inv_zero.m[0], 1.0, 1.0e-5)
+
+    let view = app20.math_geo.look_at(
+        app20.math_geo.v3(0.0, 3.0, 0.0),
+        app20.math_geo.v3(0.0, 0.0, 0.0),
+        app20.math_geo.v3(0.0, 1.0, 0.0),
+    )
+    let proj = app20.math_geo.perspective(0.78, 1.42, 0.1, 40.0)
+    for k in 0..16 {
+        assert std.f32.is_finite(view.m[k])
+        assert std.f32.is_finite(proj.m[k])
+    }
+}
+
+// 2. 実験机天板 + 木台ボード + バインディングポスト + ナイフスイッチ + 豆電球メッシュ検証
+test "workbench binding post knife switch and bulb meshes are valid" {
+    // 0. 使い込まれた木製実験机天板（上面 y = -0.20, 底面 y = -0.62）
+    let desk = app20.scene_meshes.build_lab_desk()
+    assert_valid_mesh(desk, -0.625, -0.615)
+
+    // 1. 大型ウォールナット木台（厚み 0.20, 上面 y = 0.0 -> min_y ≈ -0.20）
+    //    および四隅 L 字真鍮プレートの全頂点がボード外寸 (|x| <= 2.405, |z| <= 1.605) 内に収まること
+    let board = app20.scene_meshes.build_workbench_board()
+    assert_valid_mesh(board, -0.205, -0.195)
+    let vf = app20.math_geo.VERTEX_FLOATS
+    let bvc = board.verts.len() / vf
+    for vi in 0..bvc {
+        let o = vi * vf
+        let bx = board.verts[o]
+        let by = board.verts[o + 1]
+        let bz = board.verts[o + 2]
+        assert std.f32.abs(bx) <= 2.405
+        assert std.f32.abs(bz) <= 1.605
+        // 真鍮金具（MAT_BRASS）は上段天板 (|x| <= 2.28, |z| <= 1.48) 内側に厳密収容
+        if approx_f32(board.verts[o + 13], app20.math_geo.MAT_BRASS, 0.01) {
+            assert std.f32.abs(bx) <= 2.22
+            assert std.f32.abs(bz) <= 1.42
+            assert by >= -0.002 && by <= 0.035
+        }
+    }
+
+    // 2. 真鍮バインディングポスト（接地 y = 0.0）
+    let post = app20.scene_meshes.build_binding_post()
+    assert_valid_mesh(post, -0.002, 0.002)
+
+    // 3. ナイフスイッチ台座（接地）& 可動ブレード（ヒンジ原点基準）
+    let sw_base = app20.scene_meshes.build_knife_switch_base()
+    assert_valid_mesh(sw_base, -0.002, 0.002)
+    let sw_blade = app20.scene_meshes.build_knife_switch_blade()
+    assert_valid_mesh(sw_blade, -0.035, 0.005)
+
+    // 4. 豆電球（ソケット台座接地 + M 字二重螺旋フィラメント + 涙滴ガラス球＆内部ステム）
+    let bulb_base = app20.scene_meshes.build_bulb_base()
+    assert_valid_mesh(bulb_base, -0.002, 0.002)
+    let bulb_fil = app20.scene_meshes.build_bulb_filament()
+    assert_valid_mesh(bulb_fil, 0.28, 0.32)
+    let bulb_glass = app20.scene_meshes.build_bulb_glass()
+    assert_valid_mesh(bulb_glass, 0.16, 0.18)
+}
+
+// 3. セラミック抵抗 + 乾電池ホルダ + アナログ計器 + プローブ＆アースピン検証
+test "resistor battery meter probe and ground pin meshes are valid" {
+    // 5. セラミック抵抗（台座接地 + 帯リング + IEC カラーコード）
+    let res_base = app20.scene_meshes.build_resistor_base()
+    assert_valid_mesh(res_base, -0.002, 0.002)
+    let res_ring = app20.scene_meshes.build_resistor_band_ring()
+    assert_valid_mesh(res_ring, -0.050, -0.040)
+    for d in 0..12 {
+        let col = app20.scene_meshes.iec_band_color(d.to_u32())
+        assert col.x >= 0.0 && col.x <= 1.0
+        assert col.y >= 0.0 && col.y <= 1.0
+        assert col.z >= 0.0 && col.z <= 1.0
+    }
+
+    // 6. 電池ホルダ（接地 y = 0.0）
+    let bat = app20.scene_meshes.build_battery_holder()
+    assert_valid_mesh(bat, -0.002, 0.002)
+
+    // 7. アナログ計器 3 種（A/V/G）・可動赤針・ドームガラス風防
+    for kind in 0..3 {
+        let meter = app20.scene_meshes.build_meter_housing(kind.to_u32())
+        assert_valid_mesh(meter, -0.002, 0.002)
+        // MAT_DIAL 頂点の UV が対応タイル区画（[kind/3, (kind+1)/3]）に収まっていることを検証
+        let vf = app20.math_geo.VERTEX_FLOATS
+        let vc = meter.verts.len() / vf
+        let u_lo = kind.to_f32() / 3.0 - 0.005
+        let u_hi = (kind + 1).to_f32() / 3.0 + 0.005
+        let dial_verts: u32 = 0
+        for vi in 0..vc {
+            let o = vi * vf
+            if approx_f32(meter.verts[o + 13], app20.math_geo.MAT_DIAL, 0.01) {
+                let u = meter.verts[o + 6]
+                let v = meter.verts[o + 7]
+                assert u >= u_lo && u <= u_hi
+                assert v >= -0.005 && v <= 1.005
+                dial_verts += 1
+            }
+        }
+        assert dial_verts >= 30
+    }
+    let needle = app20.scene_meshes.build_meter_needle()
+    assert_valid_mesh(needle, -0.015, 0.005)
+    let mglass = app20.scene_meshes.build_meter_glass()
+    assert_valid_mesh(mglass, 0.05, 0.25)
+
+    // 8. 電圧プローブ（針先接地 y = 0.0）& アース真鍮ピン（接地 y = 0.0）
+    let probe = app20.scene_meshes.build_probe_tip()
+    assert_valid_mesh(probe, -0.002, 0.002)
+    let gnd = app20.scene_meshes.build_ground_pin()
+    assert_valid_mesh(gnd, -0.002, 0.002)
+}
+
+// 4. 動的オーバーレイ＆導線プリミティブ 9 種の検証
+test "overlay and wire primitives are valid" {
+    let ribbon = app20.scene_meshes.build_unit_ribbon()
+    assert_valid_mesh(ribbon, -0.51, -0.49)
+
+    let slope = app20.scene_meshes.build_ribbon_slope()
+    assert_valid_mesh(slope, -0.51, -0.49)
+
+    let elbow = app20.scene_meshes.build_ribbon_elbow()
+    assert_valid_mesh(elbow, -0.51, -0.49)
+
+    let elbow_tight = app20.scene_meshes.build_ribbon_elbow_tight()
+    assert_valid_mesh(elbow_tight, -0.51, -0.49)
+
+    let hub = app20.scene_meshes.build_ribbon_hub()
+    assert_valid_mesh(hub, -0.51, -0.49)
+
+    let pillar = app20.scene_meshes.build_unit_pillar()
+    assert_valid_mesh(pillar, -0.002, 0.002)
+
+    let orb = app20.scene_meshes.build_unit_orb()
+    assert_valid_mesh(orb, -0.51, -0.49)
+
+    let caliper = app20.scene_meshes.build_caliper_jaw()
+    assert_valid_mesh(caliper, -0.002, 0.002)
+
+    let cal_top = app20.scene_meshes.build_caliper_upper_jaw()
+    assert_valid_mesh(cal_top, -0.002, 0.002)
+
+    let cal_bot = app20.scene_meshes.build_caliper_lower_jaw()
+    assert_valid_mesh(cal_bot, -0.150, -0.120)
+
+    let wire = app20.scene_meshes.build_unit_wire_seg()
+    assert_valid_mesh(wire, -0.51, -0.49)
+
+    let lug = app20.scene_meshes.build_wire_lug()
+    assert_valid_mesh(lug, -0.020, 0.002)
+}
+
+// 5. アナログ計器文字盤 1536x512 高精細 RGBA8 アトラス検証
+test "meter dial atlas has exact size ink markings and distinct A V G glyphs" {
+    let atlas = app20.textures.build_meter_dial_atlas()
+    let tile_sz = app20.textures.DIAL_TILE_SIZE.to_u64()
+    assert tile_sz == 512
+    let expected_len = app20.textures.DIAL_ATLAS_W.to_u64()
+        * app20.textures.DIAL_ATLAS_H.to_u64()
+        * 4
+    assert atlas.len() == expected_len
+
+    // 各タイル（A / V / G）に白琺瑯背景ピクセルとインク（暗色目盛・文字）ピクセルが存在すること
+    for tile in 0..3 {
+        let ox = tile * tile_sz
+        let bright_px: u32 = 0
+        let dark_px: u32 = 0
+        for y in 0..tile_sz {
+            for x in 0..tile_sz {
+                let idx = (y * app20.textures.DIAL_ATLAS_W.to_u64() + ox + x) * 4
+                let r = atlas[idx]
+                let g = atlas[idx + 1]
+                let b = atlas[idx + 2]
+                let a = atlas[idx + 3]
+                assert a == 255
+                if r > 180 && g > 170 && b > 150 {
+                    bright_px += 1
+                }
+                if r < 90 && g < 90 && b < 90 {
+                    dark_px += 1
+                }
+            }
+        }
+        assert bright_px > 180000
+        assert dark_px > 4500
+    }
+
+    // 中央文字領域（x: 192..320, y: 184..300）で A / V / G の 3 タイルが明確に異なること
+    let diff_av: u32 = 0
+    let diff_ag: u32 = 0
+    let diff_vg: u32 = 0
+    for y in 184..300 {
+        for x in 192..320 {
+            let row_off = y * app20.textures.DIAL_ATLAS_W.to_u64()
+            let ia = (row_off + x) * 4
+            let iv = (row_off + tile_sz + x) * 4
+            let ig = (row_off + tile_sz * 2 + x) * 4
+            if atlas[ia] != atlas[iv] {
+                diff_av += 1
+            }
+            if atlas[ia] != atlas[ig] {
+                diff_ag += 1
+            }
+            if atlas[iv] != atlas[ig] {
+                diff_vg += 1
+            }
+        }
+    }
+    assert diff_av > 500
+    assert diff_ag > 500
+    assert diff_vg > 500
+
+    // 乾電池 512x256 ヴィンテージ紙ラベルテクスチャのサイズ・紙地＆インク存在確認
+    let bat_tex = app20.textures.build_battery_label_tex()
+    let bat_len = app20.textures.BATTERY_TEX_W.to_u64()
+        * app20.textures.BATTERY_TEX_H.to_u64()
+        * 4
+    assert bat_tex.len() == bat_len
+    let paper_px: u32 = 0
+    let ink_px: u32 = 0
+    for i in 0..(bat_len / 4) {
+        let idx = i * 4
+        assert bat_tex[idx + 3] == 255
+        if bat_tex[idx] > 165 && bat_tex[idx + 1] > 140 && bat_tex[idx + 2] > 100 {
+            paper_px += 1
+        }
+        if bat_tex[idx] < 95 && bat_tex[idx + 1] < 70 && bat_tex[idx + 2] < 60 {
+            ink_px += 1
+        }
+    }
+    assert paper_px > 50000
+    assert ink_px > 4000
+
+    // 256x256 シームレス 4ch ノイズ uCastTex のサイズ・4ch レンジ検証
+    let cast_tex = app20.textures.bake_cast_tex()
+    let cast_len = app20.textures.CAST_TEX_SIZE.to_u64()
+        * app20.textures.CAST_TEX_SIZE.to_u64()
+        * 4
+    assert cast_tex.len() == cast_len
+    let cast_lo: u32 = 0
+    let cast_hi: u32 = 0
+    for i in 0..(cast_len / 4) {
+        let idx = i * 4
+        if cast_tex[idx] < 90 { cast_lo += 1 }
+        if cast_tex[idx] > 165 { cast_hi += 1 }
+    }
+    assert cast_lo > 2000
+    assert cast_hi > 2000
+}
+
+// 6. 全 9 音響（48kHz ステレオ PCM）のサンプル数・有限値・振幅範囲・ピーク・ベイク検証
+test "all 9 procedural sounds are finite stereo clamped and non-silent" {
+    assert app20.synth.SOUND_COUNT == 9
+    assert app20.synth.REVERB_IR_ID == 8
+
+    for id in 0..app20.synth.SOUND_COUNT.to_u64() {
+        let samples = app20.synth.render_sound(id.to_u32())
+        assert samples.len() > 0
+        assert samples.len() % 2 == 0
+        let peak: f32 = 0.0
+        for i in 0..samples.len() {
+            let s = samples[i]
+            assert std.f32.is_finite(s)
+            assert s >= -1.0 && s <= 1.0
+            let a = std.f32.abs(s)
+            if a > peak {
+                peak = a
+            }
+        }
+        assert peak > 0.05
+    }
+
+    provide { app20.host.AudioHost.Mock } {
+        app20.synth.bake_all_sounds()
+    }
+}
+
+// 7. 皿ネジリトポロジーと 1 メッシュ計器統合による総頂点数適正化の回帰検証
+test "mesh vertex budgets reflect screw retopology and single meter housing" {
+    let vf = app20.math_geo.VERTEX_FLOATS
+    let board = app20.scene_meshes.build_workbench_board()
+    let sw_base = app20.scene_meshes.build_knife_switch_base()
+    let bulb_base = app20.scene_meshes.build_bulb_base()
+    let battery = app20.scene_meshes.build_battery_holder()
+    let meter = app20.scene_meshes.build_meter_housing(0)
+
+    // 皿ネジ 12 本を含むボードは従来約 8,600 頂点 -> 4,200 頂点未満へ削減されていること
+    assert board.verts.len() / vf < 4200
+    // 皿ネジ 4 本を含むスイッチ台座は 6,800 頂点未満であること
+    assert sw_base.verts.len() / vf < 6800
+    // 皿ネジ 2 本を含む豆電球台座・電池ホルダはそれぞれ 8,200 / 7,800 頂点未満であること
+    assert bulb_base.verts.len() / vf < 8200
+    assert battery.verts.len() / vf < 7800
+    // 計器筐体は 1 メッシュ化（+皿ネジ 5 本リトポロジー）により 8,400 頂点未満であること
+    assert meter.verts.len() / vf < 8400
+}

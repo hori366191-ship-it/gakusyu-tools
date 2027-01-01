@@ -1,0 +1,603 @@
+namespace app20.circuit_tests
+
+// 浮動小数点の近似一致判定ヘルパー
+priv fn approx(a: f64, b: f64, eps: f64) -> bool {
+    std.f64.abs(a - b) <= eps
+}
+
+// 全ノードでの KCL（流入和 − 流出和 = 0）を検証する
+priv fn check_kcl(c: app20.circuit.Circuit, sol: app20.circuit.CircuitSolution, eps: f64) -> bool {
+    let n64 = c.node_count.to_u64()
+    let m64 = c.branch_count.to_u64()
+    let net: [f64; 16] = [0.0; 16]
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if !br.closed || br.kind == app20.circuit.KIND_OPEN {
+            continue
+        }
+        if br.node_a >= c.node_count || br.node_b >= c.node_count || br.node_a == br.node_b {
+            continue
+        }
+        let cur = sol.branch_i[bi]
+        // branch_i は node_a -> node_b 方向なので、node_a から流出(-)、node_b へ流入(+)
+        net[br.node_a.to_u64()] = net[br.node_a.to_u64()] - cur
+        net[br.node_b.to_u64()] = net[br.node_b.to_u64()] + cur
+    }
+    for ni in 0..n64 {
+        if std.f64.abs(net[ni]) > eps {
+            return false
+        }
+    }
+    true
+}
+
+// 全ブランチでの構成則・KVL（V_a - V_b と部品方程式の一致）を検証する
+priv fn check_kvl_and_constitutive(
+    c: app20.circuit.Circuit,
+    sol: app20.circuit.CircuitSolution,
+    eps: f64,
+) -> bool {
+    let m64 = c.branch_count.to_u64()
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if br.node_a >= c.node_count || br.node_b >= c.node_count {
+            continue
+        }
+        let dv = sol.node_v[br.node_a.to_u64()] - sol.node_v[br.node_b.to_u64()]
+        if !approx(sol.branch_v[bi], dv, eps) {
+            return false
+        }
+        if !br.closed || br.kind == app20.circuit.KIND_OPEN {
+            if !approx(sol.branch_i[bi], 0.0, eps) {
+                return false
+            }
+        } else if br.kind == app20.circuit.KIND_RESISTOR || br.kind == app20.circuit.KIND_BULB {
+            if br.node_a != br.node_b {
+                let r = if br.value_a < 1.0e-6 { 1.0e-6 } else { br.value_a }
+                if !approx(dv, r * sol.branch_i[bi], eps) {
+                    return false
+                }
+            }
+        } else if br.kind == app20.circuit.KIND_VSOURCE {
+            let e_eff = app20.circuit.effective_emf(br)
+            let r_int = if br.value_b <= 1.0e-9 { 0.0 } else { br.value_b }
+            if !approx(dv, e_eff + r_int * sol.branch_i[bi], eps) {
+                return false
+            }
+        } else if br.kind == app20.circuit.KIND_WIRE || br.kind == app20.circuit.KIND_AMMETER {
+            // 閉じた導線・電流計の両端は同一等電位グループかつ電位差ほぼ 0
+            if sol.node_eq_group[br.node_a.to_u64()] != sol.node_eq_group[br.node_b.to_u64()] {
+                return false
+            }
+            if !approx(dv, 0.0, 1.0e-5) {
+                return false
+            }
+        }
+    }
+    true
+}
+
+// 1. 全 10 プリセットで KCL・KVL・エネルギー保存・有限値を一括検証
+test "all 10 presets satisfy kcl kvl energy conservation and finiteness" {
+    for pid in 0..app20.presets.PRESET_COUNT.to_u64() {
+        let c = app20.presets.load_preset(pid.to_u32())
+        let sol = app20.circuit.solve_circuit(c)
+        assert sol.status == app20.circuit.STATUS_OK
+        assert app20.circuit.solution_all_finite(sol, c.node_count, c.branch_count)
+        assert check_kcl(c, sol, 1.0e-9)
+        assert check_kvl_and_constitutive(c, sol, 1.0e-9)
+        assert approx(sol.total_supply_w, sol.total_load_w, 1.0e-8)
+        assert sol.total_supply_w > 0.0
+        assert approx(sol.node_v[c.ground_node.to_u64()], 0.0, 1.0e-12)
+        // プローブ電位差の整合
+        let expected_dv = sol.node_v[c.probe_pos.to_u64()] - sol.node_v[c.probe_neg.to_u64()]
+        assert approx(sol.probe_dv, expected_dv, 1.0e-12)
+    }
+}
+
+// 2. 直列 2 連回路の分圧と踊り場電位
+test "series voltage divider matches exact ratios" {
+    let c = app20.presets.preset_series_2()
+    let sol = app20.circuit.solve_circuit(c)
+    assert sol.status == app20.circuit.STATUS_OK
+    // R1=10Ω, R2=20Ω, E=6V -> I=0.2A, V_R1=2V, V_R2=4V, 踊り場 V3=4V
+    assert approx(sol.eq_resistance_ohm, 30.0, 1.0e-9)
+    assert approx(sol.branch_i[2], 0.2, 1.0e-9)
+    assert approx(sol.branch_i[3], 0.2, 1.0e-9)
+    assert approx(sol.branch_i[4], 0.2, 1.0e-9)
+    assert approx(sol.branch_v[2], 2.0, 1.0e-9)
+    assert approx(sol.branch_v[3], 4.0, 1.0e-9)
+    assert approx(sol.node_v[3], 4.0, 1.0e-9)
+    assert approx(sol.probe_dv, 4.0, 1.0e-9)
+
+    // R1=30Ω, R2=10Ω へ変更 -> V_R1=4.5V, V_R2=1.5V, 踊り場 V3=1.5V
+    let _ = app20.presets.update_slot(mut c, 2, app20.circuit.KIND_RESISTOR, 30.0, 0.0, true)
+    let _ = app20.presets.update_slot(mut c, 3, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true)
+    let sol2 = app20.circuit.solve_circuit(c)
+    assert sol2.status == app20.circuit.STATUS_OK
+    assert approx(sol2.branch_v[2], 4.5, 1.0e-9)
+    assert approx(sol2.branch_v[3], 1.5, 1.0e-9)
+    assert approx(sol2.node_v[3], 1.5, 1.0e-9)
+    assert approx(sol2.branch_v[2] + sol2.branch_v[3], 6.0, 1.0e-9)
+}
+
+// 3. 並列等電圧＆合成抵抗の厳密単調減少性
+test "parallel equal voltage and strict equivalent resistance monotonicity" {
+    let c = app20.presets.preset_parallel_3()
+    // 初期状態: 枝1(10Ω 閉), 枝2(20Ω 閉), 枝3(30Ω 開)
+    let sol2 = app20.circuit.solve_circuit(c)
+    assert sol2.status == app20.circuit.STATUS_OK
+    // 両枝の電圧は電源電圧 6.0V と厳密一致
+    assert approx(sol2.branch_v[3], 6.0, 1.0e-9)
+    assert approx(sol2.branch_v[6], 6.0, 1.0e-9)
+    assert approx(sol2.branch_i[4], 0.6, 1.0e-9)
+    assert approx(sol2.branch_i[7], 0.3, 1.0e-9)
+    assert approx(sol2.branch_i[10], 0.0, 1.0e-9)
+    assert approx(sol2.branch_i[1], 0.9, 1.0e-9)
+    let req2 = sol2.eq_resistance_ohm
+    assert approx(req2, 20.0 / 3.0, 1.0e-9)
+
+    // 枝 3（30Ω）のスイッチ（branch 8）を閉じる
+    let _ = app20.circuit.set_branch_closed(mut c, 8, true)
+    let sol3 = app20.circuit.solve_circuit(c)
+    assert sol3.status == app20.circuit.STATUS_OK
+    // 枝 1・2 の電圧も電流も減らない！
+    assert approx(sol3.branch_v[3], 6.0, 1.0e-9)
+    assert approx(sol3.branch_v[6], 6.0, 1.0e-9)
+    assert approx(sol3.branch_v[9], 6.0, 1.0e-9)
+    assert approx(sol3.branch_i[4], 0.6, 1.0e-9)
+    assert approx(sol3.branch_i[7], 0.3, 1.0e-9)
+    assert approx(sol3.branch_i[10], 0.2, 1.0e-9)
+    assert approx(sol3.branch_i[1], 1.1, 1.0e-9)
+    let req3 = sol3.eq_resistance_ohm
+    assert approx(req3, 60.0 / 11.0, 1.0e-9)
+    assert req3 < req2
+    assert req3 < 10.0
+
+    // どんなに大きい抵抗（1000Ω）を 3 本目に繋いでも必ず合成抵抗は減少する
+    let _ = app20.presets.update_slot(mut c, 9, app20.circuit.KIND_RESISTOR, 1000.0, 0.0, true)
+    let sol_big = app20.circuit.solve_circuit(c)
+    assert sol_big.status == app20.circuit.STATUS_OK
+    assert sol_big.eq_resistance_ohm < req2
+}
+
+// 4. 直並列混合回路の厳密値確認
+test "mixed series parallel exact currents and equivalent resistance" {
+    let c = app20.presets.preset_mixed_sp()
+    let sol = app20.circuit.solve_circuit(c)
+    assert sol.status == app20.circuit.STATUS_OK
+    assert approx(sol.eq_resistance_ohm, 20.0, 1.0e-9)
+    assert approx(sol.branch_i[1], 0.30, 1.0e-9)
+    assert approx(sol.branch_i[2], 0.30, 1.0e-9)
+    assert approx(sol.branch_i[4], 0.15, 1.0e-9)
+    assert approx(sol.branch_i[6], 0.15, 1.0e-9)
+    assert approx(sol.node_v[3], 3.0, 1.0e-9)
+}
+
+// 5. 豆電球 2 灯比較盤：直列 vs 並列の電力比 1:4 検証
+test "two bulbs series vs parallel power ratio is exactly 1 to 4" {
+    let c = app20.presets.preset_bulb_compare()
+    let sol_ser = app20.circuit.solve_circuit(c)
+    assert sol_ser.status == app20.circuit.STATUS_OK
+    // 直列: R_eq=20Ω, I=0.3A, 各電球 0.9W, 合計 1.8W
+    assert approx(sol_ser.eq_resistance_ohm, 20.0, 1.0e-9)
+    assert approx(sol_ser.branch_p[2], 0.9, 1.0e-9)
+    assert approx(sol_ser.branch_p[3], 0.9, 1.0e-9)
+    assert approx(sol_ser.total_load_w, 1.8, 1.0e-9)
+
+    // 並列へワンタッチ切替: R_eq=5Ω, 幹線 1.2A, 各電球 3.6W, 合計 7.2W
+    assert app20.presets.set_bulb_compare_parallel(mut c, true)
+    let sol_par = app20.circuit.solve_circuit(c)
+    assert sol_par.status == app20.circuit.STATUS_OK
+    assert approx(sol_par.eq_resistance_ohm, 5.0, 1.0e-9)
+    assert approx(sol_par.branch_p[2], 3.6, 1.0e-9)
+    assert approx(sol_par.branch_p[3], 3.6, 1.0e-9)
+    assert approx(sol_par.total_load_w, 7.2, 1.0e-9)
+    // 各電球も総電力もちょうど 4 倍
+    assert approx(sol_par.branch_p[2] / sol_ser.branch_p[2], 4.0, 1.0e-9)
+    assert approx(sol_par.total_load_w / sol_ser.total_load_w, 4.0, 1.0e-9)
+}
+
+// 6. アース基準不変性（全 10 プリセット × 全ノード移動で全枝電流・全2点間電位差が不変）
+test "ground reference invariance across all 10 presets and all nodes" {
+    for pid in 0..app20.presets.PRESET_COUNT.to_u64() {
+        let base_c = app20.presets.load_preset(pid.to_u32())
+        let base_sol = app20.circuit.solve_circuit(base_c)
+        assert base_sol.status == app20.circuit.STATUS_OK
+
+        let n64 = base_c.node_count.to_u64()
+        let m64 = base_c.branch_count.to_u64()
+        for g in 0..n64 {
+            let moved_c = base_c
+            assert app20.presets.move_ground(mut moved_c, g.to_u32())
+            let moved_sol = app20.circuit.solve_circuit(moved_c)
+            assert moved_sol.status == app20.circuit.STATUS_OK
+            assert approx(moved_sol.node_v[g], 0.0, 1.0e-12)
+
+            // 全枝電流が不変
+            for bi in 0..m64 {
+                assert approx(moved_sol.branch_i[bi], base_sol.branch_i[bi], 1.0e-9)
+                assert approx(moved_sol.branch_p[bi], base_sol.branch_p[bi], 1.0e-9)
+            }
+            // 任意の 2 ノード間電位差が不変
+            for i in 0..n64 {
+                for j in 0..n64 {
+                    if !base_sol.node_floating[i] && !base_sol.node_floating[j] {
+                        let dv_base = base_sol.node_v[i] - base_sol.node_v[j]
+                        let dv_moved = moved_sol.node_v[i] - moved_sol.node_v[j]
+                        assert approx(dv_moved, dv_base, 1.0e-9)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 7. ホイートストンブリッジの平衡条件・中央開閉不変性・非平衡時の電流発生
+test "wheatstone bridge balance zero current and off balance detection" {
+    let c = app20.presets.preset_wheatstone()
+    let sol_closed = app20.circuit.solve_circuit(c)
+    assert sol_closed.status == app20.circuit.STATUS_OK
+    // 平衡条件 10 * 30 == 20 * 15 -> 中央検流計電流 0A、n3 と n4 の電位 3.6V で一致
+    assert approx(sol_closed.branch_i[7], 0.0, 1.0e-9)
+    assert approx(sol_closed.node_v[3], 3.6, 1.0e-9)
+    assert approx(sol_closed.node_v[4], 3.6, 1.0e-9)
+    assert approx(sol_closed.probe_dv, 0.0, 1.0e-9)
+
+    // 中央スイッチ（branch 6）を開いても他枝の電流が完全不変
+    let _ = app20.circuit.set_branch_closed(mut c, 6, false)
+    let sol_open = app20.circuit.solve_circuit(c)
+    assert sol_open.status == app20.circuit.STATUS_OK
+    for bi in 1..6 {
+        assert approx(sol_open.branch_i[bi], sol_closed.branch_i[bi], 1.0e-9)
+    }
+
+    // 中央スイッチを戻し、R4（branch 5）を 10Ω へ崩すと中央に非ゼロ電流が流れる
+    let _ = app20.circuit.set_branch_closed(mut c, 6, true)
+    let _ = app20.presets.update_slot(mut c, 5, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true)
+    let sol_unbal = app20.circuit.solve_circuit(c)
+    assert sol_unbal.status == app20.circuit.STATUS_OK
+    assert std.f64.abs(sol_unbal.branch_i[7]) > 0.05
+    assert check_kcl(c, sol_unbal, 1.0e-9)
+    assert approx(sol_unbal.total_supply_w, sol_unbal.total_load_w, 1.0e-8)
+}
+
+// 8. 内部抵抗つき電池の端子電圧 V = E - rI と内部損失
+test "internal resistance terminal voltage drop and internal heat loss" {
+    let c = app20.presets.preset_internal_r()
+    let sol = app20.circuit.solve_circuit(c)
+    assert sol.status == app20.circuit.STATUS_OK
+    // E=6V, r=2Ω, R=10Ω -> I=0.5A, V_term=5.0V, P_load=2.5W, P_int=0.5W, P_supply=3.0W
+    assert approx(sol.branch_i[3], 0.5, 1.0e-9)
+    assert approx(sol.branch_i[0], -0.5, 1.0e-9)
+    assert approx(sol.branch_v[0], 5.0, 1.0e-9)
+    assert approx(sol.probe_dv, 5.0, 1.0e-9)
+    assert approx(sol.branch_p[2], 2.5, 1.0e-9)
+    assert approx(sol.branch_p[0], 0.5, 1.0e-9)
+    assert approx(sol.total_supply_w, 3.0, 1.0e-9)
+    assert approx(sol.total_load_w, 3.0, 1.0e-9)
+
+    // 負荷を 2Ω へ下げると I=1.5A, V_term=3.0V へさらに低下する
+    let _ = app20.presets.update_slot(mut c, 2, app20.circuit.KIND_RESISTOR, 2.0, 0.0, true)
+    let sol2 = app20.circuit.solve_circuit(c)
+    assert sol2.status == app20.circuit.STATUS_OK
+    assert approx(sol2.branch_i[3], 1.5, 1.0e-9)
+    assert approx(sol2.branch_v[0], 3.0, 1.0e-9)
+    assert approx(sol2.total_supply_w, 9.0, 1.0e-9)
+    assert approx(sol2.total_load_w, 9.0, 1.0e-9)
+}
+
+// 9. 多電源 2 ループ回路の手計算厳密解・逆流充電・極性反転確認
+test "multi source two loop exact solution reverse charging and polarity flip" {
+    let c = app20.presets.preset_multi_source()
+    let sol = app20.circuit.solve_circuit(c)
+    assert sol.status == app20.circuit.STATUS_OK
+    // V2 = 3.6V, I_R1(1->2) = +0.24A, I_R3(2->0) = +0.18A, I_R2(3->2) = -0.06A（E2へ逆流充電！）
+    assert approx(sol.node_v[2], 3.6, 1.0e-9)
+    assert approx(sol.branch_i[1], 0.24, 1.0e-9)
+    assert approx(sol.branch_i[2], 0.18, 1.0e-9)
+    assert approx(sol.branch_i[3], -0.06, 1.0e-9)
+    // E2(3->5) の枝電流は +0.06A（正極 n3 へ流れ込む充電状態）
+    assert approx(sol.branch_i[4], 0.06, 1.0e-9)
+    // 正味供給電力 = 1.44 - 0.18 = 1.26W = 抵抗熱消費総和
+    assert approx(sol.total_supply_w, 1.26, 1.0e-9)
+    assert approx(sol.total_load_w, 1.26, 1.0e-9)
+
+    // E2 = 4.0V にすると V2 = 4.0V で右電源電流がちょうど 0.00A
+    let _ = app20.presets.update_slot(mut c, 4, app20.circuit.KIND_VSOURCE, 4.0, 0.0, true)
+    let sol_zero = app20.circuit.solve_circuit(c)
+    assert sol_zero.status == app20.circuit.STATUS_OK
+    assert approx(sol_zero.node_v[2], 4.0, 1.0e-9)
+    assert approx(sol_zero.branch_i[3], 0.0, 1.0e-9)
+
+    // E2 を極性反転（reversed = true, -4.0V）したときの検証
+    let _ = app20.circuit.set_branch_params(mut c, 4, app20.circuit.KIND_VSOURCE, 4.0, 0.0, true, true)
+    let sol_rev = app20.circuit.solve_circuit(c)
+    assert sol_rev.status == app20.circuit.STATUS_OK
+    assert approx(sol_rev.node_v[3], -4.0, 1.0e-9)
+    assert check_kcl(c, sol_rev, 1.0e-9)
+    assert approx(sol_rev.total_supply_w, sol_rev.total_load_w, 1.0e-8)
+}
+
+// 10. 見た目だまし回路（等電位グループ数 2、R_eq = 4.0Ω、各抵抗 0.5A、幹線 1.5A）
+test "illusion circuit is 3 parallel resistors with 2 equipotential groups" {
+    let c = app20.presets.preset_illusion_3par()
+    let sol = app20.circuit.solve_circuit(c)
+    assert sol.status == app20.circuit.STATUS_OK
+    assert sol.eq_group_count == 2
+    assert approx(sol.eq_resistance_ohm, 4.0, 1.0e-9)
+    assert approx(sol.branch_i[1], 1.5, 1.0e-9)
+    assert approx(std.f64.abs(sol.branch_i[2]), 0.5, 1.0e-9)
+    assert approx(std.f64.abs(sol.branch_i[3]), 0.5, 1.0e-9)
+    assert approx(std.f64.abs(sol.branch_i[4]), 0.5, 1.0e-9)
+    // バイパス導線 W1, W2 の電流も厳密に 1.0A
+    assert approx(std.f64.abs(sol.branch_i[5]), 1.0, 1.0e-9)
+    assert approx(std.f64.abs(sol.branch_i[6]), 1.0, 1.0e-9)
+}
+
+// 11. 対称回路：中央等電位枝を Open / Resistor / Wire に切り替えても他枝電流・合成抵抗が完全一致
+test "symmetric bridge center branch invariance across open resistor wire" {
+    let c_res = app20.presets.preset_symmetric()
+    let sol_res = app20.circuit.solve_circuit(c_res)
+    assert sol_res.status == app20.circuit.STATUS_OK
+    assert approx(sol_res.eq_resistance_ohm, 10.0, 1.0e-9)
+    assert approx(sol_res.branch_i[6], 0.0, 1.0e-9)
+
+    let c_open = c_res
+    let _ = app20.presets.update_slot(mut c_open, 6, app20.circuit.KIND_OPEN, 0.0, 0.0, false)
+    let sol_open = app20.circuit.solve_circuit(c_open)
+    assert sol_open.status == app20.circuit.STATUS_OK
+    assert approx(sol_open.eq_resistance_ohm, 10.0, 1.0e-9)
+
+    let c_wire = c_res
+    let _ = app20.presets.update_slot(mut c_wire, 6, app20.circuit.KIND_WIRE, 0.0, 0.0, true)
+    let sol_wire = app20.circuit.solve_circuit(c_wire)
+    assert sol_wire.status == app20.circuit.STATUS_OK
+    assert approx(sol_wire.eq_resistance_ohm, 10.0, 1.0e-9)
+    assert approx(sol_wire.branch_i[6], 0.0, 1.0e-9)
+    // Wire 化したので中央 2 ノードは同一等電位グループになる
+    assert sol_wire.node_eq_group[3] == sol_wire.node_eq_group[4]
+
+    // 幹線および 4 本の外辺抵抗電流が 3 パターンすべてで完全一致
+    for bi in 1..6 {
+        assert approx(sol_open.branch_i[bi], sol_res.branch_i[bi], 1.0e-9)
+        assert approx(sol_wire.branch_i[bi], sol_res.branch_i[bi], 1.0e-9)
+    }
+}
+
+// 12. 短絡安全遮断（理想電池 0Ω 短絡・異起電力理想電池 0Ω 並列・3スイッチ全閉短絡）
+test "short circuit safety guards detect shorts without nan or inf" {
+    // (a) 理想電池の抵抗を 0Ω 導線へ差し替えて直接短絡
+    let c1 = app20.presets.preset_basic_loop()
+    let _ = app20.presets.update_slot(mut c1, 2, app20.circuit.KIND_WIRE, 0.0, 0.0, true)
+    let sol1 = app20.circuit.solve_circuit(c1)
+    assert sol1.status == app20.circuit.STATUS_SHORT_CIRCUIT
+    assert app20.circuit.solution_all_finite(sol1, c1.node_count, c1.branch_count)
+    assert sol1.eq_resistance_ohm < 0.0
+
+    // (b) 異なる起電力 6V と 3V の理想電池を 0Ω 並列接続（KVL 矛盾）
+    let c2 = app20.circuit.circuit_empty(99)
+    let n0 = app20.circuit.add_node(mut c2, -0.5, 0.5)
+    let n1 = app20.circuit.add_node(mut c2, -0.5, -0.5)
+    let n2 = app20.circuit.add_node(mut c2, 0.5, -0.5)
+    let n3 = app20.circuit.add_node(mut c2, 0.5, 0.5)
+    let _ = app20.circuit.add_branch(mut c2, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c2, app20.circuit.branch_new(n2, n3, app20.circuit.KIND_VSOURCE, 3.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c2, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c2, app20.circuit.branch_new(n0, n3, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, false))
+    let sol2 = app20.circuit.solve_circuit(c2)
+    assert sol2.status == app20.circuit.STATUS_SHORT_CIRCUIT
+    assert app20.circuit.solution_all_finite(sol2, c2.node_count, c2.branch_count)
+
+    // (c) 豆電球 2 灯比較盤の 3 スイッチすべてを閉じると短絡検知される
+    let c3 = app20.presets.preset_bulb_compare()
+    let _ = app20.circuit.set_branch_closed(mut c3, 4, true)
+    let _ = app20.circuit.set_branch_closed(mut c3, 5, true)
+    let _ = app20.circuit.set_branch_closed(mut c3, 6, true)
+    let sol3 = app20.circuit.solve_circuit(c3)
+    assert sol3.status == app20.circuit.STATUS_SHORT_CIRCUIT
+    assert app20.circuit.solution_all_finite(sol3, c3.node_count, c3.branch_count)
+}
+
+// 12b. エラー原因ソルバ拡張（自己短絡・0Ω 直結短絡・多電源 0Ω ループ・代表枝優先度・正常時ゼロ初期化）
+test "error cause solver identifies self short zero ohm loop and multi vsrc loop" {
+    // 正常回路はエラー診断フィールドが初期値のまま
+    let c_ok = app20.presets.preset_basic_loop()
+    let sol_ok = app20.circuit.solve_circuit(c_ok)
+    assert sol_ok.status == app20.circuit.STATUS_OK
+    assert sol_ok.error_kind == app20.circuit.ERR_NONE
+    assert sol_ok.error_primary_branch == -1
+    assert sol_ok.error_secondary_branch == -1
+    assert sol_ok.error_branch_mask == 0
+
+    // (a) 自己短絡 (node_a == node_b)
+    let c_self = app20.circuit.circuit_empty(95)
+    let s0 = app20.circuit.add_node(mut c_self, 0.0, 0.0)
+    let _ = app20.circuit.add_branch(mut c_self, app20.circuit.branch_new(s0, s0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let sol_self = app20.circuit.solve_circuit(c_self)
+    assert sol_self.status == app20.circuit.STATUS_SHORT_CIRCUIT
+    assert sol_self.error_kind == app20.circuit.ERR_SELF_SHORT
+    assert sol_self.error_primary_branch == 0
+    assert sol_self.error_secondary_branch == -1
+    assert sol_self.error_branch_mask == 1
+
+    // (b) 0Ω 直結短絡（P0 の抵抗 B2 を導線化 -> 電源 B0 + スイッチ B1 + 導線 B2 + 電流計 B3 全ループ、代表枝は has_switch の B1）
+    let c_zero = app20.presets.preset_basic_loop()
+    let _ = app20.presets.update_slot(mut c_zero, 2, app20.circuit.KIND_WIRE, 0.0, 0.0, true)
+    let sol_zero = app20.circuit.solve_circuit(c_zero)
+    assert sol_zero.status == app20.circuit.STATUS_SHORT_CIRCUIT
+    assert sol_zero.error_kind == app20.circuit.ERR_ZERO_OHM_SHORT
+    assert sol_zero.error_primary_branch == 0
+    assert sol_zero.error_secondary_branch == 1
+    assert sol_zero.error_branch_mask == 15
+
+    // (c) P4 3スイッチ全閉短絡 -> 短絡ループのみマスクされ、豆電球枝 (B2, B3) は含まれずスイッチ枝が代表になる
+    let c_p4 = app20.presets.preset_bulb_compare()
+    let _ = app20.circuit.set_branch_closed(mut c_p4, 4, true)
+    let _ = app20.circuit.set_branch_closed(mut c_p4, 5, true)
+    let _ = app20.circuit.set_branch_closed(mut c_p4, 6, true)
+    let sol_p4 = app20.circuit.solve_circuit(c_p4)
+    assert sol_p4.status == app20.circuit.STATUS_SHORT_CIRCUIT
+    assert sol_p4.error_kind == app20.circuit.ERR_ZERO_OHM_SHORT
+    assert sol_p4.error_primary_branch == 0
+    assert sol_p4.error_secondary_branch == 4 || sol_p4.error_secondary_branch == 5 || sol_p4.error_secondary_branch == 6
+    assert (sol_p4.error_branch_mask & 1) != 0
+    assert (sol_p4.error_branch_mask & 4) == 0
+    assert (sol_p4.error_branch_mask & 8) == 0
+
+    // (d) 多電源 0Ω ループ（6V と 3V の理想電池を 0Ω 並列 -> primary=1, secondary=対抗電源 0, 全 4 枝マスク）
+    let c_mv = app20.circuit.circuit_empty(96)
+    let n0 = app20.circuit.add_node(mut c_mv, -0.5, 0.5)
+    let n1 = app20.circuit.add_node(mut c_mv, -0.5, -0.5)
+    let n2 = app20.circuit.add_node(mut c_mv, 0.5, -0.5)
+    let n3 = app20.circuit.add_node(mut c_mv, 0.5, 0.5)
+    let _ = app20.circuit.add_branch(mut c_mv, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c_mv, app20.circuit.branch_new(n2, n3, app20.circuit.KIND_VSOURCE, 3.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c_mv, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c_mv, app20.circuit.branch_new(n0, n3, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, false))
+    let sol_mv = app20.circuit.solve_circuit(c_mv)
+    assert sol_mv.status == app20.circuit.STATUS_SHORT_CIRCUIT
+    assert sol_mv.error_kind == app20.circuit.ERR_MULTI_VSRC_LOOP
+    assert sol_mv.error_primary_branch == 1
+    assert sol_mv.error_secondary_branch == 0
+    assert sol_mv.error_branch_mask == 15
+}
+
+// 13. 浮遊ノード・全開放・孤立枝の安全処理
+test "floating components and all open circuits solve safely" {
+    // (a) 基本回路のスイッチを開く（全開放）
+    let c1 = app20.presets.preset_basic_loop()
+    let _ = app20.circuit.set_branch_closed(mut c1, 1, false)
+    let sol1 = app20.circuit.solve_circuit(c1)
+    assert sol1.status == app20.circuit.STATUS_OK
+    assert app20.circuit.solution_all_finite(sol1, c1.node_count, c1.branch_count)
+    assert approx(sol1.branch_i[2], 0.0, 1.0e-12)
+    assert approx(sol1.branch_i[3], 0.0, 1.0e-12)
+    assert approx(sol1.eq_resistance_ohm, -1.0, 1.0e-12)
+
+    // (b) アース側ループとは完全に切り離された孤立抵抗枝（ノード 2 - ノード 3）
+    let c2 = app20.circuit.circuit_empty(98)
+    let n0 = app20.circuit.add_node(mut c2, -1.0, 0.5)
+    let n1 = app20.circuit.add_node(mut c2, -1.0, -0.5)
+    let n2 = app20.circuit.add_node(mut c2, 1.0, -0.5)
+    let n3 = app20.circuit.add_node(mut c2, 1.0, 0.5)
+    let _ = app20.circuit.add_branch(mut c2, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c2, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c2, app20.circuit.branch_new(n2, n3, app20.circuit.KIND_RESISTOR, 20.0, 0.0, true, false, true, false))
+    c2.ground_node = n0
+    let sol2 = app20.circuit.solve_circuit(c2)
+    assert sol2.status == app20.circuit.STATUS_OK
+    assert app20.circuit.solution_all_finite(sol2, c2.node_count, c2.branch_count)
+    assert !sol2.node_floating[0]
+    assert !sol2.node_floating[1]
+    assert sol2.node_floating[2]
+    assert sol2.node_floating[3]
+    assert approx(sol2.branch_i[1], 0.6, 1.0e-9)
+    assert approx(sol2.branch_i[2], 0.0, 1.0e-9)
+}
+
+// 14. 余剰 0Ω 導線閉路（並列 0Ω 導線・三角 0Ω 閉路）でも特異行列にならず KCL と等電位が成立
+test "redundant zero ohm wire loops avoid singularity and preserve kcl" {
+    let c = app20.circuit.circuit_empty(97)
+    let n0 = app20.circuit.add_node(mut c, -1.0, 0.5)
+    let n1 = app20.circuit.add_node(mut c, -1.0, -0.5)
+    let n2 = app20.circuit.add_node(mut c, 0.0, -0.5)
+    let n3 = app20.circuit.add_node(mut c, 1.0, -0.5)
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    // n1-n2-n3 の三角 0Ω 閉路
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n3, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n3, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n0, app20.circuit.KIND_RESISTOR, 12.0, 0.0, true, false, true, false))
+    c.ground_node = n0
+    let sol = app20.circuit.solve_circuit(c)
+    assert sol.status == app20.circuit.STATUS_OK
+    assert sol.node_eq_group[1] == sol.node_eq_group[2]
+    assert sol.node_eq_group[2] == sol.node_eq_group[3]
+    assert approx(sol.branch_i[4], 0.5, 1.0e-6)
+    assert check_kcl(c, sol, 1.0e-8)
+    assert approx(sol.total_supply_w, sol.total_load_w, 1.0e-6)
+}
+
+// 15. std.Tape プロパティテスト：プリセット改変（ランダム抵抗・起電力・内部抵抗・スイッチ開閉・アース移動）
+test "property randomized preset mutations preserve physical laws" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    for _ in 0..8 {
+        let pid = t.pick(app20.presets.PRESET_COUNT.to_u64()).to_u32()
+        let c = app20.presets.load_preset(pid)
+        let m64 = c.branch_count.to_u64()
+
+        for bi in 0..m64 {
+            let br = c.branches[bi]
+            if !br.editable {
+                continue
+            }
+            if br.kind == app20.circuit.KIND_RESISTOR || br.kind == app20.circuit.KIND_BULB {
+                let r_ohm = (t.uint_span(1, 100)).to_f64()
+                let closed = if br.has_switch { t.bool() } else { true }
+                let _ = app20.circuit.set_branch_params(mut c, bi.to_u32(), br.kind, r_ohm, br.value_b, closed, false)
+            } else if br.kind == app20.circuit.KIND_VSOURCE {
+                let emf = (t.uint_span(1, 24)).to_f64() * 0.5
+                let r_int = (t.uint_span(0, 10)).to_f64() * 0.5
+                let rev = t.bool()
+                let _ = app20.circuit.set_branch_params(mut c, bi.to_u32(), app20.circuit.KIND_VSOURCE, emf, r_int, true, rev)
+            } else if br.kind == app20.circuit.KIND_WIRE && br.has_switch {
+                let closed = t.bool()
+                let _ = app20.circuit.set_branch_closed(mut c, bi.to_u32(), closed)
+            }
+        }
+
+        let g = t.pick(c.node_count.to_u64()).to_u32()
+        let _ = app20.circuit.set_ground_node(mut c, g)
+        let sol = app20.circuit.solve_circuit(c)
+        assert app20.circuit.solution_all_finite(sol, c.node_count, c.branch_count)
+
+        if sol.status == app20.circuit.STATUS_OK {
+            assert approx(sol.node_v[g.to_u64()], 0.0, 1.0e-12)
+            assert check_kcl(c, sol, 1.0e-7)
+            assert check_kvl_and_constitutive(c, sol, 1.0e-7)
+            assert approx(sol.total_supply_w, sol.total_load_w, 1.0e-6)
+        } else {
+            assert sol.status == app20.circuit.STATUS_SHORT_CIRCUIT
+            assert sol.eq_resistance_ohm < 0.0
+        }
+    }
+}
+
+// 16. std.Tape プロパティテスト：完全ランダム汎用グラフ（将来 v2 自由配線の堅牢性検証）
+test "property arbitrary random circuit graphs never produce nan and satisfy conservation" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    for _ in 0..8 {
+        let c = app20.circuit.circuit_empty(999)
+        let n_nodes = t.uint_span(2, 8).to_u32()
+        for ni in 0..n_nodes.to_u64() {
+            let _ = app20.circuit.add_node(mut c, ni.to_f32() * 0.2, 0.0)
+        }
+        let n_branches = t.uint_span(1, 14).to_u32()
+        for _ in 0..n_branches.to_u64() {
+            let a = t.pick(n_nodes.to_u64()).to_u32()
+            let b = t.pick(n_nodes.to_u64()).to_u32()
+            let k_sel = t.pick(6).to_u32()
+            let va = (t.uint_span(1, 50)).to_f64()
+            let vb = if k_sel == app20.circuit.KIND_VSOURCE {
+                (t.uint_span(0, 6)).to_f64() * 0.5
+            } else {
+                0.0
+            }
+            let closed = t.bool()
+            let rev = t.bool()
+            let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(a, b, k_sel, va, vb, closed, rev, true, true))
+        }
+        c.ground_node = t.pick(n_nodes.to_u64()).to_u32()
+        c.probe_pos = t.pick(n_nodes.to_u64()).to_u32()
+        c.probe_neg = t.pick(n_nodes.to_u64()).to_u32()
+
+        let sol = app20.circuit.solve_circuit(c)
+        assert app20.circuit.solution_all_finite(sol, c.node_count, c.branch_count)
+        if sol.status == app20.circuit.STATUS_OK {
+            assert approx(sol.node_v[c.ground_node.to_u64()], 0.0, 1.0e-12)
+            assert check_kcl(c, sol, 1.0e-6)
+            assert approx(sol.total_supply_w, sol.total_load_w, 1.0e-5)
+        }
+    }
+}

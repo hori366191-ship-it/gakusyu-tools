@@ -2,8 +2,8 @@
  * PWA インストール対応のオフライン回帰テスト
  * 実行: node --test scripts/tests/pwa-install.test.cjs
  *
- * - 20 件のマニフェスト（site/pwa/<slug>/manifest.webmanifest）と PNG アイコンの整合
- * - ポータル＋全 19 アプリの <head>（manifest / apple-touch-icon / pwa-install.js）
+ * - 21 件のマニフェスト（site/pwa/<slug>/manifest.webmanifest）と PNG アイコンの整合
+ * - ポータル＋全 20 アプリの <head>（manifest / apple-touch-icon / pwa-install.js）
  * - ポータルカードの card-slot 構造（a 内に button をネストしない）
  * - site/shared/pwa-install.js の純粋関数（detectInstallEnv / stripInstallParam / buildInstallUrl）
  */
@@ -19,7 +19,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const SITE = path.join(ROOT, 'site');
 const INSTALL_JS_PATH = path.join(SITE, 'shared', 'pwa-install.js');
 const INSTALL_JS = fs.readFileSync(INSTALL_JS_PATH, 'utf8');
-const SLUGS = ['portal'].concat(Array.from({ length: 19 }, (_, i) => 'app' + (i + 1)));
+const SLUGS = ['portal'].concat(Array.from({ length: 20 }, (_, i) => 'app' + (i + 1)));
 
 function readSite(rel) {
   return fs.readFileSync(path.join(SITE, rel), 'utf8');
@@ -37,7 +37,7 @@ function loadApi() {
   return windowObj.__GAKUSYU_PWA_INSTALL__;
 }
 
-test('[静的] 20 件のマニフェストが仕様どおりで、解決済み id が一意', () => {
+test('[静的] 21 件のマニフェストが仕様どおりで、解決済み id が一意', () => {
   const resolvedIds = new Map();
   for (const slug of SLUGS) {
     const manifestPath = path.join(SITE, 'pwa', slug, 'manifest.webmanifest');
@@ -122,7 +122,7 @@ test('[静的] 20 件のマニフェストが仕様どおりで、解決済み i
   assert.ok(Array.isArray(appManifestShared.icons) && appManifestShared.icons.length >= 1);
 });
 
-test('[静的] ポータルと全 19 アプリの head に manifest / apple-touch-icon / pwa-install.js がある', () => {
+test('[静的] ポータルと全 20 アプリの head に manifest / apple-touch-icon / pwa-install.js がある', () => {
   const portalHead = headOf(readSite('index.html'));
   assert.match(portalHead, /<link rel="manifest" href="\.\/pwa\/portal\/manifest\.webmanifest">/);
   assert.match(portalHead, /<link rel="apple-touch-icon" href="\.\/pwa\/icons\/portal-180\.png">/);
@@ -131,7 +131,7 @@ test('[静的] ポータルと全 19 アプリの head に manifest / apple-touc
   assert.match(portalHead, /name="apple-mobile-web-app-capable" content="yes"/);
   assert.match(portalHead, /name="apple-mobile-web-app-title" content="学習ツール"/);
 
-  for (let n = 1; n <= 19; n++) {
+  for (let n = 1; n <= 20; n++) {
     const app = 'app' + n;
     const head = headOf(readSite(app + '/index.html'));
     // pwa-install.js は defer で 1 回だけ読み込む
@@ -194,7 +194,7 @@ test('[静的] ポータル全カードが card-slot で包まれ、兄弟に「
   const html = readSite('index.html');
   const cardRe = /<a class="card (subj--\w+)" href="\.\/(app\d+)\/" target="_blank" rel="noopener">[\s\S]*?<\/a>/g;
   const cards = [...html.matchAll(cardRe)];
-  assert.equal(cards.length, 18, '通常カードは 18 枚');
+  assert.equal(cards.length, 19, '通常カードは 19 枚');
 
   for (const m of cards) {
     const app = m[2];
@@ -222,8 +222,8 @@ test('[静的] ポータル全カードが card-slot で包まれ、兄弟に「
 
   const slotCount = (html.match(/<div class="card-slot">/g) || []).length;
   const btnCount = (html.match(/class="card-install-btn"/g) || []).length;
-  assert.equal(slotCount, 19, 'card-slot は 19 個（アプリ19種＋教室タブレット用別カード）');
-  assert.equal(btnCount, 19, 'card-install-btn は 19 個');
+  assert.equal(slotCount, 20, 'card-slot は 20 個（通常カード19枚＋教室タブレット用別カード）');
+  assert.equal(btnCount, 20, 'card-install-btn は 20 個');
   assert.ok(!/<a\b[^>]*>(?:(?!<\/a>)[\s\S])*?<button\b/.test(html), '<a> 内に <button> をネストしない');
 
   // 教室タブレット用（?shared=1）の別カードが app19 カード直後に追加されている

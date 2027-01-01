@@ -1,0 +1,1062 @@
+namespace app20.app
+
+// リエンタラント防止のため、状態書き戻し後にホストへ通知するための UI イベント構造体
+@derive(Copy)
+pub struct UiNotice {
+    pub emit: bool
+    pub code: u32
+    pub v0: i32
+    pub v1: i32
+    pub v2: i32
+}
+
+pub fn notice_none() -> UiNotice {
+    UiNotice { emit: false, code: 0, v0: 0, v1: 0, v2: 0 }
+}
+
+pub fn notice_of(code: u32, v0: i32, v1: i32, v2: i32) -> UiNotice {
+    UiNotice { emit: true, code: code, v0: v0, v1: v1, v2: v2 }
+}
+
+pub fn flush_notice(n: UiNotice) needs { app20.host.UiHost } {
+    if n.emit {
+        app20.host.UiHost.status(n.code, n.v0, n.v1, n.v2)
+    }
+}
+
+// app20 本番状態（完全 Copy・フレーム内ゼロアロケーション）
+@derive(Copy)
+pub struct AppState {
+    pub circuit: app20.circuit.Circuit
+    pub solution: app20.circuit.CircuitSolution
+    pub physics: app20.physics.PhysicsState
+    pub render: app20.renderer.RendererState
+    pub seed: u32
+    pub selected_id: i32
+    pub selected_branch: i32
+    pub selected_node: i32
+    pub hovered_branch: i32
+    pub hovered_node: i32
+    pub guide_branch_mask: u32
+    pub guide_node_mask: u32
+    pub guide_mode: i32
+    // 自由回路ビルダーの 3D グリッドガイド＆仮配線プレビュー状態
+    pub build_preview_active: bool
+    pub build_start_ep: i32
+    pub build_hover_ep: i32
+    pub bench_mask: u32
+    pub bench_msaa: i32
+    pub dirty: u32
+    pub last_alert_count: u32
+    pub anchor_version: u32
+}
+
+priv fn bump_anchor_version(mut st: AppState) {
+    if st.anchor_version >= 4294967295 {
+        st.anchor_version = 1
+    } else {
+        st.anchor_version = st.anchor_version + 1
+    }
+}
+
+priv fn current_aspect(st: AppState) -> f32 {
+    st.render.ren_w.to_f32() / std.f32.max(st.render.ren_h.to_f32(), 1.0)
+}
+
+// 初期 AppState 構築
+pub fn app_new(seed: u32, reduced: u32) -> AppState {
+    let c = app20.presets.load_preset(app20.presets.PRESET_BASIC_LOOP)
+    let sol = app20.circuit.solve_circuit(c)
+    let phys = app20.physics.physics_new(reduced != 0)
+    app20.physics.sync_circuit_initial(mut phys, c, sol)
+    AppState {
+        circuit: c,
+        solution: sol,
+        physics: phys,
+        render: app20.renderer.renderer_new(),
+        seed: seed,
+        selected_id: 0,
+        selected_branch: 0,
+        selected_node: -1,
+        hovered_branch: -1,
+        hovered_node: -1,
+        guide_branch_mask: 0,
+        guide_node_mask: 0,
+        guide_mode: 0,
+        build_preview_active: false,
+        build_start_ep: -1,
+        build_hover_ep: -1,
+        bench_mask: 0,
+        bench_msaa: -1,
+        dirty: 1,
+        last_alert_count: 0,
+        anchor_version: 1,
+    }
+}
+
+// 段階ベイク（0..3）
+pub fn bake_step(mut st: AppState, step: u32) needs { app20.host.Gl } {
+    app20.renderer.renderer_bake_step(mut st.render, step)
+    st.dirty = 1
+    st.physics.shadow_dirty = true
+}
+
+pub fn set_quality_mobile(mut st: AppState, mobile: u32) needs { app20.host.Gl } {
+    app20.renderer.renderer_set_mobile(mut st.render, mobile != 0)
+    st.physics.shadow_dirty = true
+    st.dirty = 1
+}
+
+pub fn set_tex_quality(mut st: AppState, high_res: u32) needs { app20.host.Gl } {
+    app20.renderer.renderer_set_tex_quality(mut st.render, high_res)
+    st.dirty = 1
+}
+
+pub fn set_quality_tier(mut st: AppState, tier: i32) needs { app20.host.Gl } {
+    app20.renderer.renderer_set_tier(mut st.render, tier)
+    st.physics.shadow_dirty = true
+    st.dirty = 1
+}
+
+pub fn apply_view_config(mut st: AppState, rw: u32, rh: u32, ow: u32, oh: u32, tier: i32) needs { app20.host.Gl } {
+    let prev_rw = st.render.ren_w
+    let prev_rh = st.render.ren_h
+    let prev_ow = st.render.out_w
+    let prev_oh = st.render.out_h
+    let prev_tier = st.render.quality_tier
+    let prev_shadow = st.render.shadow_res_alloc
+    let changed = app20.renderer.renderer_apply_view_config(mut st.render, rw, rh, ow, oh, tier)
+    if st.render.quality_tier != prev_tier || st.render.shadow_res_alloc != prev_shadow {
+        st.physics.shadow_dirty = true
+    }
+    if st.render.ren_w != prev_rw || st.render.ren_h != prev_rh || st.render.out_w != prev_ow || st.render.out_h != prev_oh {
+        let aspect = current_aspect(st)
+        app20.physics.clamp_cam_dist_for_aspect(mut st.physics, aspect)
+        bump_anchor_version(mut st)
+    }
+    if changed || st.render.frame_count == 0 {
+        st.dirty = 1
+    }
+}
+
+pub fn resize_view(mut st: AppState, rw: u32, rh: u32, ow: u32, oh: u32) needs { app20.host.Gl } {
+    let prev_rw = st.render.ren_w
+    let prev_rh = st.render.ren_h
+    let prev_ow = st.render.out_w
+    let prev_oh = st.render.out_h
+    app20.renderer.renderer_resize(mut st.render, rw, rh, ow, oh)
+    if st.render.ren_w != prev_rw || st.render.ren_h != prev_rh || st.render.out_w != prev_ow || st.render.out_h != prev_oh {
+        let aspect = current_aspect(st)
+        app20.physics.clamp_cam_dist_for_aspect(mut st.physics, aspect)
+        bump_anchor_version(mut st)
+        st.dirty = 1
+    }
+}
+
+pub fn reset_render(mut st: AppState) {
+    app20.renderer.renderer_reset(mut st.render)
+    st.physics.shadow_dirty = true
+    bump_anchor_version(mut st)
+    st.dirty = 1
+}
+
+pub fn set_bench_mask(mut st: AppState, mask: u32) {
+    st.bench_mask = mask
+    app20.renderer.renderer_set_bench_mask(mut st.render, mask)
+    st.dirty = 1
+}
+
+pub fn set_bench_msaa(mut st: AppState, samples: i32) needs { app20.host.Gl } {
+    let next = if samples == 0 { 0 } else { -1 }
+    st.bench_msaa = next
+    app20.renderer.renderer_set_bench_msaa(mut st.render, next)
+    st.dirty = 1
+}
+
+pub fn wake(mut st: AppState) {
+    st.dirty = 1
+}
+
+priv fn has_anim_overlay(st: AppState) -> bool {
+    let err_anim = st.solution.status != app20.circuit.STATUS_OK && st.solution.error_branch_mask != 0
+    let guide_anim = (st.guide_mode == 1 || st.guide_mode == 2) && (st.guide_branch_mask != 0 || st.guide_node_mask != 0)
+    let build_anim = st.build_preview_active && (st.build_start_ep >= 0 || st.build_hover_ep >= 0)
+    err_anim || guide_anim || build_anim
+}
+
+// 2 段階ビジー判定（0: 完全静止 / 1: 環境アニメのみ / 2: アクティブ操作・物理変化中）
+pub fn activity_level(st: AppState) -> i32 {
+    if st.dirty != 0 || st.physics.is_interacting {
+        2
+    } else if st.physics.has_active_flow || has_anim_overlay(st) {
+        1
+    } else {
+        0
+    }
+}
+
+pub fn is_busy(st: AppState) -> u32 {
+    if activity_level(st) > 0 {
+        1
+    } else {
+        0
+    }
+}
+
+pub fn get_anchor_version(st: AppState) -> u32 {
+    st.anchor_version
+}
+
+// 短絡発生時の警告音・フラッシュ共通発火ヘルパー
+priv fn trigger_short_if_needed(
+    mut st: AppState,
+    prev_status: u32,
+    next_status: u32,
+) needs { app20.host.AudioHost } {
+    if next_status == app20.circuit.STATUS_SHORT_CIRCUIT && prev_status != app20.circuit.STATUS_SHORT_CIRCUIT {
+        st.physics.short_flash = 1.0
+        st.last_alert_count = st.last_alert_count + 1
+        app20.host.AudioHost.sfx(app20.synth.SFX_SHORT_ALERT, 0.72, 0.0, 1.0)
+    }
+}
+
+// プリセット読込（code=1 通知を返す）
+pub fn load_preset(mut st: AppState, preset_id: u32) -> UiNotice needs { app20.host.AudioHost } {
+    let prev_status = st.solution.status
+    let c = app20.presets.load_preset(preset_id)
+    let sol = app20.circuit.solve_circuit(c)
+    st.circuit = c
+    st.solution = sol
+    st.selected_id = 0
+    st.selected_branch = 0
+    st.selected_node = -1
+    st.hovered_branch = -1
+    st.hovered_node = -1
+    st.build_preview_active = false
+    st.build_start_ep = -1
+    st.build_hover_ep = -1
+    app20.physics.sync_circuit_initial(mut st.physics, c, sol)
+    st.physics.short_flash = 0.0
+    bump_anchor_version(mut st)
+    st.dirty = 1
+    app20.host.AudioHost.sfx(app20.synth.SFX_SLOT_PLACE, 0.52, 0.0, 1.0)
+    trigger_short_if_needed(mut st, prev_status, sol.status)
+    notice_of(1, c.preset_id.to_i32(), sol.status.to_i32(), 0)
+}
+
+// ブランチ部品種別・値・開閉更新（code=2 通知を返す）
+pub fn set_branch(
+    mut st: AppState,
+    branch_id: u32,
+    kind: u32,
+    value_a: f32,
+    value_b: f32,
+    closed: u32,
+) -> UiNotice needs { app20.host.AudioHost } {
+    if branch_id >= st.circuit.branch_count || branch_id >= app20.circuit.MAX_BRANCHES {
+        return notice_none()
+    }
+    let prev_status = st.solution.status
+    let old_br = st.circuit.branches[branch_id.to_u64()]
+    let next_closed = closed != 0
+    let c = st.circuit
+    let _ = app20.presets.update_slot(mut c, branch_id, kind, value_a.to_f64(), value_b.to_f64(), next_closed)
+    let sol = app20.circuit.solve_circuit(c)
+    st.circuit = c
+    st.solution = sol
+    st.physics.shadow_dirty = true
+    st.physics.is_busy = true
+    st.physics.is_interacting = true
+    bump_anchor_version(mut st)
+    st.dirty = 1
+
+    if old_br.closed != next_closed {
+        if next_closed {
+            app20.host.AudioHost.sfx(app20.synth.SFX_SWITCH_CLOSE, 0.65, 0.0, 1.0)
+        } else {
+            app20.host.AudioHost.sfx(app20.synth.SFX_SWITCH_OPEN, 0.58, 0.0, 1.0)
+        }
+    } else if old_br.kind != kind {
+        app20.host.AudioHost.sfx(app20.synth.SFX_SLOT_PLACE, 0.55, 0.0, 1.0)
+    } else {
+        app20.host.AudioHost.sfx(app20.synth.SFX_DIAL_TICK, 0.36, 0.0, 1.0)
+    }
+    trigger_short_if_needed(mut st, prev_status, sol.status)
+    notice_of(2, branch_id.to_i32(), sol.status.to_i32(), 0)
+}
+
+// 電圧源極性反転（code=2 通知を返す）
+pub fn set_branch_reversed(mut st: AppState, branch_id: u32, rev: u32) -> UiNotice needs { app20.host.AudioHost } {
+    if branch_id >= st.circuit.branch_count || branch_id >= app20.circuit.MAX_BRANCHES {
+        return notice_none()
+    }
+    let prev_status = st.solution.status
+    let br = st.circuit.branches[branch_id.to_u64()]
+    let c = st.circuit
+    let _ = app20.circuit.set_branch_params(
+        mut c,
+        branch_id,
+        br.kind,
+        br.value_a,
+        br.value_b,
+        br.closed,
+        rev != 0,
+    )
+    let sol = app20.circuit.solve_circuit(c)
+    st.circuit = c
+    st.solution = sol
+    st.physics.shadow_dirty = true
+    st.physics.is_busy = true
+    st.physics.is_interacting = true
+    bump_anchor_version(mut st)
+    st.dirty = 1
+    app20.host.AudioHost.sfx(app20.synth.SFX_SLOT_PLACE, 0.50, 0.0, 1.04)
+    trigger_short_if_needed(mut st, prev_status, sol.status)
+    notice_of(2, branch_id.to_i32(), sol.status.to_i32(), 0)
+}
+
+// アース基準ノード変更
+pub fn set_ground_node(mut st: AppState, node_id: u32) -> u32 needs { app20.host.AudioHost } {
+    let c = st.circuit
+    let changed = app20.circuit.set_ground_node(mut c, node_id)
+    if changed {
+        let sol = app20.circuit.solve_circuit(c)
+        st.circuit = c
+        st.solution = sol
+        st.physics.shadow_dirty = true
+        st.physics.is_busy = true
+        st.physics.is_interacting = true
+        bump_anchor_version(mut st)
+        st.dirty = 1
+        app20.host.AudioHost.sfx(app20.synth.SFX_DIAL_TICK, 0.45, 0.0, 0.94)
+    }
+    st.solution.status
+}
+
+// 電圧計プローブ移動
+pub fn set_probes(mut st: AppState, pos_node: u32, neg_node: u32) -> f32 needs { app20.host.AudioHost } {
+    let c = st.circuit
+    let changed = app20.circuit.set_probes(mut c, pos_node, neg_node)
+    if changed {
+        let sol = app20.circuit.solve_circuit(c)
+        st.circuit = c
+        st.solution = sol
+        st.physics.shadow_dirty = true
+        st.physics.is_busy = true
+        st.physics.is_interacting = true
+        bump_anchor_version(mut st)
+        st.dirty = 1
+        app20.host.AudioHost.sfx(app20.synth.SFX_DIAL_TICK, 0.42, 0.0, 1.08)
+    }
+    st.solution.probe_dv.to_f32()
+}
+
+// 表示フラグ設定（電位リフター・等電位色分け・電流/電子モード・カメラ視点プリセット）
+pub fn set_view_flags(
+    mut st: AppState,
+    lift_target_0_100: u32,
+    eq_color_on: u32,
+    flow_mode: u32,
+    camera_preset: u32,
+) needs { app20.host.AudioHost } {
+    let clamped_lift = if lift_target_0_100 > 100 { 100 } else { lift_target_0_100 }
+    let next_lift = clamped_lift.to_f32() * 0.01
+    let prev_lift = st.physics.lift_target
+    if next_lift - prev_lift > 0.15 {
+        app20.host.AudioHost.sfx(app20.synth.SFX_LIFT_UP, 0.46, 0.0, 1.0)
+    } else if prev_lift - next_lift > 0.15 {
+        app20.host.AudioHost.sfx(app20.synth.SFX_LIFT_DOWN, 0.46, 0.0, 1.0)
+    }
+    st.physics.lift_target = next_lift
+    st.physics.eq_color_on = if eq_color_on != 0 { 1 } else { 0 }
+    st.physics.flow_mode = if flow_mode <= 2 { flow_mode } else { 1 }
+    let force_cam = camera_preset >= 10
+    let raw_cam = if force_cam { camera_preset - 10 } else { camera_preset }
+    let next_cam = if raw_cam <= 2 { raw_cam } else { 0 }
+    if force_cam || next_cam != st.physics.camera_preset {
+        app20.physics.set_camera_preset(mut st.physics, next_cam)
+        bump_anchor_version(mut st)
+    }
+    st.physics.is_busy = true
+    st.physics.is_interacting = true
+    st.dirty = 1
+}
+
+// UI 側からの選択対象同期（template.html 規約: 0..99=ブランチ, 100..=ノード）
+pub fn set_selected(mut st: AppState, ui_id: u32) {
+    let id_i = ui_id.to_i32()
+    let prev_id = st.selected_id
+    let prev_b = st.selected_branch
+    let prev_n = st.selected_node
+    st.selected_id = id_i
+    if id_i >= 100 {
+        let nid = id_i - 100
+        if nid < st.circuit.node_count.to_i32() {
+            st.selected_node = nid
+            st.selected_branch = -1
+        }
+    } else if id_i < st.circuit.branch_count.to_i32() {
+        st.selected_branch = id_i
+        st.selected_node = -1
+    }
+    if st.selected_id != prev_id || st.selected_branch != prev_b || st.selected_node != prev_n {
+        bump_anchor_version(mut st)
+    }
+    st.dirty = 1
+}
+
+// 3D ポインター操作（kind: 2=オービットドラッグ, 3=タップ/クリックピック, 4=ホイールズーム, 5=二本指ピンチ＋パン）
+// 戻り値: ヒットした UI 選択 ID（ブランチ 0..23 / ノード 100..115）または未ヒット/非ピック時 -1
+pub fn handle_pointer(
+    mut st: AppState,
+    kind: u32,
+    nx: f32,
+    ny: f32,
+    dx: f32,
+    dy: f32,
+) -> (i32, UiNotice) needs { app20.host.AudioHost } {
+    if kind == 2 {
+        app20.physics.orbit_drag(mut st.physics, dx, dy)
+        if dx != 0.0 || dy != 0.0 {
+            bump_anchor_version(mut st)
+        }
+        st.dirty = 1
+        return (-1, notice_none())
+    }
+    if kind == 4 {
+        let aspect = current_aspect(st)
+        app20.physics.zoom_step_for_aspect(mut st.physics, dy, aspect)
+        if dy != 0.0 {
+            bump_anchor_version(mut st)
+        }
+        st.dirty = 1
+        return (-1, notice_none())
+    }
+    if kind == 5 {
+        let aspect = current_aspect(st)
+        app20.physics.pinch_and_pan(mut st.physics, nx, dx, dy, aspect)
+        bump_anchor_version(mut st)
+        st.dirty = 1
+        return (-1, notice_none())
+    }
+    if kind == 3 {
+        // inv_vp が未計算（初回フレーム前）なら現在カメラから即時算出して正確に判定する
+        let aspect = st.render.ren_w.to_f32() / std.f32.max(st.render.ren_h.to_f32(), 1.0)
+        let inv_vp = if st.render.frame_count > 0 {
+            st.render.inv_vp
+        } else {
+            app20.math_geo.invert_4x4(app20.physics.camera_vp(st.physics, aspect))
+        }
+        let hit = app20.physics.pick_target(nx, ny, inv_vp, st.circuit)
+        if hit < 0 {
+            return (-1, notice_none())
+        }
+        if hit >= app20.physics.PICK_BRANCH_BASE {
+            let bi = hit - app20.physics.PICK_BRANCH_BASE
+            if bi >= 0 && bi < st.circuit.branch_count.to_i32() {
+                st.selected_branch = bi
+                st.selected_node = -1
+                st.selected_id = bi
+                let br = st.circuit.branches[bi.to_u64()]
+                // ナイフスイッチ付きブランチまたは開放スイッチはタップで直接開閉トグル
+                if br.has_switch || br.kind == app20.circuit.KIND_OPEN {
+                    let prev_status = st.solution.status
+                    let c = st.circuit
+                    let _ = app20.presets.toggle_switch(mut c, bi.to_u32())
+                    let sol = app20.circuit.solve_circuit(c)
+                    st.circuit = c
+                    st.solution = sol
+                    st.physics.shadow_dirty = true
+                    st.physics.is_busy = true
+                    st.physics.is_interacting = true
+                    if c.branches[bi.to_u64()].closed {
+                        app20.host.AudioHost.sfx(app20.synth.SFX_SWITCH_CLOSE, 0.65, 0.0, 1.0)
+                    } else {
+                        app20.host.AudioHost.sfx(app20.synth.SFX_SWITCH_OPEN, 0.58, 0.0, 1.0)
+                    }
+                    trigger_short_if_needed(mut st, prev_status, sol.status)
+                } else {
+                    app20.host.AudioHost.sfx(app20.synth.SFX_DIAL_TICK, 0.36, 0.0, 1.0)
+                }
+                bump_anchor_version(mut st)
+                st.dirty = 1
+                // template.html 規約: code=3 で v0 < 100 はブランチ選択
+                return (bi, notice_of(3, bi, 0, st.solution.status.to_i32()))
+            }
+        } else if hit < st.circuit.node_count.to_i32() {
+            st.selected_node = hit
+            st.selected_branch = -1
+            let ui_node_id = 100 + hit
+            st.selected_id = ui_node_id
+            bump_anchor_version(mut st)
+            st.dirty = 1
+            app20.host.AudioHost.sfx(app20.synth.SFX_DIAL_TICK, 0.38, 0.0, 1.12)
+            // template.html 規約: code=3 で v0 >= 100 はノード選択 (v0 - 100)
+            return (ui_node_id, notice_of(3, ui_node_id, 1, 0))
+        }
+    }
+    (-1, notice_none())
+}
+
+// UI 側からのホバー対象同期（-1=解除, 0..99=ブランチ, 100..=ノード ui_id - 100）
+pub fn set_hover(mut st: AppState, ui_id: i32) {
+    let next_b: i32 = -1
+    let next_n: i32 = -1
+    if ui_id >= 100 {
+        let nid = ui_id - 100
+        if nid < st.circuit.node_count.to_i32() {
+            next_n = nid
+        }
+    } else if ui_id >= 0 && ui_id < st.circuit.branch_count.to_i32() {
+        next_b = ui_id
+    }
+    if next_b != st.hovered_branch || next_n != st.hovered_node {
+        st.hovered_branch = next_b
+        st.hovered_node = next_n
+        st.dirty = 1
+    }
+}
+
+// 3D ガイドリング表示設定（mode: 0=OFF, 1=OPERATE(金), 2=INSPECT(シアン)）
+pub fn set_guide(mut st: AppState, branch_mask: u32, node_mask: u32, mode: i32) {
+    let next_mode: i32 = if mode == 1 || mode == 2 { mode } else { 0 }
+    let next_bm: u32 = if next_mode == 0 { 0 } else { branch_mask }
+    let next_nm: u32 = if next_mode == 0 { 0 } else { node_mask }
+    if next_bm != st.guide_branch_mask || next_nm != st.guide_node_mask || next_mode != st.guide_mode {
+        st.guide_branch_mask = next_bm
+        st.guide_node_mask = next_nm
+        st.guide_mode = next_mode
+        st.dirty = 1
+    }
+}
+
+// 状態を変更せず正規化画面座標 (nx, ny) ∈ [0, 1]^2 下の ui_id (-1, 0..23, 100..115) を返す
+pub fn pick_at(st: AppState, nx: f32, ny: f32) -> i32 {
+    if !std.f32.is_finite(nx) || !std.f32.is_finite(ny) {
+        return -1
+    }
+    let ndc_x = nx * 2.0 - 1.0
+    let ndc_y = 1.0 - ny * 2.0
+    let aspect = st.render.ren_w.to_f32() / std.f32.max(st.render.ren_h.to_f32(), 1.0)
+    let inv_vp = app20.math_geo.invert_4x4(app20.physics.camera_vp(st.physics, aspect))
+    let hit = app20.physics.pick_target(ndc_x, ndc_y, inv_vp, st.circuit)
+    if hit < 0 {
+        return -1
+    }
+    if hit >= app20.physics.PICK_BRANCH_BASE {
+        let bi = hit - app20.physics.PICK_BRANCH_BASE
+        if bi >= 0 && bi < st.circuit.branch_count.to_i32() {
+            return bi
+        }
+        return -1
+    }
+    if hit < st.circuit.node_count.to_i32() {
+        return 100 + hit
+    }
+    -1
+}
+
+// --- 自由回路ビルダー トポロジ編集・盤面グリッドピック・プレビュー ---
+
+priv fn sanitize_build_ep(c: app20.circuit.Circuit, ep: i32) -> i32 {
+    if ep >= 0 && ep < app20.presets.GRID_COUNT.to_i32() {
+        return ep
+    }
+    if ep >= 100 {
+        let nid = ep - 100
+        if nid < c.node_count.to_i32() && nid < app20.circuit.MAX_NODES.to_i32() {
+            return ep
+        }
+    }
+    -1
+}
+
+priv fn f32_to_nonneg_u32(v: f32) -> (bool, u32) {
+    if !std.f32.is_finite(v) || v < -0.25 {
+        return (false, 0)
+    }
+    if v <= 0.0 {
+        return (true, 0)
+    }
+    (true, (v + 0.5).to_u32())
+}
+
+// 自由回路の開始・初期化（mode: 0=空盤面, 1=6V電池スターター, 2=現在回路をコピー＆全 editable 化）
+pub fn begin_custom(mut st: AppState, mode: u32) -> (i32, UiNotice) needs { app20.host.AudioHost } {
+    if mode > 2 {
+        return (-1, notice_none())
+    }
+    let prev_status = st.solution.status
+    let c = if mode == 0 {
+        app20.circuit.circuit_empty(app20.presets.PRESET_CUSTOM)
+    } else if mode == 1 {
+        app20.presets.preset_custom_starter()
+    } else {
+        let cp = st.circuit
+        cp.preset_id = app20.presets.PRESET_CUSTOM
+        let m64 = if cp.branch_count > app20.circuit.MAX_BRANCHES {
+            app20.circuit.MAX_BRANCHES.to_u64()
+        } else {
+            cp.branch_count.to_u64()
+        }
+        for bi in 0..m64 {
+            let br = cp.branches[bi]
+            cp.branches[bi] = app20.circuit.Branch {
+                node_a: br.node_a,
+                node_b: br.node_b,
+                kind: br.kind,
+                value_a: br.value_a,
+                value_b: br.value_b,
+                closed: br.closed,
+                reversed: br.reversed,
+                editable: true,
+                has_switch: br.has_switch,
+            }
+        }
+        cp
+    }
+
+    let sol = app20.circuit.solve_circuit(c)
+    st.circuit = c
+    st.solution = sol
+    if c.branch_count > 0 {
+        st.selected_id = 0
+        st.selected_branch = 0
+        st.selected_node = -1
+    } else {
+        st.selected_id = -1
+        st.selected_branch = -1
+        st.selected_node = -1
+    }
+    st.hovered_branch = -1
+    st.hovered_node = -1
+    st.build_start_ep = sanitize_build_ep(c, st.build_start_ep)
+    st.build_hover_ep = sanitize_build_ep(c, st.build_hover_ep)
+    app20.physics.sync_circuit_initial(mut st.physics, c, sol)
+    st.physics.short_flash = 0.0
+    st.physics.shadow_dirty = true
+    bump_anchor_version(mut st)
+    st.dirty = 1
+    app20.host.AudioHost.sfx(app20.synth.SFX_SLOT_PLACE, 0.52, 0.0, 1.0)
+    trigger_short_if_needed(mut st, prev_status, sol.status)
+    (c.branch_count.to_i32(), notice_of(1, c.preset_id.to_i32(), sol.status.to_i32(), 0))
+}
+
+// 端点 ID (0..14=グリッド, 100..115=既存ノード) を既存ノード再利用または新規ノード追加でノード ID へ解決する
+// 戻り値: >=0 ノード ID / -1 不正端点 / -2 ノード上限超過
+priv fn resolve_or_create_endpoint(mut c: app20.circuit.Circuit, ep: i32) -> i32 {
+    if ep >= 0 && ep < app20.presets.GRID_COUNT.to_i32() {
+        let gp = app20.presets.grid_id_xz(ep.to_u32())
+        let near = app20.circuit.find_near_node(c, gp.0, gp.1, app20.presets.GRID_REUSE_DIST2)
+        if near >= 0 {
+            return near
+        }
+        if c.node_count >= app20.circuit.MAX_NODES {
+            return -2
+        }
+        return app20.circuit.add_node(mut c, gp.0, gp.1).to_i32()
+    }
+    if ep >= 100 {
+        let nid = ep - 100
+        if nid < c.node_count.to_i32() && nid < app20.circuit.MAX_NODES.to_i32() {
+            return nid
+        }
+    }
+    -1
+}
+
+// 統合端点 API: グリッド (0..14) / 既存ノード (100..115) の任意組み合わせでブランチを追加する
+pub fn custom_add_branch_endpoints(
+    mut st: AppState,
+    ep_a: i32,
+    ep_b: i32,
+    kind: u32,
+    val_a: f32,
+    val_b: f32,
+    has_switch: u32,
+) -> (i32, UiNotice) needs { app20.host.AudioHost } {
+    if ep_a == ep_b {
+        return (-1, notice_none())
+    }
+    let c = st.circuit
+    let prev_branch_count = c.branch_count
+    let prev_had_vsrc = app20.circuit.first_vsource_nodes(c).0
+
+    let na_i = resolve_or_create_endpoint(mut c, ep_a)
+    if na_i < 0 {
+        return (na_i, notice_none())
+    }
+    let nb_i = resolve_or_create_endpoint(mut c, ep_b)
+    if nb_i < 0 {
+        return (nb_i, notice_none())
+    }
+    if na_i == nb_i {
+        return (-1, notice_none())
+    }
+    if c.branch_count >= app20.circuit.MAX_BRANCHES {
+        return (-3, notice_none())
+    }
+
+    let safe_kind = if kind <= app20.circuit.KIND_AMMETER { kind } else { app20.circuit.KIND_WIRE }
+    let raw_a = val_a.to_f64()
+    let safe_a: f64 = if std.f64.is_finite(raw_a) {
+        if (safe_kind == app20.circuit.KIND_RESISTOR || safe_kind == app20.circuit.KIND_BULB) && raw_a <= 0.0 {
+            10.0
+        } else {
+            raw_a
+        }
+    } else if safe_kind == app20.circuit.KIND_VSOURCE {
+        6.0
+    } else if safe_kind == app20.circuit.KIND_RESISTOR || safe_kind == app20.circuit.KIND_BULB {
+        10.0
+    } else {
+        0.0
+    }
+    let raw_b = val_b.to_f64()
+    let safe_b: f64 = if std.f64.is_finite(raw_b) && raw_b >= 0.0 { raw_b } else { 0.0 }
+    let sw = has_switch != 0
+
+    let br = app20.circuit.branch_new(
+        na_i.to_u32(),
+        nb_i.to_u32(),
+        safe_kind,
+        safe_a,
+        safe_b,
+        true,
+        false,
+        true,
+        sw,
+    )
+    let new_bi = app20.circuit.add_branch(mut c, br)
+    c.preset_id = app20.presets.PRESET_CUSTOM
+    app20.circuit.auto_assign_ground_and_probes(mut c, prev_branch_count, prev_had_vsrc)
+
+    let prev_status = st.solution.status
+    let sol = app20.circuit.solve_circuit(c)
+    st.circuit = c
+    st.solution = sol
+    st.selected_id = new_bi.to_i32()
+    st.selected_branch = new_bi.to_i32()
+    st.selected_node = -1
+    app20.physics.sync_circuit_initial(mut st.physics, c, sol)
+    st.physics.shadow_dirty = true
+    bump_anchor_version(mut st)
+    st.dirty = 1
+    app20.host.AudioHost.sfx(app20.synth.SFX_SLOT_PLACE, 0.56, 0.0, 1.04)
+    trigger_short_if_needed(mut st, prev_status, sol.status)
+    (new_bi.to_i32(), notice_of(2, new_bi.to_i32(), sol.status.to_i32(), 0))
+}
+
+// 5x3 グリッド座標 (gx0, gz0) - (gx1, gz1) 間にブランチを追加する
+pub fn custom_add_branch_grid(
+    mut st: AppState,
+    gx0: u32,
+    gz0: u32,
+    gx1: u32,
+    gz1: u32,
+    kind: u32,
+    val_a: f32,
+    val_b: f32,
+    has_switch: u32,
+) -> (i32, UiNotice) needs { app20.host.AudioHost } {
+    if gx0 >= app20.presets.GRID_COLS
+        || gx1 >= app20.presets.GRID_COLS
+        || gz0 >= app20.presets.GRID_ROWS
+        || gz1 >= app20.presets.GRID_ROWS
+    {
+        return (-1, notice_none())
+    }
+    if gx0 == gx1 && gz0 == gz1 {
+        return (-1, notice_none())
+    }
+    let ep_a = (gz0 * app20.presets.GRID_COLS + gx0).to_i32()
+    let ep_b = (gz1 * app20.presets.GRID_COLS + gx1).to_i32()
+    custom_add_branch_endpoints(mut st, ep_a, ep_b, kind, val_a, val_b, has_switch)
+}
+
+// 既存ノード ID (node_a, node_b) 間にブランチを追加する
+pub fn custom_add_branch_nodes(
+    mut st: AppState,
+    node_a: u32,
+    node_b: u32,
+    kind: u32,
+    val_a: f32,
+    val_b: f32,
+    has_switch: u32,
+) -> (i32, UiNotice) needs { app20.host.AudioHost } {
+    if node_a >= st.circuit.node_count || node_b >= st.circuit.node_count || node_a == node_b {
+        return (-1, notice_none())
+    }
+    let ep_a = 100 + node_a.to_i32()
+    let ep_b = 100 + node_b.to_i32()
+    custom_add_branch_endpoints(mut st, ep_a, ep_b, kind, val_a, val_b, has_switch)
+}
+
+// 指定ブランチを削除し孤立ノードを掃除して残りブランチ数を返す
+pub fn custom_remove_branch(mut st: AppState, branch_id: u32) -> (i32, UiNotice) needs { app20.host.AudioHost } {
+    if branch_id >= st.circuit.branch_count || branch_id >= app20.circuit.MAX_BRANCHES {
+        return (-1, notice_none())
+    }
+    let prev_status = st.solution.status
+    let c = st.circuit
+    let ok = app20.circuit.remove_branch_and_prune(mut c, branch_id)
+    if !ok {
+        return (-1, notice_none())
+    }
+    c.preset_id = app20.presets.PRESET_CUSTOM
+    let sol = app20.circuit.solve_circuit(c)
+    st.circuit = c
+    st.solution = sol
+    st.selected_id = -1
+    st.selected_branch = -1
+    st.selected_node = -1
+    st.hovered_branch = -1
+    st.hovered_node = -1
+    st.build_start_ep = sanitize_build_ep(c, st.build_start_ep)
+    st.build_hover_ep = sanitize_build_ep(c, st.build_hover_ep)
+    app20.physics.sync_circuit_initial(mut st.physics, c, sol)
+    st.physics.shadow_dirty = true
+    bump_anchor_version(mut st)
+    st.dirty = 1
+    app20.host.AudioHost.sfx(app20.synth.SFX_SWITCH_OPEN, 0.54, 0.0, 0.96)
+    trigger_short_if_needed(mut st, prev_status, sol.status)
+    (c.branch_count.to_i32(), notice_of(1, c.preset_id.to_i32(), sol.status.to_i32(), 0))
+}
+
+// フラット f32 スナップショットから自由回路 (PRESET_CUSTOM) を決定論的に復元する（Undo 用）
+pub fn custom_load_snapshot_slice(
+    mut st: AppState,
+    data: [f32],
+) -> (i32, UiNotice) needs { app20.host.AudioHost } {
+    let total_len = data.len()
+    if total_len < 5 {
+        return (-1, notice_none())
+    }
+    let n_res = f32_to_nonneg_u32(data[0])
+    let m_res = f32_to_nonneg_u32(data[1])
+    let g_res = f32_to_nonneg_u32(data[2])
+    let pp_res = f32_to_nonneg_u32(data[3])
+    let pn_res = f32_to_nonneg_u32(data[4])
+    if !n_res.0 || !m_res.0 || !g_res.0 || !pp_res.0 || !pn_res.0 {
+        return (-1, notice_none())
+    }
+    let n = n_res.1
+    let m = m_res.1
+    if n > app20.circuit.MAX_NODES || m > app20.circuit.MAX_BRANCHES {
+        return (-1, notice_none())
+    }
+    let need_len: u64 = 5 + n.to_u64() * 2 + m.to_u64() * 9
+    if total_len < need_len {
+        return (-1, notice_none())
+    }
+
+    let c = app20.circuit.circuit_empty(app20.presets.PRESET_CUSTOM)
+    let cursor: u64 = 5
+    for _ in 0..n.to_u64() {
+        let nx = data[cursor]
+        let nz = data[cursor + 1]
+        if !std.f32.is_finite(nx) || !std.f32.is_finite(nz) {
+            return (-1, notice_none())
+        }
+        let _ = app20.circuit.add_node(mut c, nx, nz)
+        cursor += 2
+    }
+
+    for _ in 0..m.to_u64() {
+        let na_r = f32_to_nonneg_u32(data[cursor])
+        let nb_r = f32_to_nonneg_u32(data[cursor + 1])
+        let k_r = f32_to_nonneg_u32(data[cursor + 2])
+        let va = data[cursor + 3]
+        let vb = data[cursor + 4]
+        let cl = data[cursor + 5]
+        let rv = data[cursor + 6]
+        let ed = data[cursor + 7]
+        let sw = data[cursor + 8]
+        if !na_r.0 || !nb_r.0 || !k_r.0
+            || !std.f32.is_finite(va)
+            || !std.f32.is_finite(vb)
+            || !std.f32.is_finite(cl)
+            || !std.f32.is_finite(rv)
+            || !std.f32.is_finite(ed)
+            || !std.f32.is_finite(sw)
+        {
+            return (-1, notice_none())
+        }
+        let na = na_r.1
+        let nb = nb_r.1
+        let kind = k_r.1
+        if na >= n || nb >= n || na == nb || kind > app20.circuit.KIND_AMMETER {
+            return (-1, notice_none())
+        }
+        let safe_vb = if vb >= 0.0 { vb.to_f64() } else { 0.0 }
+        let br = app20.circuit.branch_new(
+            na,
+            nb,
+            kind,
+            va.to_f64(),
+            safe_vb,
+            cl >= 0.5,
+            rv >= 0.5,
+            ed >= 0.5,
+            sw >= 0.5,
+        )
+        let _ = app20.circuit.add_branch(mut c, br)
+        cursor += 9
+    }
+
+    if n == 0 {
+        c.ground_node = 0
+        c.probe_pos = 0
+        c.probe_neg = 0
+    } else {
+        c.ground_node = if g_res.1 < n { g_res.1 } else { 0 }
+        c.probe_pos = if pp_res.1 < n { pp_res.1 } else { 0 }
+        c.probe_neg = if pn_res.1 < n { pn_res.1 } else { 0 }
+    }
+
+    let prev_status = st.solution.status
+    let sol = app20.circuit.solve_circuit(c)
+    st.circuit = c
+    st.solution = sol
+    st.selected_id = -1
+    st.selected_branch = -1
+    st.selected_node = -1
+    st.hovered_branch = -1
+    st.hovered_node = -1
+    st.build_start_ep = sanitize_build_ep(c, st.build_start_ep)
+    st.build_hover_ep = sanitize_build_ep(c, st.build_hover_ep)
+    app20.physics.sync_circuit_initial(mut st.physics, c, sol)
+    st.physics.shadow_dirty = true
+    bump_anchor_version(mut st)
+    st.dirty = 1
+    app20.host.AudioHost.sfx(app20.synth.SFX_DIAL_TICK, 0.44, 0.0, 0.98)
+    trigger_short_if_needed(mut st, prev_status, sol.status)
+    (c.branch_count.to_i32(), notice_of(1, c.preset_id.to_i32(), sol.status.to_i32(), 0))
+}
+
+// 正規化画面座標 (nx, ny) ∈ [0, 1]^2 から盤面 5x3 グリッド最寄り ID (0..14) を返す（範囲外は -1）
+pub fn pick_board_grid(st: AppState, nx: f32, ny: f32) -> i32 {
+    if !std.f32.is_finite(nx) || !std.f32.is_finite(ny) {
+        return -1
+    }
+    let ndc_x = nx * 2.0 - 1.0
+    let ndc_y = 1.0 - ny * 2.0
+    let aspect = st.render.ren_w.to_f32() / std.f32.max(st.render.ren_h.to_f32(), 1.0)
+    let inv_vp = app20.math_geo.invert_4x4(app20.physics.camera_vp(st.physics, aspect))
+    app20.physics.pick_board_grid(ndc_x, ndc_y, inv_vp)
+}
+
+// 自由回路の 3D グリッドガイド＆仮配線プレビュー状態を設定する（変化時 1、無変化時 0）
+pub fn set_build_preview(mut st: AppState, active: u32, start_ep: i32, hover_ep: i32) -> i32 {
+    let next_active = active != 0
+    let next_start: i32 = if next_active { sanitize_build_ep(st.circuit, start_ep) } else { -1 }
+    let next_hover: i32 = if next_active { sanitize_build_ep(st.circuit, hover_ep) } else { -1 }
+    if next_active == st.build_preview_active
+        && next_start == st.build_start_ep
+        && next_hover == st.build_hover_ep
+    {
+        return 0
+    }
+    st.build_preview_active = next_active
+    st.build_start_ep = next_start
+    st.build_hover_ep = next_hover
+    bump_anchor_version(mut st)
+    st.dirty = 1
+    1
+}
+
+// 現在のカメラ VP 行列で全投影アンカーを固定長配列へ書き出す（wasm_entry.app_read_screen_anchors との単一正本）
+pub fn read_screen_anchors_array(st: AppState) -> ([f32; 144], i32) {
+    let buf: [f32; 144] = [0.0; 144]
+    let c = st.circuit
+    let sol = st.solution
+    let aspect = st.render.ren_w.to_f32() / std.f32.max(st.render.ren_h.to_f32(), 1.0)
+    let vp = app20.physics.camera_vp(st.physics, aspect)
+
+    let lift_info = app20.renderer.compute_node_lift_y(c, sol, st.physics.lift_cur)
+    let node_y = lift_info.0
+    let cal_world = app20.renderer.caliper_anchor_world_cached(st.render, c, sol, st.physics.lift_cur, node_y)
+    let cal_proj: (f32, f32, f32) = if cal_world.0 {
+        app20.physics.project_screen_anchor(vp, cal_world.1)
+    } else {
+        (0.0, 0.0, 0.0)
+    }
+    let has_cal: f32 = if cal_world.0 && cal_proj.2 >= 0.5 { 1.0 } else { 0.0 }
+
+    let vm_world = app20.renderer.voltmeter_anchor_world_cached(st.render, c)
+    let vm_proj = app20.physics.project_screen_anchor(vp, vm_world)
+
+    buf[0] = c.node_count.to_f32()
+    buf[1] = c.branch_count.to_f32()
+    buf[2] = st.physics.lift_cur
+    buf[3] = has_cal
+    buf[4] = if has_cal >= 0.5 { cal_proj.0 } else { 0.0 }
+    buf[5] = if has_cal >= 0.5 { cal_proj.1 } else { 0.0 }
+    buf[6] = vm_proj.0
+    buf[7] = vm_proj.1
+    buf[8] = vm_proj.2
+
+    let cursor: u64 = 9
+    let n64 = if c.node_count > app20.circuit.MAX_NODES {
+        app20.circuit.MAX_NODES.to_u64()
+    } else {
+        c.node_count.to_u64()
+    }
+    for ni in 0..n64 {
+        let nw = app20.renderer.node_anchor_world(c, sol, st.physics.lift_cur, node_y, ni.to_u32())
+        let np = app20.physics.project_screen_anchor(vp, nw)
+        buf[cursor] = np.0
+        buf[cursor + 1] = np.1
+        buf[cursor + 2] = np.2
+        cursor += 3
+    }
+
+    let m64 = if c.branch_count > app20.circuit.MAX_BRANCHES {
+        app20.circuit.MAX_BRANCHES.to_u64()
+    } else {
+        c.branch_count.to_u64()
+    }
+    for bi in 0..m64 {
+        let bw = app20.renderer.branch_anchor_world(c, bi.to_u32())
+        let bp = app20.physics.project_screen_anchor(vp, bw)
+        buf[cursor] = bp.0
+        buf[cursor + 1] = bp.1
+        buf[cursor + 2] = bp.2
+        cursor += 3
+    }
+
+    (buf, cursor.to_i32())
+}
+
+// 1 フレーム進行＋必要時のみ 3D 描画（静止収束時は 0 を返して完全スリープ）
+pub fn frame(mut st: AppState, dt: f32, draw_flag: u32) -> u32 needs { app20.host.Gl } {
+    app20.physics.step_physics(mut st.physics, dt, st.circuit, st.solution)
+    if st.physics.anchor_changed {
+        bump_anchor_version(mut st)
+    }
+    let need_draw = draw_flag != 0 && (st.dirty != 0 || st.physics.is_busy || has_anim_overlay(st))
+    if !need_draw {
+        return 0
+    }
+    if !app20.renderer.renderer_is_ready(st.render) {
+        return 0
+    }
+    app20.renderer.renderer_draw(
+        mut st.render,
+        st.circuit,
+        st.solution,
+        mut st.physics,
+        st.selected_branch,
+        st.selected_node,
+        st.hovered_branch,
+        st.hovered_node,
+        st.guide_branch_mask,
+        st.guide_node_mask,
+        st.guide_mode,
+        st.build_preview_active,
+        st.build_start_ep,
+        st.build_hover_ep,
+    )
+    st.dirty = 0
+    1
+}

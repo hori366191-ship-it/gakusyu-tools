@@ -1,0 +1,4943 @@
+namespace app20.renderer
+
+// 段階ベイクの総ステップ数（0:シェーダー / 1:テクスチャベイク / 2:メッシュ前半 / 3:メッシュ後半+FBO）
+pub const BAKE_STEPS: u32 = 4
+
+// bench_mask ビット定義（template.html の AUTOTEST_BENCH_STAGES と完全一致）
+pub const BENCH_NO_SHADOW: u32 = 1
+pub const BENCH_NO_POST: u32 = 2
+pub const BENCH_NO_OVERLAY: u32 = 4
+pub const BENCH_NO_GLASS: u32 = 8
+
+// レンダラー完全 Copy 状態（Gl サービスのみに依存・フレーム内ゼロアロケーション）
+@derive(Copy)
+pub struct RendererState {
+    pub ren_w: u32
+    pub ren_h: u32
+    pub out_w: u32
+    pub out_h: u32
+    pub mobile_mode: bool
+    pub quality_tier: i32
+    pub tex_quality_override: i32
+    pub desk_tex_res_alloc: u32
+    pub bench_mask: u32
+    pub bench_msaa: i32
+
+    // シェーダープログラム（用途別分割）
+    pub prog_env_lut: u32
+    pub prog_wood_tex: u32
+    pub prog_bake_desk: u32
+    pub prog_bg: u32
+    pub prog_shadow: u32
+    pub prog_pbr: u32
+    pub prog_overlay: u32
+    pub prog_bloom_down: u32
+    pub prog_bloom_up: u32
+    pub prog_ssao: u32
+    pub prog_composite: u32
+
+    // 事前ベイク済み環境 LUT・木目・実験机アルベド＆法線・マイクロノイズ・Canvas2D 文字盤＆乾電池ラベル
+    pub t_env_lut: u32
+    pub t_wood: u32
+    pub t_desk_alb: u32
+    pub t_desk_nrm: u32
+    pub tex_cast: u32
+    pub tex_dial: u32
+    pub tex_battery: u32
+
+    // 動的解像度・品質ティア対応 FBO 群
+    pub fbo_shadow: u32
+    pub fbo_msaa: u32
+    pub fbo_resolved: u32
+    pub fbo_bloom_a: u32
+    pub fbo_bloom_b: u32
+    pub fbo_bloom_c: u32
+    pub fbo_bloom_d: u32
+    pub fbo_ssao: u32
+
+    // 独立パーツ静的メッシュハンドル群（計器筐体は 1 メッシュ m_meter + uDialSlot へ統合）
+    pub m_desk: u32
+    pub m_board: u32
+    pub m_post: u32
+    pub m_switch_base: u32
+    pub m_switch_blade: u32
+    pub m_bulb_base: u32
+    pub m_bulb_filament: u32
+    pub m_bulb_glass: u32
+    pub m_resistor_base: u32
+    pub m_resistor_band: u32
+    pub m_battery: u32
+    pub m_meter: u32
+    pub m_meter_needle: u32
+    pub m_meter_glass: u32
+    pub m_probe: u32
+    pub m_ground_pin: u32
+    pub m_ribbon: u32
+    pub m_ribbon_slope: u32
+    pub m_ribbon_elbow: u32
+    pub m_ribbon_elbow_tight: u32
+    pub m_ribbon_hub: u32
+    pub m_pillar: u32
+    pub m_orb: u32
+    pub m_caliper: u32
+    pub m_caliper_top: u32
+    pub m_caliper_bot: u32
+    pub m_wire_seg: u32
+    pub m_wire_lug: u32
+
+    // トポロジー・プローブ・ティア連動キャッシュ（電圧計・ノギス配置・プローブリード線）
+    pub cache_valid: bool
+    pub cache_key_lo: u64
+    pub cache_key_hi: u64
+    pub cache_low_detail: bool
+    pub cache_vm_x: f32
+    pub cache_vm_z: f32
+    pub cache_vm_xf: app20.math_geo.Mat4
+    pub cache_cal_valid: bool
+    pub cache_cal_x: f32
+    pub cache_cal_z: f32
+    pub cache_lead_pos_cnt: u32
+    pub cache_lead_pos_term: app20.math_geo.Vec3
+    pub cache_lead_pos_fwd: app20.math_geo.Vec3
+    pub cache_lead_pos_pts: [app20.math_geo.Vec3; 43]
+    pub cache_lead_neg_cnt: u32
+    pub cache_lead_neg_term: app20.math_geo.Vec3
+    pub cache_lead_neg_fwd: app20.math_geo.Vec3
+    pub cache_lead_neg_pts: [app20.math_geo.Vec3; 43]
+    pub cache_recomputes: u32
+
+    // ベイク完了ビットマスク・カメラ逆行列・シャドウ＆パス診断情報
+    pub baked_mask: u32
+    pub inv_vp: app20.math_geo.Mat4
+    pub light_vp: app20.math_geo.Mat4
+    pub shadow_res_alloc: u32
+    pub shadow_draws: u32
+    pub frame_count: u32
+    pub last_msaa: bool
+    pub last_resolve: bool
+    pub last_resolve_flags: u32
+    pub last_bloom_passes: u32
+    pub last_ssao: bool
+    pub last_inst_draws: u32
+    pub last_inst_items: u32
+}
+
+pub fn renderer_new() -> RendererState {
+    RendererState {
+        ren_w: 1280,
+        ren_h: 900,
+        out_w: 1280,
+        out_h: 900,
+        mobile_mode: false,
+        quality_tier: 2,
+        tex_quality_override: -1,
+        desk_tex_res_alloc: 0,
+        bench_mask: 0,
+        bench_msaa: -1,
+        prog_env_lut: 0,
+        prog_wood_tex: 0,
+        prog_bake_desk: 0,
+        prog_bg: 0,
+        prog_shadow: 0,
+        prog_pbr: 0,
+        prog_overlay: 0,
+        prog_bloom_down: 0,
+        prog_bloom_up: 0,
+        prog_ssao: 0,
+        prog_composite: 0,
+        t_env_lut: 0,
+        t_wood: 0,
+        t_desk_alb: 0,
+        t_desk_nrm: 0,
+        tex_cast: 0,
+        tex_dial: 0,
+        tex_battery: 0,
+        fbo_shadow: 0,
+        fbo_msaa: 0,
+        fbo_resolved: 0,
+        fbo_bloom_a: 0,
+        fbo_bloom_b: 0,
+        fbo_bloom_c: 0,
+        fbo_bloom_d: 0,
+        fbo_ssao: 0,
+        m_desk: 0,
+        m_board: 0,
+        m_post: 0,
+        m_switch_base: 0,
+        m_switch_blade: 0,
+        m_bulb_base: 0,
+        m_bulb_filament: 0,
+        m_bulb_glass: 0,
+        m_resistor_base: 0,
+        m_resistor_band: 0,
+        m_battery: 0,
+        m_meter: 0,
+        m_meter_needle: 0,
+        m_meter_glass: 0,
+        m_probe: 0,
+        m_ground_pin: 0,
+        m_ribbon: 0,
+        m_ribbon_slope: 0,
+        m_ribbon_elbow: 0,
+        m_ribbon_elbow_tight: 0,
+        m_ribbon_hub: 0,
+        m_pillar: 0,
+        m_orb: 0,
+        m_caliper: 0,
+        m_caliper_top: 0,
+        m_caliper_bot: 0,
+        m_wire_seg: 0,
+        m_wire_lug: 0,
+        cache_valid: false,
+        cache_key_lo: 0,
+        cache_key_hi: 0,
+        cache_low_detail: false,
+        cache_vm_x: 1.90,
+        cache_vm_z: 0.35,
+        cache_vm_xf: app20.math_geo.identity(),
+        cache_cal_valid: false,
+        cache_cal_x: 0.0,
+        cache_cal_z: 0.0,
+        cache_lead_pos_cnt: 0,
+        cache_lead_pos_term: app20.math_geo.v3_zero(),
+        cache_lead_pos_fwd: app20.math_geo.v3(0.0, 0.0, 1.0),
+        cache_lead_pos_pts: [app20.math_geo.v3_zero(); 43],
+        cache_lead_neg_cnt: 0,
+        cache_lead_neg_term: app20.math_geo.v3_zero(),
+        cache_lead_neg_fwd: app20.math_geo.v3(0.0, 0.0, 1.0),
+        cache_lead_neg_pts: [app20.math_geo.v3_zero(); 43],
+        cache_recomputes: 0,
+        baked_mask: 0,
+        inv_vp: app20.math_geo.identity(),
+        light_vp: app20.math_geo.identity(),
+        shadow_res_alloc: 0,
+        shadow_draws: 0,
+        frame_count: 0,
+        last_msaa: false,
+        last_resolve: false,
+        last_resolve_flags: 0,
+        last_bloom_passes: 0,
+        last_ssao: false,
+        last_inst_draws: 0,
+        last_inst_items: 0,
+    }
+}
+
+// WebGL2 コンテキストロスト復帰用の全ハンドルリセット（解像度・品質・モバイル・テクスチャ品質設定は保持）
+pub fn renderer_reset(mut r: RendererState) {
+    r.prog_env_lut = 0
+    r.prog_wood_tex = 0
+    r.prog_bake_desk = 0
+    r.prog_bg = 0
+    r.prog_shadow = 0
+    r.prog_pbr = 0
+    r.prog_overlay = 0
+    r.prog_bloom_down = 0
+    r.prog_bloom_up = 0
+    r.prog_ssao = 0
+    r.prog_composite = 0
+    r.t_env_lut = 0
+    r.t_wood = 0
+    r.t_desk_alb = 0
+    r.t_desk_nrm = 0
+    r.desk_tex_res_alloc = 0
+    r.tex_cast = 0
+    r.tex_dial = 0
+    r.tex_battery = 0
+    r.fbo_shadow = 0
+    r.fbo_msaa = 0
+    r.fbo_resolved = 0
+    r.fbo_bloom_a = 0
+    r.fbo_bloom_b = 0
+    r.fbo_bloom_c = 0
+    r.fbo_bloom_d = 0
+    r.fbo_ssao = 0
+    r.m_desk = 0
+    r.m_board = 0
+    r.m_post = 0
+    r.m_switch_base = 0
+    r.m_switch_blade = 0
+    r.m_bulb_base = 0
+    r.m_bulb_filament = 0
+    r.m_bulb_glass = 0
+    r.m_resistor_base = 0
+    r.m_resistor_band = 0
+    r.m_battery = 0
+    r.m_meter = 0
+    r.m_meter_needle = 0
+    r.m_meter_glass = 0
+    r.m_probe = 0
+    r.m_ground_pin = 0
+    r.m_ribbon = 0
+    r.m_ribbon_slope = 0
+    r.m_ribbon_elbow = 0
+    r.m_ribbon_elbow_tight = 0
+    r.m_ribbon_hub = 0
+    r.m_pillar = 0
+    r.m_orb = 0
+    r.m_caliper = 0
+    r.m_caliper_top = 0
+    r.m_caliper_bot = 0
+    r.m_wire_seg = 0
+    r.m_wire_lug = 0
+    r.baked_mask = 0
+    r.shadow_res_alloc = 0
+    r.shadow_draws = 0
+}
+
+// 実効 MSAA 有効判定（T1/T2 かつ bench_msaa != 0）
+pub fn msaa_enabled(r: RendererState) -> bool {
+    r.quality_tier >= 1 && r.bench_msaa != 0
+}
+
+// 品質ティア・モバイルに応じたシャドウマップ解像度
+pub fn shadow_res_for(r: RendererState) -> u32 {
+    if r.quality_tier <= 0 {
+        512
+    } else if r.mobile_mode {
+        1024
+    } else {
+        2048
+    }
+}
+
+priv fn msaa_samples_for(r: RendererState) -> u32 {
+    if r.bench_msaa == 0 || r.quality_tier <= 0 {
+        1
+    } else if r.bench_msaa >= 2 {
+        r.bench_msaa.to_u32()
+    } else if r.mobile_mode {
+        2
+    } else {
+        4
+    }
+}
+
+priv fn free_bloom_targets(mut r: RendererState) needs { app20.host.Gl } {
+    if r.fbo_bloom_a != 0 { app20.host.Gl.free(0, r.fbo_bloom_a) }
+    if r.fbo_bloom_b != 0 { app20.host.Gl.free(0, r.fbo_bloom_b) }
+    if r.fbo_bloom_c != 0 { app20.host.Gl.free(0, r.fbo_bloom_c) }
+    if r.fbo_bloom_d != 0 { app20.host.Gl.free(0, r.fbo_bloom_d) }
+    r.fbo_bloom_a = 0
+    r.fbo_bloom_b = 0
+    r.fbo_bloom_c = 0
+    r.fbo_bloom_d = 0
+}
+
+priv fn free_ssao_target(mut r: RendererState) needs { app20.host.Gl } {
+    if r.fbo_ssao != 0 { app20.host.Gl.free(0, r.fbo_ssao) }
+    r.fbo_ssao = 0
+}
+
+priv fn free_size_targets(mut r: RendererState) needs { app20.host.Gl } {
+    if r.fbo_msaa != 0 { app20.host.Gl.free(0, r.fbo_msaa) }
+    if r.fbo_resolved != 0 { app20.host.Gl.free(0, r.fbo_resolved) }
+    r.fbo_msaa = 0
+    r.fbo_resolved = 0
+    free_bloom_targets(mut r)
+    free_ssao_target(mut r)
+}
+
+priv fn ensure_ssao_target(mut r: RendererState) needs { app20.host.Gl } {
+    if r.quality_tier >= 2 && !r.mobile_mode && r.fbo_resolved != 0 {
+        let sw: u32 = if r.ren_w / 2 > 1 { r.ren_w / 2 } else { 1 }
+        let sh: u32 = if r.ren_h / 2 > 1 { r.ren_h / 2 } else { 1 }
+        if r.fbo_ssao == 0 {
+            r.fbo_ssao = app20.host.Gl.target(sw, sh, 3, 0)
+        }
+    } else {
+        free_ssao_target(mut r)
+    }
+}
+
+priv fn ensure_shadow_target(mut r: RendererState) needs { app20.host.Gl } {
+    if (r.baked_mask & 8) == 0 {
+        return
+    }
+    let want = shadow_res_for(r)
+    if r.fbo_shadow != 0 && r.shadow_res_alloc != want {
+        app20.host.Gl.free(0, r.fbo_shadow)
+        r.fbo_shadow = 0
+        r.shadow_res_alloc = 0
+    }
+    if r.fbo_shadow == 0 {
+        r.fbo_shadow = app20.host.Gl.target(want, want, 0, 0)
+        r.shadow_res_alloc = want
+    }
+}
+
+priv fn ensure_bloom_targets(mut r: RendererState) needs { app20.host.Gl } {
+    if r.quality_tier < 2 || r.fbo_resolved == 0 {
+        return
+    }
+    let bw1: u32 = if r.ren_w / 2 > 1 { r.ren_w / 2 } else { 1 }
+    let bh1: u32 = if r.ren_h / 2 > 1 { r.ren_h / 2 } else { 1 }
+    let bw2: u32 = if r.ren_w / 4 > 1 { r.ren_w / 4 } else { 1 }
+    let bh2: u32 = if r.ren_h / 4 > 1 { r.ren_h / 4 } else { 1 }
+    if !r.mobile_mode {
+        if r.fbo_bloom_a == 0 { r.fbo_bloom_a = app20.host.Gl.target(bw1, bh1, 3, 0) }
+        if r.fbo_bloom_b == 0 { r.fbo_bloom_b = app20.host.Gl.target(bw1, bh1, 3, 0) }
+    } else {
+        if r.fbo_bloom_a != 0 { app20.host.Gl.free(0, r.fbo_bloom_a); r.fbo_bloom_a = 0 }
+        if r.fbo_bloom_b != 0 { app20.host.Gl.free(0, r.fbo_bloom_b); r.fbo_bloom_b = 0 }
+    }
+    if r.fbo_bloom_c == 0 { r.fbo_bloom_c = app20.host.Gl.target(bw2, bh2, 3, 0) }
+    if r.fbo_bloom_d == 0 { r.fbo_bloom_d = app20.host.Gl.target(bw2, bh2, 3, 0) }
+}
+
+// 品質・MSAA・Bloom・シャドウ FBO の差分同期
+pub fn renderer_apply_quality(mut r: RendererState) needs { app20.host.Gl } {
+    if (r.baked_mask & 8) == 0 {
+        return
+    }
+    if r.fbo_resolved == 0 {
+        r.fbo_resolved = app20.host.Gl.target(r.ren_w, r.ren_h, 2, 0)
+    }
+    if !msaa_enabled(r) {
+        if r.fbo_msaa != 0 {
+            app20.host.Gl.free(0, r.fbo_msaa)
+            r.fbo_msaa = 0
+        }
+    } else if r.fbo_msaa == 0 {
+        r.fbo_msaa = app20.host.Gl.target(r.ren_w, r.ren_h, 1, msaa_samples_for(r))
+    }
+    if r.quality_tier >= 2 {
+        ensure_bloom_targets(mut r)
+    } else {
+        free_bloom_targets(mut r)
+    }
+    ensure_ssao_target(mut r)
+    ensure_shadow_target(mut r)
+}
+
+// 解像度変更（寸法が実際に変化したときのみ FBO を再確保）
+pub fn renderer_resize(mut r: RendererState, rw: u32, rh: u32, ow: u32, oh: u32) needs { app20.host.Gl } {
+    let nrw = if rw > 1 { rw } else { 1 }
+    let nrh = if rh > 1 { rh } else { 1 }
+    let now = if ow > 1 { ow } else { 1 }
+    let noh = if oh > 1 { oh } else { 1 }
+    let ren_changed = nrw != r.ren_w || nrh != r.ren_h
+    r.ren_w = nrw
+    r.ren_h = nrh
+    r.out_w = now
+    r.out_h = noh
+    if ren_changed && (r.baked_mask & 8) != 0 {
+        free_size_targets(mut r)
+        renderer_apply_quality(mut r)
+    }
+}
+
+// サイズと品質ティアを同時比較し、変化があれば 1 回だけ FBO を再構築する統合関数
+pub fn renderer_apply_view_config(
+    mut r: RendererState,
+    rw: u32,
+    rh: u32,
+    ow: u32,
+    oh: u32,
+    tier: i32,
+) -> bool needs { app20.host.Gl } {
+    let nrw = if rw > 1 { rw } else { 1 }
+    let nrh = if rh > 1 { rh } else { 1 }
+    let now = if ow > 1 { ow } else { 1 }
+    let noh = if oh > 1 { oh } else { 1 }
+    let nt = if tier < 0 { 0 } else if tier > 2 { 2 } else { tier }
+    let ren_changed = nrw != r.ren_w || nrh != r.ren_h
+    let out_changed = now != r.out_w || noh != r.out_h
+    let tier_changed = nt != r.quality_tier
+    r.ren_w = nrw
+    r.ren_h = nrh
+    r.out_w = now
+    r.out_h = noh
+    r.quality_tier = nt
+    if (r.baked_mask & 8) != 0 {
+        if ren_changed {
+            free_size_targets(mut r)
+            renderer_apply_quality(mut r)
+        } else if tier_changed {
+            renderer_apply_quality(mut r)
+        }
+    }
+    ren_changed || out_changed || tier_changed
+}
+
+// 実験机テクスチャ解像度（明示指定がなければ Desktop=2048 / Mobile=1024 で後方互換）
+pub fn desk_tex_res_for(r: RendererState) -> u32 {
+    if r.tex_quality_override == 0 {
+        1024
+    } else if r.tex_quality_override > 0 {
+        2048
+    } else if r.mobile_mode {
+        1024
+    } else {
+        2048
+    }
+}
+
+// 起動時 GPU 事前ベイク：実験机アルベド＆粗さ / 法線（2048² または 1024² RGBA8 CLAMP + mipmap）
+priv fn bake_desk_textures(mut r: RendererState) needs { app20.host.Gl } {
+    if r.prog_bake_desk == 0 || r.t_wood == 0 {
+        return
+    }
+    let ds: u32 = desk_tex_res_for(r)
+    if r.t_desk_alb != 0 {
+        app20.host.Gl.free(0, r.t_desk_alb)
+        r.t_desk_alb = 0
+    }
+    if r.t_desk_nrm != 0 {
+        app20.host.Gl.free(0, r.t_desk_nrm)
+        r.t_desk_nrm = 0
+    }
+    r.t_desk_alb = app20.host.Gl.bake_target(ds, ds, 1)
+    r.t_desk_nrm = app20.host.Gl.bake_target(ds, ds, 1)
+    if r.t_desk_alb == 0 || r.t_desk_nrm == 0 {
+        r.desk_tex_res_alloc = 0
+        return
+    }
+    app20.host.Gl.state(0)
+    app20.host.Gl.use_prog(r.prog_bake_desk)
+    app20.host.Gl.bind(1, 10000 + r.t_wood)
+    set_f1(r.prog_bake_desk, "uTexWood", 1.0)
+    set_f1(r.prog_bake_desk, "uBakeSize", ds.to_f32())
+    set_f1(r.prog_bake_desk, "uBakeMode", 0.0)
+    app20.host.Gl.into(r.t_desk_alb, ds, ds, 0)
+    app20.host.Gl.full()
+    set_f1(r.prog_bake_desk, "uBakeMode", 1.0)
+    app20.host.Gl.into(r.t_desk_nrm, ds, ds, 0)
+    app20.host.Gl.full()
+    app20.host.Gl.bake_mips(r.t_desk_alb)
+    app20.host.Gl.bake_mips(r.t_desk_nrm)
+    r.desk_tex_res_alloc = ds
+}
+
+pub fn renderer_set_tex_quality(mut r: RendererState, high_res: u32) needs { app20.host.Gl } {
+    let next: i32 = if high_res != 0 { 1 } else { 0 }
+    r.tex_quality_override = next
+    let want = desk_tex_res_for(r)
+    if (r.baked_mask & 2) != 0 && r.desk_tex_res_alloc != want {
+        bake_desk_textures(mut r)
+    }
+}
+
+pub fn renderer_set_mobile(mut r: RendererState, mobile: bool) needs { app20.host.Gl } {
+    if r.mobile_mode != mobile {
+        r.mobile_mode = mobile
+        let want = desk_tex_res_for(r)
+        if (r.baked_mask & 2) != 0 && r.desk_tex_res_alloc != want {
+            bake_desk_textures(mut r)
+        }
+        if (r.baked_mask & 8) != 0 {
+            free_size_targets(mut r)
+            renderer_apply_quality(mut r)
+        }
+    }
+}
+
+pub fn renderer_set_tier(mut r: RendererState, tier: i32) needs { app20.host.Gl } {
+    let t = if tier < 0 { 0 } else if tier > 2 { 2 } else { tier }
+    r.quality_tier = t
+    renderer_apply_quality(mut r)
+}
+
+pub fn renderer_set_bench_mask(mut r: RendererState, mask: u32) {
+    r.bench_mask = mask
+}
+
+pub fn renderer_set_bench_msaa(mut r: RendererState, samples: i32) needs { app20.host.Gl } {
+    let next = if samples == 0 { 0 } else { -1 }
+    if r.bench_msaa != next {
+        r.bench_msaa = next
+        if (r.baked_mask & 8) != 0 && r.fbo_msaa != 0 {
+            app20.host.Gl.free(0, r.fbo_msaa)
+            r.fbo_msaa = 0
+        }
+        renderer_apply_quality(mut r)
+    }
+}
+
+priv fn upload_mesh(mb: app20.math_geo.MeshBuilder) -> u32 needs { app20.host.Gl } {
+    app20.host.Gl.mesh(mb.verts, mb.indices)
+}
+
+// 段階ベイク（0..3 の 4 ステップでフレームスパイクを分散）
+pub fn renderer_bake_step(mut r: RendererState, step: u32) needs { app20.host.Gl } {
+    if step == 0 {
+        r.prog_env_lut = app20.host.Gl.program(app20.shaders.VS_POST, app20.shaders.FS_ENV_LUT)
+        r.prog_wood_tex = app20.host.Gl.program(app20.shaders.VS_POST, app20.shaders.FS_WOOD_TEX)
+        r.prog_bake_desk = app20.host.Gl.program(app20.shaders.VS_POST, app20.shaders.FS_BAKE_DESK)
+        r.prog_bg = app20.host.Gl.program(app20.shaders.VS_POST, app20.shaders.FS_STUDIO_BG)
+        r.prog_shadow = app20.host.Gl.program(app20.shaders.VS_SHADOW, app20.shaders.FS_SHADOW)
+        r.prog_pbr = app20.host.Gl.program(app20.shaders.VS_PBR, app20.shaders.FS_PBR)
+        r.prog_overlay = app20.host.Gl.program(app20.shaders.VS_OVERLAY, app20.shaders.FS_OVERLAY)
+        r.prog_bloom_down = app20.host.Gl.program(app20.shaders.VS_POST, app20.shaders.FS_BLOOM_DOWN)
+        r.prog_bloom_up = app20.host.Gl.program(app20.shaders.VS_POST, app20.shaders.FS_BLOOM_UP)
+        r.prog_ssao = app20.host.Gl.program(app20.shaders.VS_POST, app20.shaders.FS_SSAO)
+        r.prog_composite = app20.host.Gl.program(app20.shaders.VS_POST, app20.shaders.FS_COMPOSITE)
+        r.baked_mask = r.baked_mask | 1
+        return
+    }
+    if step == 1 {
+        // 1a. 環境 LUT を 128x256 HDR FBO へ GPU ベイク
+        if r.prog_env_lut != 0 {
+            r.t_env_lut = app20.host.Gl.bake_target(128, 256, 0)
+            if r.t_env_lut != 0 {
+                app20.host.Gl.state(0)
+                app20.host.Gl.use_prog(r.prog_env_lut)
+                app20.host.Gl.into(r.t_env_lut, 128, 256, 0)
+                app20.host.Gl.full()
+            }
+        }
+        // 1b. 高精細ウォールナット木目＆ハイトタイルを 1024x512 RGBA8 FBO へ GPU ベイク＋ミップ生成
+        if r.prog_wood_tex != 0 {
+            r.t_wood = app20.host.Gl.bake_target(1024, 512, 2)
+            if r.t_wood != 0 {
+                app20.host.Gl.state(0)
+                app20.host.Gl.use_prog(r.prog_wood_tex)
+                app20.host.Gl.into(r.t_wood, 1024, 512, 0)
+                app20.host.Gl.full()
+                app20.host.Gl.bake_mips(r.t_wood)
+            }
+        }
+        // 1b2. 実験机アルベド＆法線マップを GPU ベイク（2048² または 1024² RGBA8 CLAMP + mipmap）
+        bake_desk_textures(mut r)
+        // 1b3. 256x256 シームレス 4ch マイクロ質感ノイズ uCastTex（fmt 0 = REPEAT + LinearMipmap）
+        if r.tex_cast != 0 {
+            app20.host.Gl.free(1, r.tex_cast)
+        }
+        let cast_px = app20.textures.bake_cast_tex()
+        r.tex_cast = app20.host.Gl.image(
+            0,
+            app20.textures.CAST_TEX_SIZE,
+            app20.textures.CAST_TEX_SIZE,
+            0,
+            cast_px,
+        )
+        // 1c/1d. 二重ベイク解消: 文字盤・乾電池ラベルは 4x4 軽量プレースホルダで ID のみ確保（直後に JS Canvas2D が高精細 SRGB8_ALPHA8 をアップロード）
+        let dial_ph: [u8; 64] = [240; 64]
+        let bat_ph: [u8; 64] = [192; 64]
+        for pi in 0..16 {
+            let o = pi * 4
+            dial_ph[o + 0] = 242
+            dial_ph[o + 1] = 236
+            dial_ph[o + 2] = 222
+            dial_ph[o + 3] = 255
+            bat_ph[o + 0] = 198
+            bat_ph[o + 1] = 170
+            bat_ph[o + 2] = 128
+            bat_ph[o + 3] = 255
+        }
+        r.tex_dial = app20.host.Gl.image(0, 4, 4, 1, dial_ph)
+        r.tex_battery = app20.host.Gl.image(0, 4, 4, 1, bat_ph)
+        r.baked_mask = r.baked_mask | 2
+        return
+    }
+    if step == 2 {
+        r.m_desk = upload_mesh(app20.scene_meshes.build_lab_desk())
+        r.m_board = upload_mesh(app20.scene_meshes.build_workbench_board())
+        r.m_post = upload_mesh(app20.scene_meshes.build_binding_post())
+        r.m_switch_base = upload_mesh(app20.scene_meshes.build_knife_switch_base())
+        r.m_switch_blade = upload_mesh(app20.scene_meshes.build_knife_switch_blade())
+        r.m_bulb_base = upload_mesh(app20.scene_meshes.build_bulb_base())
+        r.m_bulb_filament = upload_mesh(app20.scene_meshes.build_bulb_filament())
+        r.m_bulb_glass = upload_mesh(app20.scene_meshes.build_bulb_glass())
+        r.m_resistor_base = upload_mesh(app20.scene_meshes.build_resistor_base())
+        r.m_resistor_band = upload_mesh(app20.scene_meshes.build_resistor_band_ring())
+        r.baked_mask = r.baked_mask | 4
+        return
+    }
+    if step == 3 {
+        r.m_battery = upload_mesh(app20.scene_meshes.build_battery_holder())
+        // 計器筐体 3 種（A/V/G）を 1 メッシュへ統合し、uDialSlot で文字盤 3 面アトラスを切り替える
+        r.m_meter = upload_mesh(app20.scene_meshes.build_meter_housing(app20.scene_meshes.METER_KIND_AMMETER))
+        r.m_meter_needle = upload_mesh(app20.scene_meshes.build_meter_needle())
+        r.m_meter_glass = upload_mesh(app20.scene_meshes.build_meter_glass())
+        r.m_probe = upload_mesh(app20.scene_meshes.build_probe_tip())
+        r.m_ground_pin = upload_mesh(app20.scene_meshes.build_ground_pin())
+        r.m_ribbon = upload_mesh(app20.scene_meshes.build_unit_ribbon())
+        r.m_ribbon_slope = upload_mesh(app20.scene_meshes.build_ribbon_slope())
+        r.m_ribbon_elbow = upload_mesh(app20.scene_meshes.build_ribbon_elbow())
+        r.m_ribbon_elbow_tight = upload_mesh(app20.scene_meshes.build_ribbon_elbow_tight())
+        r.m_ribbon_hub = upload_mesh(app20.scene_meshes.build_ribbon_hub())
+        r.m_pillar = upload_mesh(app20.scene_meshes.build_unit_pillar())
+        r.m_orb = upload_mesh(app20.scene_meshes.build_unit_orb())
+        r.m_caliper = upload_mesh(app20.scene_meshes.build_caliper_jaw())
+        r.m_caliper_top = upload_mesh(app20.scene_meshes.build_caliper_upper_jaw())
+        r.m_caliper_bot = upload_mesh(app20.scene_meshes.build_caliper_lower_jaw())
+        r.m_wire_seg = upload_mesh(app20.scene_meshes.build_unit_wire_seg())
+        r.m_wire_lug = upload_mesh(app20.scene_meshes.build_wire_lug())
+        r.baked_mask = r.baked_mask | 8
+        renderer_apply_quality(mut r)
+    }
+}
+
+pub fn renderer_is_ready(r: RendererState) -> bool {
+    (r.baked_mask & 15) == 15
+}
+
+// --- 行列・カラー・抵抗帯ヘルパー ---
+
+// 右手座標系の平行投影行列（シャドウマップ用）
+priv fn ortho_mat(l: f32, ri: f32, b: f32, t: f32, n: f32, f: f32) -> app20.math_geo.Mat4 {
+    let rl = ri - l
+    let tb = t - b
+    let fn_d = f - n
+    app20.math_geo.Mat4 {
+        m: [
+            2.0 / rl, 0.0, 0.0, 0.0,
+            0.0, 2.0 / tb, 0.0, 0.0,
+            0.0, 0.0, -2.0 / fn_d, 0.0,
+            -(ri + l) / rl, -(t + b) / tb, -(f + n) / fn_d, 1.0,
+        ],
+    }
+}
+
+// 任意の 2 点 p0 -> p1 を結ぶボックス／チューブ用変換行列（ローカル X が p0->p1、Y が高さ、Z が幅）
+priv fn segment_xform(
+    p0: app20.math_geo.Vec3,
+    p1: app20.math_geo.Vec3,
+    height: f32,
+    width: f32,
+) -> app20.math_geo.Mat4 {
+    let diff = app20.math_geo.sub(p1, p0)
+    let length = app20.math_geo.len(diff)
+    let safe_len = if length > 1.0e-5 { length } else { 1.0e-5 }
+    let dir = app20.math_geo.norm_safe(diff, app20.math_geo.v3(1.0, 0.0, 0.0))
+    let ref_up = if std.f32.abs(dir.y) < 0.92 {
+        app20.math_geo.v3(0.0, 1.0, 0.0)
+    } else {
+        app20.math_geo.v3(0.0, 0.0, 1.0)
+    }
+    let side = app20.math_geo.norm_safe(app20.math_geo.cross(dir, ref_up), app20.math_geo.v3(0.0, 0.0, 1.0))
+    let up = app20.math_geo.cross(side, dir)
+    let mid = app20.math_geo.scale(app20.math_geo.add(p0, p1), 0.5)
+
+    app20.math_geo.Mat4 {
+        m: [
+            dir.x * safe_len, dir.y * safe_len, dir.z * safe_len, 0.0,
+            up.x * height, up.y * height, up.z * height, 0.0,
+            side.x * width, side.y * width, side.z * width, 0.0,
+            mid.x, mid.y, mid.z, 1.0,
+        ],
+    }
+}
+
+priv fn clamp_u32(v: u32, lo: u32, hi: u32) -> u32 {
+    if v < lo {
+        lo
+    } else if v > hi {
+        hi
+    } else {
+        v
+    }
+}
+
+// 抵抗値 [Ω] から IEC 4 本カラー帯の番号 (d0, d1, mult, tol=10金) を求める
+priv fn resistor_iec_digits(ohm_raw: f64) -> [u32; 4] {
+    let ohm = if !std.f64.is_finite(ohm_raw) || ohm_raw < 1.0 { 1.0 } else { ohm_raw }
+    let scaled = ohm
+    let mult: u32 = 0
+    if scaled < 10.0 {
+        // 1..9Ω -> 10..90 × 0.1 (金帯 = 10)
+        let v = (scaled * 10.0 + 0.5).to_u32()
+        let d0 = clamp_u32(v / 10, 1, 9)
+        let d1 = v % 10
+        return [d0, d1, 10, 10]
+    }
+    while scaled >= 100.0 && mult < 6 {
+        scaled = scaled * 0.1
+        mult += 1
+    }
+    let v = (scaled + 0.5).to_u32()
+    let d0 = clamp_u32(v / 10, 0, 9)
+    let d1 = v % 10
+    [d0, d1, mult, 10]
+}
+
+// 色覚多様性配慮の等電位カラーパレット（Okabe-Ito 準拠・リニア RGB）
+priv fn eq_group_color(group_id: u32) -> app20.math_geo.Vec3 {
+    let idx = group_id % 6
+    if idx == 0 {
+        return app20.math_geo.v3(0.14, 0.56, 0.90)
+    }
+    if idx == 1 {
+        return app20.math_geo.v3(0.92, 0.52, 0.10)
+    }
+    if idx == 2 {
+        return app20.math_geo.v3(0.08, 0.68, 0.48)
+    }
+    if idx == 3 {
+        return app20.math_geo.v3(0.86, 0.24, 0.52)
+    }
+    if idx == 4 {
+        return app20.math_geo.v3(0.94, 0.80, 0.16)
+    }
+    app20.math_geo.v3(0.56, 0.40, 0.90)
+}
+
+// ref2 準拠の電位高さグラデーション（低=澄んだクリスタルシアン -> 中=リッチなハニーゴールド -> 高=鮮やかなコーラルサーモン赤）
+priv fn potential_color(norm_v: f32) -> app20.math_geo.Vec3 {
+    let t = std.f32.clamp(norm_v, 0.0, 1.0)
+    let c_lo = app20.math_geo.v3(0.06, 0.68, 1.00)
+    let c_mid = app20.math_geo.v3(1.00, 0.58, 0.06)
+    let c_hi = app20.math_geo.v3(1.00, 0.19, 0.15)
+    if t < 0.5 {
+        app20.math_geo.lerp(c_lo, c_mid, t * 2.0)
+    } else {
+        app20.math_geo.lerp(c_mid, c_hi, (t - 0.5) * 2.0)
+    }
+}
+
+// --- 共通 Uniform 送出ヘルパー ---
+
+priv fn set_f1(prog: u32, name: [u8], v: f32) needs { app20.host.Gl } {
+    let a: [f32; 1] = [v]
+    app20.host.Gl.floats(prog, name, a)
+}
+
+priv fn set_f2(prog: u32, name: [u8], x: f32, y: f32) needs { app20.host.Gl } {
+    let a: [f32; 2] = [x, y]
+    app20.host.Gl.floats(prog, name, a)
+}
+
+priv fn set_f3(prog: u32, name: [u8], x: f32, y: f32, z: f32) needs { app20.host.Gl } {
+    let a: [f32; 3] = [x, y, z]
+    app20.host.Gl.floats(prog, name, a)
+}
+
+priv fn set_f4(prog: u32, name: [u8], x: f32, y: f32, z: f32, w: f32) needs { app20.host.Gl } {
+    let a: [f32; 4] = [x, y, z, w]
+    app20.host.Gl.floats(prog, name, a)
+}
+
+priv fn draw_pbr_mesh(
+    prog: u32,
+    mesh: u32,
+    model: app20.math_geo.Mat4,
+    tint_r: f32,
+    tint_g: f32,
+    tint_b: f32,
+    tint_a: f32,
+    hi_a: f32,
+    glow: f32,
+    is_shadow: bool,
+) needs { app20.host.Gl } {
+    if mesh == 0 {
+        return
+    }
+    app20.host.Gl.floats(prog, "uModel", model.m)
+    if !is_shadow {
+        set_f4(prog, "uTint", tint_r, tint_g, tint_b, tint_a)
+        set_f4(prog, "uHighlight", 1.0, 0.80, 0.34, hi_a)
+        set_f1(prog, "uGlow", glow)
+    }
+    app20.host.Gl.draw(mesh, 1)
+}
+
+// GPU インスタンシング・バッチ定数（WebGL2 MAX_VERTEX_UNIFORM_VECTORS >= 256 を余裕で下回る安全上限）
+pub const PBR_INST_CAP: u32 = 40
+pub const ORB_INST_CAP: u32 = 64
+pub const OV_INST_CAP: u32 = 32
+
+// 不透明 PBR / シャドウ共用インスタンスバッチ（40 インスタンス × 4 vec4 = 160 vec4、フレーム内ゼロアロケーション）
+@derive(Copy)
+priv struct PbrInstBatch {
+    data: [f32; 640]
+    count: u32
+    mesh: u32
+    tint_a: f32
+    glow: f32
+    flushed_draws: u32
+    flushed_items: u32
+}
+
+priv fn pbr_batch_new(mesh: u32, tint_a: f32, glow: f32) -> PbrInstBatch {
+    PbrInstBatch {
+        data: [0.0; 640],
+        count: 0,
+        mesh: mesh,
+        tint_a: tint_a,
+        glow: glow,
+        flushed_draws: 0,
+        flushed_items: 0,
+    }
+}
+
+priv fn flush_pbr_batch(mut b: PbrInstBatch, prog: u32, is_shadow: bool) needs { app20.host.Gl } {
+    if b.count == 0 || b.mesh == 0 {
+        b.count = 0
+        return
+    }
+    let slice_len = (b.count * 16).to_u64()
+    set_f1(prog, "uInstMode", 1.0)
+    app20.host.Gl.floats(prog, "uInstData", b.data[0..slice_len])
+    if !is_shadow {
+        set_f4(prog, "uTint", 1.0, 1.0, 1.0, b.tint_a)
+        set_f4(prog, "uHighlight", 1.0, 0.80, 0.34, 0.0)
+        set_f1(prog, "uGlow", b.glow)
+    }
+    app20.host.Gl.draw(b.mesh, b.count)
+    set_f1(prog, "uInstMode", 0.0)
+    b.flushed_draws = b.flushed_draws + 1
+    b.flushed_items = b.flushed_items + b.count
+    b.count = 0
+}
+
+priv fn push_pbr_inst(
+    mut b: PbrInstBatch,
+    prog: u32,
+    model: app20.math_geo.Mat4,
+    tint_r: f32,
+    tint_g: f32,
+    tint_b: f32,
+    hi_a: f32,
+    is_shadow: bool,
+) needs { app20.host.Gl } {
+    if b.mesh == 0 {
+        return
+    }
+    if b.count >= PBR_INST_CAP {
+        flush_pbr_batch(mut b, prog, is_shadow)
+    }
+    let o = (b.count * 16).to_u64()
+    let m = model.m
+    // 列優先 Mat4 から 3 行アフィンベクトル (r0, r1, r2) + インスタンスメタ (tintRgb, hiA) を格納
+    b.data[o + 0] = m[0]
+    b.data[o + 1] = m[4]
+    b.data[o + 2] = m[8]
+    b.data[o + 3] = m[12]
+    b.data[o + 4] = m[1]
+    b.data[o + 5] = m[5]
+    b.data[o + 6] = m[9]
+    b.data[o + 7] = m[13]
+    b.data[o + 8] = m[2]
+    b.data[o + 9] = m[6]
+    b.data[o + 10] = m[10]
+    b.data[o + 11] = m[14]
+    b.data[o + 12] = tint_r
+    b.data[o + 13] = tint_g
+    b.data[o + 14] = tint_b
+    b.data[o + 15] = hi_a
+    b.count = b.count + 1
+}
+
+// スパークル光粒専用インスタンスバッチ（64 インスタンス × 1 vec4(px, py, pz, size) = 64 vec4）
+@derive(Copy)
+priv struct OrbInstBatch {
+    data: [f32; 256]
+    count: u32
+    flushed_draws: u32
+    flushed_items: u32
+}
+
+priv fn orb_batch_new() -> OrbInstBatch {
+    OrbInstBatch {
+        data: [0.0; 256],
+        count: 0,
+        flushed_draws: 0,
+        flushed_items: 0,
+    }
+}
+
+priv fn flush_orb_batch(
+    mut b: OrbInstBatch,
+    prog: u32,
+    orb_mesh: u32,
+    col: app20.math_geo.Vec3,
+    alpha: f32,
+    boost: f32,
+) needs { app20.host.Gl } {
+    if b.count == 0 || orb_mesh == 0 {
+        b.count = 0
+        return
+    }
+    let slice_len = (b.count * 4).to_u64()
+    set_f1(prog, "uInstMode", 1.0)
+    app20.host.Gl.floats(prog, "uOrbInst", b.data[0..slice_len])
+    set_f4(prog, "uColor", col.x, col.y, col.z, alpha)
+    set_f4(prog, "uColorEnd", 0.0, 0.0, 0.0, 0.0)
+    set_f4(prog, "uParams", 2.0, 0.0, boost, 2.0)
+    app20.host.Gl.draw(orb_mesh, b.count)
+    set_f1(prog, "uInstMode", 0.0)
+    b.flushed_draws = b.flushed_draws + 1
+    b.flushed_items = b.flushed_items + b.count
+    b.count = 0
+}
+
+// 3D 電位オーバーレイ共用インスタンスバッチ（32 インスタンス × 4 vec4 = 128 vec4、直線リボン・エルボー・ハブ・柱・S字スロープ共用）
+@derive(Copy)
+priv struct OvInstBatch {
+    data: [f32; 512]
+    count: u32
+    mesh: u32
+    edge_glow: f32
+    param_y: f32
+    pulse: f32
+    mode: f32
+    inst_mode: f32
+    flushed_draws: u32
+    flushed_items: u32
+}
+
+priv fn ov_batch_new(
+    mesh: u32,
+    edge_glow: f32,
+    param_y: f32,
+    pulse: f32,
+    mode: f32,
+    inst_mode: f32,
+) -> OvInstBatch {
+    OvInstBatch {
+        data: [0.0; 512],
+        count: 0,
+        mesh: mesh,
+        edge_glow: edge_glow,
+        param_y: param_y,
+        pulse: pulse,
+        mode: mode,
+        inst_mode: inst_mode,
+        flushed_draws: 0,
+        flushed_items: 0,
+    }
+}
+
+priv fn flush_ov_batch(mut b: OvInstBatch, prog: u32) needs { app20.host.Gl } {
+    if b.count == 0 || b.mesh == 0 {
+        b.count = 0
+        return
+    }
+    let slice_len = (b.count * 16).to_u64()
+    set_f1(prog, "uInstMode", b.inst_mode)
+    app20.host.Gl.floats(prog, "uOvInst", b.data[0..slice_len])
+    set_f4(prog, "uColorEnd", 0.0, 0.0, 0.0, 0.0)
+    set_f4(prog, "uParams", b.edge_glow, b.param_y, b.pulse, b.mode)
+    app20.host.Gl.draw(b.mesh, b.count)
+    set_f1(prog, "uInstMode", 0.0)
+    b.flushed_draws = b.flushed_draws + 1
+    b.flushed_items = b.flushed_items + b.count
+    b.count = 0
+}
+
+priv fn push_ov_inst(
+    mut b: OvInstBatch,
+    prog: u32,
+    model: app20.math_geo.Mat4,
+    col: app20.math_geo.Vec3,
+    alpha: f32,
+) needs { app20.host.Gl } {
+    if b.mesh == 0 {
+        return
+    }
+    if b.count >= OV_INST_CAP {
+        flush_ov_batch(mut b, prog)
+    }
+    let o = (b.count * 16).to_u64()
+    let m = model.m
+    b.data[o + 0] = m[0]
+    b.data[o + 1] = m[4]
+    b.data[o + 2] = m[8]
+    b.data[o + 3] = m[12]
+    b.data[o + 4] = m[1]
+    b.data[o + 5] = m[5]
+    b.data[o + 6] = m[9]
+    b.data[o + 7] = m[13]
+    b.data[o + 8] = m[2]
+    b.data[o + 9] = m[6]
+    b.data[o + 10] = m[10]
+    b.data[o + 11] = m[14]
+    b.data[o + 12] = col.x
+    b.data[o + 13] = col.y
+    b.data[o + 14] = col.z
+    b.data[o + 15] = alpha
+    b.count = b.count + 1
+}
+
+priv fn push_slope_inst(
+    mut b: OvInstBatch,
+    prog: u32,
+    mid_x: f32,
+    mid_y: f32,
+    mid_z: f32,
+    ux: f32,
+    uz: f32,
+    dy: f32,
+    seg_len: f32,
+    rh: f32,
+    rw: f32,
+    nv_a: f32,
+    nv_b: f32,
+    alpha: f32,
+) needs { app20.host.Gl } {
+    if b.mesh == 0 {
+        return
+    }
+    if b.count >= OV_INST_CAP {
+        flush_ov_batch(mut b, prog)
+    }
+    let o = (b.count * 16).to_u64()
+    b.data[o + 0] = mid_x
+    b.data[o + 1] = mid_y
+    b.data[o + 2] = mid_z
+    b.data[o + 3] = ux
+    b.data[o + 4] = dy
+    b.data[o + 5] = seg_len
+    b.data[o + 6] = rh
+    b.data[o + 7] = rw
+    b.data[o + 8] = uz
+    b.data[o + 9] = nv_a
+    b.data[o + 10] = nv_b
+    b.data[o + 11] = alpha
+    b.data[o + 12] = 1.0
+    b.data[o + 13] = 1.0
+    b.data[o + 14] = 1.0
+    b.data[o + 15] = 1.0
+    b.count = b.count + 1
+}
+
+priv fn push_orb_inst(
+    mut b: OrbInstBatch,
+    prog: u32,
+    orb_mesh: u32,
+    px: f32,
+    py: f32,
+    pz: f32,
+    sz: f32,
+    col: app20.math_geo.Vec3,
+    alpha: f32,
+    boost: f32,
+) needs { app20.host.Gl } {
+    if orb_mesh == 0 {
+        return
+    }
+    if b.count >= ORB_INST_CAP {
+        flush_orb_batch(mut b, prog, orb_mesh, col, alpha, boost)
+    }
+    let o = (b.count * 4).to_u64()
+    b.data[o + 0] = px
+    b.data[o + 1] = py
+    b.data[o + 2] = pz
+    b.data[o + 3] = sz
+    b.count = b.count + 1
+}
+
+// 端子ポスト根元へ真鍮圧着ラグを導線出発方向へ揃えてバッチ投入する
+priv fn draw_wire_lug_at(
+    prog: u32,
+    mut b_lug: PbrInstBatch,
+    term_pos: app20.math_geo.Vec3,
+    out_dir_xz: app20.math_geo.Vec3,
+    scale_f: f32,
+    hi_a: f32,
+    is_shadow: bool,
+) needs { app20.host.Gl } {
+    if b_lug.mesh == 0 {
+        return
+    }
+    let dir = app20.math_geo.norm_safe(
+        app20.math_geo.v3(out_dir_xz.x, 0.0, out_dir_xz.z),
+        app20.math_geo.v3(1.0, 0.0, 0.0),
+    )
+    // ローカル +X を (dir.x, 0, dir.z) へ向ける Y 軸回転角（rot_y(th): +X -> (cos th, 0, -sin th)）
+    let yaw = std.f32.atan2(-dir.z, dir.x)
+    let m = app20.math_geo.mul(
+        app20.math_geo.translate(term_pos.x, term_pos.y, term_pos.z),
+        app20.math_geo.mul(
+            app20.math_geo.rot_y(yaw),
+            app20.math_geo.mat4_scale(scale_f, scale_f, scale_f),
+        ),
+    )
+    push_pbr_inst(mut b_lug, prog, m, 1.0, 1.0, 1.0, hi_a, is_shadow)
+}
+
+// 2 点間に布編み導線の直線区間をバッチ投入する（両端厳密一致・木台着地時は密着、短区間のみ自然な浅垂れ）
+priv fn draw_wire_span(
+    prog: u32,
+    mut b_wire: PbrInstBatch,
+    p0: app20.math_geo.Vec3,
+    p1: app20.math_geo.Vec3,
+    allow_sag: bool,
+    low_detail: bool,
+    col: app20.math_geo.Vec3,
+    hi_a: f32,
+    is_shadow: bool,
+) needs { app20.host.Gl } {
+    let wire_dia: f32 = 0.0235
+    let diff = app20.math_geo.sub(p1, p0)
+    let dist = app20.math_geo.len(diff)
+    if dist < 0.004 {
+        return
+    }
+    let dir = app20.math_geo.norm_safe(diff, app20.math_geo.v3(1.0, 0.0, 0.0))
+    if !allow_sag || dist < 0.24 {
+        let m = segment_xform(p0, p1, wire_dia, wire_dia)
+        push_pbr_inst(mut b_wire, prog, m, col.x, col.y, col.z, hi_a, is_shadow)
+        return
+    }
+    // すでに木台上面へ着地している直線区間は浮き沈みさせず木台に自然密着させる
+    if p0.y <= 0.018 && p1.y <= 0.018 {
+        let m = segment_xform(p0, p1, wire_dia, wire_dia)
+        push_pbr_inst(mut b_wire, prog, m, col.x, col.y, col.z, hi_a, is_shadow)
+        return
+    }
+    let sag = std.f32.min(0.016, dist * 0.020)
+    let segs: u64 = if low_detail { 2 } else if dist > 1.2 { 4 } else { 3 }
+    let prev = p0
+    for i in 1..=segs {
+        let t = i.to_f32() / segs.to_f32()
+        let arch = std.f32.sin(t * std.f32.PI)
+        let base = app20.math_geo.lerp(p0, p1, t)
+        let pt = if i == segs {
+            p1
+        } else {
+            app20.math_geo.v3(base.x, std.f32.max(0.013, base.y - sag * arch), base.z)
+        }
+        let seg_dir = app20.math_geo.norm_safe(app20.math_geo.sub(pt, prev), dir)
+        let a_pt = if i == 1 { prev } else { app20.math_geo.sub(prev, app20.math_geo.scale(seg_dir, 0.0035)) }
+        let b_pt = if i == segs { pt } else { app20.math_geo.add(pt, app20.math_geo.scale(seg_dir, 0.0035)) }
+        let m = segment_xform(a_pt, b_pt, wire_dia, wire_dia)
+        push_pbr_inst(mut b_wire, prog, m, col.x, col.y, col.z, hi_a, is_shadow)
+        prev = pt
+    }
+}
+
+// 端子ラグから木台上面 (y = 0.013) へ滑らかに降りる／上がる S 字 3D アプローチカーブをバッチ投入する
+priv fn draw_wire_ramp(
+    prog: u32,
+    mut b_wire: PbrInstBatch,
+    p_start: app20.math_geo.Vec3,
+    p_end: app20.math_geo.Vec3,
+    low_detail: bool,
+    col: app20.math_geo.Vec3,
+    hi_a: f32,
+    is_shadow: bool,
+) needs { app20.host.Gl } {
+    let wire_dia: f32 = 0.0235
+    let steps: u64 = if low_detail { 3 } else { 6 }
+    let prev = p_start
+    for i in 1..=steps {
+        let t = i.to_f32() / steps.to_f32()
+        // 滑らかな S 字補間（水平に出て水平に着地）
+        let sy = t * t * (3.0 - 2.0 * t)
+        let cur = app20.math_geo.v3(
+            p_start.x + (p_end.x - p_start.x) * t,
+            p_start.y + (p_end.y - p_start.y) * sy,
+            p_start.z + (p_end.z - p_start.z) * t,
+        )
+        let sdir = app20.math_geo.norm_safe(app20.math_geo.sub(cur, prev), app20.math_geo.v3(1.0, 0.0, 0.0))
+        let pa = if i == 1 { prev } else { app20.math_geo.sub(prev, app20.math_geo.scale(sdir, 0.0038)) }
+        let pb = if i == steps { cur } else { app20.math_geo.add(cur, app20.math_geo.scale(sdir, 0.0038)) }
+        let m = segment_xform(pa, pb, wire_dia, wire_dia)
+        push_pbr_inst(mut b_wire, prog, m, col.x, col.y, col.z, hi_a, is_shadow)
+        prev = cur
+    }
+}
+
+// 90° 丸曲げフィレット＋木台上面着地＋両端真鍮圧着ラグ締結を備えた直交布編み導線ポリラインをバッチ投入する
+priv fn draw_ortho_wire_chain(
+    prog: u32,
+    mut b_wire: PbrInstBatch,
+    mut b_lug: PbrInstBatch,
+    raw_pts: [app20.math_geo.Vec3; 8],
+    raw_count: u64,
+    low_detail: bool,
+    col: app20.math_geo.Vec3,
+    hi_a: f32,
+    is_shadow: bool,
+) needs { app20.host.Gl } {
+    if raw_count < 2 {
+        return
+    }
+    let wire_dia: f32 = 0.0235
+    let board_y: f32 = 0.013
+
+    // 1. 近接重複頂点を除去してクリーンなポリラインにする
+    let pts: [app20.math_geo.Vec3; 8] = [app20.math_geo.v3_zero(); 8]
+    let n: u64 = 0
+    for i in 0..raw_count {
+        if i >= 8 { break }
+        if n == 0 || app20.math_geo.len(app20.math_geo.sub(raw_pts[i], pts[n - 1])) > 0.004 {
+            pts[n] = raw_pts[i]
+            n += 1
+        }
+    }
+    if n < 2 {
+        return
+    }
+
+    // 2. 始点・終点の端子根元へ真鍮圧着ラグを導線出発方向へ揃えてバッチ投入
+    let start_dir = app20.math_geo.norm_safe(
+        app20.math_geo.v3(pts[1].x - pts[0].x, 0.0, pts[1].z - pts[0].z),
+        app20.math_geo.v3(1.0, 0.0, 0.0),
+    )
+    let end_dir = app20.math_geo.norm_safe(
+        app20.math_geo.v3(pts[n - 2].x - pts[n - 1].x, 0.0, pts[n - 2].z - pts[n - 1].z),
+        app20.math_geo.v3(-1.0, 0.0, 0.0),
+    )
+    draw_wire_lug_at(prog, mut b_lug, pts[0], start_dir, 0.92, hi_a, is_shadow)
+    draw_wire_lug_at(prog, mut b_lug, pts[n - 1], end_dir, 0.92, hi_a, is_shadow)
+
+    // 圧着スリーブ出口アンカー（ラグ先端 0.042 から布編み被覆が始まり隙間ゼロで締結）
+    let first_len = app20.math_geo.len(app20.math_geo.v3(pts[1].x - pts[0].x, 0.0, pts[1].z - pts[0].z))
+    let last_len = app20.math_geo.len(app20.math_geo.v3(pts[n - 1].x - pts[n - 2].x, 0.0, pts[n - 1].z - pts[n - 2].z))
+    let lug_off0 = std.f32.min(0.040, first_len * 0.25)
+    let lug_off1 = std.f32.min(0.040, last_len * 0.25)
+    let p_start = app20.math_geo.v3(pts[0].x + start_dir.x * lug_off0, pts[0].y, pts[0].z + start_dir.z * lug_off0)
+    let p_end = app20.math_geo.v3(pts[n - 1].x + end_dir.x * lug_off1, pts[n - 1].y, pts[n - 1].z + end_dir.z * lug_off1)
+
+    // 3. 2 頂点の短区間は自然な垂れ／着地アプローチで処理
+    if n == 2 {
+        let span_h = app20.math_geo.len(app20.math_geo.v3(p_end.x - p_start.x, 0.0, p_end.z - p_start.z))
+        if span_h < 0.26 {
+            draw_wire_span(prog, mut b_wire, p_start, p_end, true, low_detail, col, hi_a, is_shadow)
+            return
+        }
+        let ramp = std.f32.min(0.14, span_h * 0.34)
+        let d_s = app20.math_geo.v3(p_start.x + start_dir.x * ramp, board_y, p_start.z + start_dir.z * ramp)
+        let d_e = app20.math_geo.v3(p_end.x + end_dir.x * ramp, board_y, p_end.z + end_dir.z * ramp)
+        draw_wire_ramp(prog, mut b_wire, p_start, d_s, low_detail, col, hi_a, is_shadow)
+        draw_wire_span(prog, mut b_wire, d_s, d_e, false, low_detail, col, hi_a, is_shadow)
+        draw_wire_ramp(prog, mut b_wire, d_e, p_end, low_detail, col, hi_a, is_shadow)
+        return
+    }
+
+    // 4. 3 頂点以上: 中間角はすべて木台上面 board_y に密着させ、始点・終点のみ滑らかに着地／立ち上げ
+    let gpts: [app20.math_geo.Vec3; 8] = [app20.math_geo.v3_zero(); 8]
+    gpts[0] = app20.math_geo.v3(p_start.x, board_y, p_start.z)
+    for i in 1..(n - 1) {
+        gpts[i] = app20.math_geo.v3(pts[i].x, board_y, pts[i].z)
+    }
+    gpts[n - 1] = app20.math_geo.v3(p_end.x, board_y, p_end.z)
+
+    // 始点の降下ランプ終点
+    let seg0_len = app20.math_geo.len(app20.math_geo.sub(gpts[1], gpts[0]))
+    let ramp0 = std.f32.min(0.13, seg0_len * 0.42)
+    let prev_anchor = if ramp0 > 0.025 {
+        let land0 = app20.math_geo.v3(p_start.x + start_dir.x * ramp0, board_y, p_start.z + start_dir.z * ramp0)
+        draw_wire_ramp(prog, mut b_wire, p_start, land0, low_detail, col, hi_a, is_shadow)
+        land0
+    } else {
+        p_start
+    }
+
+    // 終点の立ち上げランプ始点
+    let segn_len = app20.math_geo.len(app20.math_geo.sub(gpts[n - 1], gpts[n - 2]))
+    let ramp1 = std.f32.min(0.13, segn_len * 0.42)
+    let last_target = if ramp1 > 0.025 {
+        app20.math_geo.v3(p_end.x + end_dir.x * ramp1, board_y, p_end.z + end_dir.z * ramp1)
+    } else {
+        p_end
+    }
+
+    let fillet_segs: u64 = if low_detail { 3 } else { 5 }
+    for i in 1..(n - 1) {
+        let p_prev = gpts[i - 1]
+        let p_cur = gpts[i]
+        let p_next = gpts[i + 1]
+        let vin = app20.math_geo.sub(p_cur, p_prev)
+        let vout = app20.math_geo.sub(p_next, p_cur)
+        let lin = app20.math_geo.len(vin)
+        let lout = app20.math_geo.len(vout)
+        if lin <= 1.0e-4 || lout <= 1.0e-4 {
+            continue
+        }
+        let uin = app20.math_geo.scale(vin, 1.0 / lin)
+        let uout = app20.math_geo.scale(vout, 1.0 / lout)
+        let cos_a = app20.math_geo.dot(uin, uout)
+        if cos_a > 0.96 {
+            continue
+        }
+        let r_max = std.f32.min(lin, lout) * 0.42
+        let r = std.f32.min(0.072, r_max)
+        let c_in = app20.math_geo.sub(p_cur, app20.math_geo.scale(uin, r))
+        let c_out = app20.math_geo.add(p_cur, app20.math_geo.scale(uout, r))
+
+        // コーナー手前までの木台密着直線部
+        draw_wire_span(prog, mut b_wire, prev_anchor, c_in, false, low_detail, col, hi_a, is_shadow)
+
+        // 90° 角の滑らかなフィレット曲線（T1/T2: 5 分割 / T0: 3 分割）
+        let q_prev = c_in
+        for s in 1..=fillet_segs {
+            let t = s.to_f32() / fillet_segs.to_f32()
+            let omt = 1.0 - t
+            let q = app20.math_geo.add(
+                app20.math_geo.add(
+                    app20.math_geo.scale(c_in, omt * omt),
+                    app20.math_geo.scale(p_cur, 2.0 * omt * t),
+                ),
+                app20.math_geo.scale(c_out, t * t),
+            )
+            let qdir = app20.math_geo.norm_safe(app20.math_geo.sub(q, q_prev), uin)
+            let qa = app20.math_geo.sub(q_prev, app20.math_geo.scale(qdir, 0.0042))
+            let qb = app20.math_geo.add(q, app20.math_geo.scale(qdir, 0.0042))
+            let m = segment_xform(qa, qb, wire_dia, wire_dia)
+            push_pbr_inst(mut b_wire, prog, m, col.x, col.y, col.z, hi_a, is_shadow)
+            q_prev = q
+        }
+        prev_anchor = c_out
+    }
+
+    // 最後の直線部 -> 終点立ち上げランプ
+    draw_wire_span(prog, mut b_wire, prev_anchor, last_target, false, low_detail, col, hi_a, is_shadow)
+    if ramp1 > 0.025 {
+        draw_wire_ramp(prog, mut b_wire, last_target, p_end, low_detail, col, hi_a, is_shadow)
+    }
+}
+
+// 2D 点と線分の最短距離（常設電圧計の自動干渉回避チェック用）
+priv fn point_to_seg_dist_2d(px: f32, pz: f32, ax: f32, az: f32, bx: f32, bz: f32) -> f32 {
+    let abx = bx - ax
+    let abz = bz - az
+    let len2 = abx * abx + abz * abz
+    let t = if len2 <= 1.0e-6 {
+        0.0
+    } else {
+        std.f32.clamp(((px - ax) * abx + (pz - az) * abz) / len2, 0.0, 1.0)
+    }
+    let cx = ax + abx * t
+    let cz = az + abz * t
+    let dx = px - cx
+    let dz = pz - cz
+    std.f32.sqrt(dx * dx + dz * dz)
+}
+
+// 候補位置 (cx, cz) における全ノード・全部品・全直交ポリライン・四隅 L 字金具に対する最小クリアランス余裕を返す
+pub fn voltmeter_clearance(c: app20.circuit.Circuit, cx: f32, cz: f32) -> f32 {
+    let min_margin: f32 = 10.0
+
+    // 1. 大型ボード上段天板外縁（±2.28, ±1.48）および四隅 L 字金具（|x| > 1.84 && |z| > 1.04）からの余裕
+    let edge_x = 2.12 - std.f32.abs(cx)
+    let edge_z = 1.32 - std.f32.abs(cz)
+    if edge_x < min_margin { min_margin = edge_x }
+    if edge_z < min_margin { min_margin = edge_z }
+    if std.f32.abs(cx) > 1.66 && std.f32.abs(cz) > 0.86 {
+        let corner_m = std.f32.min(1.66 - std.f32.abs(cx), 0.86 - std.f32.abs(cz))
+        if corner_m < min_margin { min_margin = corner_m }
+    }
+
+    let n64 = if c.node_count > app20.circuit.MAX_NODES {
+        app20.circuit.MAX_NODES.to_u64()
+    } else {
+        c.node_count.to_u64()
+    }
+    for ni in 0..n64 {
+        let nd = c.nodes[ni]
+        let dx = cx - nd.x
+        let dz = cz - nd.z
+        let m = std.f32.sqrt(dx * dx + dz * dz) - 0.26
+        if m < min_margin { min_margin = m }
+    }
+
+    let m64 = if c.branch_count > app20.circuit.MAX_BRANCHES {
+        app20.circuit.MAX_BRANCHES.to_u64()
+    } else {
+        c.branch_count.to_u64()
+    }
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if br.node_a >= c.node_count || br.node_b >= c.node_count {
+            continue
+        }
+        let route = app20.presets.branch_route(c, bi.to_u32())
+        let seg_count = if route.pt_count > 1 { (route.pt_count - 1).to_u64() } else { 0 }
+        for si in 0..seg_count {
+            let wm = point_to_seg_dist_2d(
+                cx,
+                cz,
+                route.px[si],
+                route.pz[si],
+                route.px[si + 1],
+                route.pz[si + 1],
+            ) - 0.22
+            if wm < min_margin { min_margin = wm }
+        }
+        if !(br.kind == app20.circuit.KIND_WIRE && br.closed && !br.has_switch) {
+            let dx = cx - route.part_x
+            let dz = cz - route.part_z
+            let pm = std.f32.sqrt(dx * dx + dz * dz) - 0.38
+            if pm < min_margin { min_margin = pm }
+        }
+    }
+
+    min_margin
+}
+
+// 全 10 プリセットで全部品・端子・L 字金具と干渉しない常設電圧計 V の最適配置座標 (x, z) を自動決定する
+pub fn voltmeter_pos_for(c: app20.circuit.Circuit) -> (f32, f32) {
+    // 右サイド優先（模範画像 1 の計器配置バランス）→ 手前空き → 中央空き → 左上空きの決定論的候補リスト
+    let cand_x: [f32; 12] = [1.90, 1.90, 1.90, 1.88, 1.88, 0.00, -1.40, -1.40, 0.72, -0.72, 0.00, 0.00]
+    let cand_z: [f32; 12] = [0.35, -0.25, 0.05, -0.55, 0.62, 1.18, 0.30, -0.55, 1.18, 1.18, 0.00, -1.16]
+
+    let best_idx: u64 = 0
+    let best_margin: f32 = -100.0
+    for i in 0..12 {
+        let m = voltmeter_clearance(c, cand_x[i], cand_z[i])
+        // 十分な無干渉クリアランス (>= 0.05) を満たす最優先候補を即採用する
+        if m >= 0.05 {
+            return (cand_x[i], cand_z[i])
+        }
+        if m > best_margin {
+            best_margin = m
+            best_idx = i
+        }
+    }
+    (cand_x[best_idx], cand_z[best_idx])
+}
+
+// 常設電圧計 V の配置座標からワールド変換行列を生成する共通ヘルパー（大型木台に映えるスケール 0.62）
+priv fn voltmeter_world_xform_at(pos: (f32, f32)) -> app20.math_geo.Mat4 {
+    let yaw: f32 = if pos.0 > 0.6 {
+        -0.14
+    } else if pos.0 < -0.6 {
+        0.14
+    } else {
+        0.0
+    }
+    app20.math_geo.mul(
+        app20.math_geo.translate(pos.0, 0.0, pos.1),
+        app20.math_geo.mul(
+            app20.math_geo.rot_y(yaw),
+            app20.math_geo.mat4_scale(0.62, 0.62, 0.62),
+        ),
+    )
+}
+
+// 常設電圧計 V の自動回避配置変換行列（キャッシュ外フォールバック用）
+priv fn voltmeter_world_xform_for(c: app20.circuit.Circuit) -> app20.math_geo.Mat4 {
+    voltmeter_world_xform_at(voltmeter_pos_for(c))
+}
+
+// オーバーフロー安全な 64bit ミックス（u64 トラップ完全回避）
+priv fn mix_u64(h: u64, v: u64) -> u64 {
+    let lo = (h & 4294967295) * 2654435761
+    let hi = (h >> 32) * 2246822519
+    lo ^ hi ^ v ^ (v << 13)
+}
+
+priv fn quantize_coord(v: f32) -> u64 {
+    let scaled = std.f32.clamp(v, -100.0, 100.0) * 10000.0 + 1000000.0
+    scaled.to_u64()
+}
+
+// 回路トポロジー・プローブ位置・接地ノードから衝突しない 128bit 相当キャッシュキーを算出する
+priv fn circuit_layout_keys(c: app20.circuit.Circuit) -> (u64, u64) {
+    let h1: u64 = 1469598103934665603
+    let h2: u64 = 1099511628211
+    h1 = mix_u64(h1, c.preset_id.to_u64() | (c.node_count.to_u64() << 8) | (c.branch_count.to_u64() << 16))
+    h2 = mix_u64(h2, c.ground_node.to_u64() | (c.probe_pos.to_u64() << 8) | (c.probe_neg.to_u64() << 16))
+
+    let n64 = if c.node_count > app20.circuit.MAX_NODES {
+        app20.circuit.MAX_NODES.to_u64()
+    } else {
+        c.node_count.to_u64()
+    }
+    for ni in 0..n64 {
+        let nd = c.nodes[ni]
+        let qx = quantize_coord(nd.x)
+        let qz = quantize_coord(nd.z)
+        h1 = mix_u64(h1, qx ^ (ni << 24))
+        h2 = mix_u64(h2, qz ^ (ni << 24))
+    }
+
+    let m64 = if c.branch_count > app20.circuit.MAX_BRANCHES {
+        app20.circuit.MAX_BRANCHES.to_u64()
+    } else {
+        c.branch_count.to_u64()
+    }
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        let flags: u64 = (if br.closed { 1 } else { 0 }) | (if br.has_switch { 2 } else { 0 })
+        let packed: u64 = br.node_a.to_u64()
+            | (br.node_b.to_u64() << 6)
+            | (br.kind.to_u64() << 12)
+            | (flags << 18)
+            | (bi << 24)
+        h1 = mix_u64(h1, packed)
+        h2 = mix_u64(h2, packed ^ 3735928559)
+    }
+    (h1, h2)
+}
+
+// 赤（+）または黒（-）プローブのワールド変換行列を算出（プローブ描画＆電圧計リード線終端で共有）
+priv fn probe_world_xform(nd: app20.circuit.NodeDef, is_pos: bool) -> app20.math_geo.Mat4 {
+    if is_pos {
+        app20.math_geo.mul(
+            app20.math_geo.translate(nd.x + 0.015, 0.115, nd.z - 0.010),
+            app20.math_geo.mul(
+                app20.math_geo.rot_y(0.45),
+                app20.math_geo.rot_z(-0.42),
+            ),
+        )
+    } else {
+        app20.math_geo.mul(
+            app20.math_geo.translate(nd.x - 0.015, 0.115, nd.z + 0.010),
+            app20.math_geo.mul(
+                app20.math_geo.rot_y(-0.55),
+                app20.math_geo.rot_z(0.42),
+            ),
+        )
+    }
+}
+
+// 3 次ベジェ曲線の位置評価
+priv fn eval_cubic_bezier(
+    p0: app20.math_geo.Vec3,
+    p1: app20.math_geo.Vec3,
+    p2: app20.math_geo.Vec3,
+    p3: app20.math_geo.Vec3,
+    t: f32,
+) -> app20.math_geo.Vec3 {
+    let omt = 1.0 - t
+    let omt2 = omt * omt
+    let t2 = t * t
+    let a = app20.math_geo.scale(p0, omt2 * omt)
+    let b = app20.math_geo.scale(p1, 3.0 * omt2 * t)
+    let c = app20.math_geo.scale(p2, 3.0 * omt * t2)
+    let d = app20.math_geo.scale(p3, t2 * t)
+    app20.math_geo.add(app20.math_geo.add(a, b), app20.math_geo.add(c, d))
+}
+
+// リード線サンプル点の他パーツ貫通回避ソフトリフト（木台面 y >= 0.015 を維持しつつ近接部品のみ滑らかに跨ぐ）
+priv fn lead_safe_height(
+    c: app20.circuit.Circuit,
+    x: f32,
+    y_raw: f32,
+    z: f32,
+    end_blend: f32,
+) -> f32 {
+    let y = std.f32.max(y_raw, 0.015)
+    if end_blend <= 0.02 {
+        return y
+    }
+    let lift: f32 = 0.0
+    let m64 = if c.branch_count > app20.circuit.MAX_BRANCHES {
+        app20.circuit.MAX_BRANCHES.to_u64()
+    } else {
+        c.branch_count.to_u64()
+    }
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if br.node_a >= c.node_count || br.node_b >= c.node_count {
+            continue
+        }
+        if br.kind == app20.circuit.KIND_WIRE && br.closed && !br.has_switch {
+            continue
+        }
+        let rt = app20.presets.branch_route(c, bi.to_u32())
+        let dx = x - rt.part_x
+        let dz = z - rt.part_z
+        let d2 = dx * dx + dz * dz
+        // 部品中心半径 0.34 以内を通過する場合のみ滑らかなベルカーブで上を跨ぐ
+        let rad: f32 = if br.kind == app20.circuit.KIND_BULB || br.kind == app20.circuit.KIND_AMMETER {
+            0.34
+        } else {
+            0.28
+        }
+        if d2 < rad * rad {
+            let d = std.f32.sqrt(d2)
+            let w = 1.0 - d / rad
+            let smooth_w = w * w * (3.0 - 2.0 * w)
+            let part_clear: f32 = if br.kind == app20.circuit.KIND_BULB {
+                0.24
+            } else if br.kind == app20.circuit.KIND_AMMETER {
+                0.28
+            } else {
+                0.17
+            }
+            let req = part_clear * smooth_w * end_blend
+            if req > lift {
+                lift = req
+            }
+        }
+    }
+    std.f32.max(y, 0.015 + lift)
+}
+
+// リード線経路 1 点の部品干渉ペナルティ評価（計器文字盤・豆電球・抵抗・スイッチ・電池上空の斜め横断を強力に回避）
+priv fn lead_point_penalty(c: app20.circuit.Circuit, x: f32, z: f32) -> f32 {
+    let pen: f32 = 0.0
+    if std.f32.abs(x) > 2.16 {
+        pen += (std.f32.abs(x) - 2.16) * 80.0
+    }
+    if std.f32.abs(z) > 1.38 {
+        pen += (std.f32.abs(z) - 1.38) * 80.0
+    }
+    let m64 = if c.branch_count > app20.circuit.MAX_BRANCHES {
+        app20.circuit.MAX_BRANCHES.to_u64()
+    } else {
+        c.branch_count.to_u64()
+    }
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if br.node_a >= c.node_count || br.node_b >= c.node_count {
+            continue
+        }
+        if br.kind == app20.circuit.KIND_WIRE && br.closed && !br.has_switch {
+            continue
+        }
+        let rt = app20.presets.branch_route(c, bi.to_u32())
+        let dx = x - rt.part_x
+        let dz = z - rt.part_z
+        let d = std.f32.sqrt(dx * dx + dz * dz)
+        if br.kind == app20.circuit.KIND_AMMETER {
+            if d < 0.44 {
+                pen += (0.44 - d) * 280.0 + 48.0
+            }
+        } else if br.kind == app20.circuit.KIND_BULB {
+            if d < 0.38 {
+                pen += (0.38 - d) * 145.0 + 22.0
+            }
+        } else if br.kind == app20.circuit.KIND_VSOURCE {
+            // 乾電池ホルダの横幅実寸（±0.15）に合わせ、右外周の安全なクリア通路 (d >= 0.31) を誤阻害しない
+            if d < 0.31 {
+                pen += (0.31 - d) * 160.0 + 24.0
+            }
+        } else if d < 0.34 {
+            pen += (0.34 - d) * 125.0 + 16.0
+        }
+    }
+    pen
+}
+
+// 2D 線分 (ax, az) -> (bx, bz) 上の部品干渉スコアを 10 点サンプリング評価する
+priv fn lead_seg_score(c: app20.circuit.Circuit, ax: f32, az: f32, bx: f32, bz: f32) -> f32 {
+    let dx = bx - ax
+    let dz = bz - az
+    let dist = std.f32.sqrt(dx * dx + dz * dz)
+    let score: f32 = dist * 0.24
+    for s in 1..=10 {
+        let t = s.to_f32() / 11.0
+        score += lead_point_penalty(c, ax + dx * t, az + dz * t)
+    }
+    score
+}
+
+// 常設電圧計 V の手前 + / - 端子から赤黒プローブ後端へ繋がる軟質絶縁リード線の 3D ポリラインを事前計算する
+// （トポロジー・プローブ位置・ティア変更時のみ 1 回実行し RendererState へキャッシュ、毎フレーム再計算を完全根絶）
+priv fn compute_probe_lead_polyline(
+    c: app20.circuit.Circuit,
+    vm_base: app20.math_geo.Mat4,
+    probe_xf: app20.math_geo.Mat4,
+    is_pos: bool,
+    low_detail: bool,
+) -> (app20.math_geo.Vec3, app20.math_geo.Vec3, [app20.math_geo.Vec3; 43], u32) {
+    let pts: [app20.math_geo.Vec3; 43] = [app20.math_geo.v3_zero(); 43]
+
+    // 1. 電圧計 V の手前端子ポスト接続点（左 = + 赤、右 = - 黒）
+    let side_sign: f32 = if is_pos { -1.0 } else { 1.0 }
+    let p_term = app20.math_geo.transform_point(
+        vm_base,
+        app20.math_geo.v3(
+            side_sign * app20.scene_meshes.METER_POST_X,
+            app20.scene_meshes.METER_POST_Y,
+            app20.scene_meshes.METER_POST_Z,
+        ),
+    )
+    let term_fwd = app20.math_geo.norm_safe(
+        app20.math_geo.transform_dir(vm_base, app20.math_geo.v3(side_sign * 0.22, 0.0, 1.0)),
+        app20.math_geo.v3(0.0, 0.0, 1.0),
+    )
+
+    // 2. プローブ後端の中心点と伸び方向（scene_meshes.PROBE_TAIL_Y と厳密同期）
+    let p_end = app20.math_geo.transform_point(
+        probe_xf,
+        app20.math_geo.v3(0.0, app20.scene_meshes.PROBE_TAIL_Y, 0.0),
+    )
+    let end_dir = app20.math_geo.norm_safe(
+        app20.math_geo.transform_dir(probe_xf, app20.math_geo.v3(0.0, 1.0, 0.0)),
+        app20.math_geo.v3(0.0, 1.0, 0.0),
+    )
+
+    // 3. 8 つの決定論的外周迂回ルート候補（v1 -> v2）から計器・抵抗・豆電球・中央斜め横断ゼロの最良経路を選択
+    let sep: f32 = if is_pos { -0.055 } else { 0.055 }
+    let mid_x = std.f32.clamp(p_term.x * 0.44 + p_end.x * 0.56 + sep, -2.06, 2.06)
+    let front_z = std.f32.clamp(std.f32.max(p_term.z, p_end.z) + (if is_pos { 0.30 } else { 0.44 }), -1.20, 1.32)
+    let right_x = std.f32.clamp(1.80 + (if is_pos { -0.02 } else { 0.03 }), -2.06, 2.06)
+    let back_z = std.f32.clamp(-1.26 + (if is_pos { -0.03 } else { 0.04 }), -1.32, 1.32)
+    let near_front_z = std.f32.clamp(1.26 + (if is_pos { -0.05 } else { 0.06 }), -1.20, 1.34)
+    let end_drop_x = std.f32.clamp(p_end.x + sep, -2.04, 2.04)
+
+    let c1x: [f32; 8] = [
+        mid_x,
+        end_drop_x,
+        end_drop_x,
+        std.f32.clamp(p_end.x + 0.16 + sep, -2.06, 2.06),
+        std.f32.clamp(p_end.x * 0.35 + right_x * 0.65, -2.06, 2.06),
+        std.f32.clamp(p_end.x + 0.22 + sep, -2.06, 2.06),
+        right_x,
+        std.f32.clamp(p_term.x - 0.18 + sep, -2.06, 2.06),
+    ]
+    let c1z: [f32; 8] = [
+        front_z,
+        near_front_z,
+        back_z,
+        back_z,
+        back_z,
+        near_front_z,
+        std.f32.clamp(p_end.z + 0.16 + sep, -1.22, 1.28),
+        std.f32.clamp(p_term.z + 0.34 + (if is_pos { -0.04 } else { 0.06 }), -1.20, 1.32),
+    ]
+    let c2x: [f32; 8] = [
+        mid_x,
+        std.f32.clamp(p_term.x - 0.12 + sep, -2.04, 2.04),
+        right_x,
+        right_x,
+        right_x,
+        right_x,
+        right_x,
+        std.f32.clamp(p_term.x - 0.18 + sep, -2.06, 2.06),
+    ]
+    let c2z: [f32; 8] = [
+        front_z,
+        near_front_z,
+        back_z,
+        back_z,
+        std.f32.clamp((back_z + p_term.z) * 0.5, -1.20, 1.26),
+        near_front_z,
+        std.f32.clamp(p_term.z + 0.30 + (if is_pos { -0.04 } else { 0.06 }), -1.20, 1.32),
+        std.f32.clamp(p_term.z + 0.34 + (if is_pos { -0.04 } else { 0.06 }), -1.20, 1.32),
+    ]
+
+    let best_i: u64 = 0
+    let best_score: f32 = 1.0e9
+    for ci in 0..8 {
+        let s = lead_seg_score(c, p_end.x, p_end.z, c1x[ci], c1z[ci])
+            + lead_seg_score(c, c1x[ci], c1z[ci], c2x[ci], c2z[ci])
+            + lead_seg_score(c, c2x[ci], c2z[ci], p_term.x, p_term.z)
+            + lead_point_penalty(c, c1x[ci], c1z[ci]) * 0.85
+            + lead_point_penalty(c, c2x[ci], c2z[ci]) * 0.85
+        let side_pref: f32 = if p_end.z < -0.25 && (ci == 2 || ci == 3) {
+            -1.40
+        } else if p_end.z > 0.25 && (ci == 1 || ci == 5) {
+            -1.10
+        } else {
+            0.0
+        }
+        if s + side_pref < best_score {
+            best_score = s + side_pref
+            best_i = ci
+        }
+    }
+
+    let p_via1 = app20.math_geo.v3(c1x[best_i], 0.017, c1z[best_i])
+    let p_via2 = app20.math_geo.v3(c2x[best_i], 0.017, c2z[best_i])
+    let two_stage = app20.math_geo.len(app20.math_geo.sub(p_via2, p_via1)) > 0.14
+
+    // 4. プローブ後端ブーツから重力方向へ柔らかな放物線アーチ頂点 p_arch を描く
+    let out_h = app20.math_geo.norm_safe(
+        app20.math_geo.v3(p_via1.x - p_end.x, 0.0, p_via1.z - p_end.z),
+        app20.math_geo.v3(1.0, 0.0, 0.0),
+    )
+    let end_h = app20.math_geo.norm_safe(
+        app20.math_geo.v3(end_dir.x, 0.0, end_dir.z),
+        out_h,
+    )
+    let arch_h = app20.math_geo.norm_safe(
+        app20.math_geo.add(app20.math_geo.scale(out_h, 0.62), app20.math_geo.scale(end_h, 0.38)),
+        out_h,
+    )
+    let p_arch = app20.math_geo.v3(
+        p_end.x + arch_h.x * 0.165,
+        p_end.y + 0.042,
+        p_end.z + arch_h.z * 0.165,
+    )
+    let t_arch = app20.math_geo.norm_safe(
+        app20.math_geo.v3(out_h.x * 0.92, -0.36, out_h.z * 0.92),
+        app20.math_geo.v3(1.0, -0.36, 0.0),
+    )
+
+    let a1 = app20.math_geo.add(p_end, app20.math_geo.scale(end_dir, 0.072))
+    let a2 = app20.math_geo.sub(p_arch, app20.math_geo.scale(t_arch, 0.088))
+
+    let tan_v1 = app20.math_geo.norm_safe(
+        app20.math_geo.v3(
+            (if two_stage { p_via2.x } else { p_term.x }) - p_arch.x,
+            0.0,
+            (if two_stage { p_via2.z } else { p_term.z }) - p_arch.z,
+        ),
+        out_h,
+    )
+    let d_arch_v1 = app20.math_geo.len(app20.math_geo.sub(p_via1, p_arch))
+    let b1 = app20.math_geo.add(p_arch, app20.math_geo.scale(t_arch, std.f32.clamp(d_arch_v1 * 0.28, 0.11, 0.26)))
+    let b2 = app20.math_geo.v3(
+        p_via1.x - tan_v1.x * std.f32.clamp(d_arch_v1 * 0.38, 0.14, 0.44),
+        0.018,
+        p_via1.z - tan_v1.z * std.f32.clamp(d_arch_v1 * 0.38, 0.14, 0.44),
+    )
+
+    // T0（超軽量ティア）では曲線分割数を半分へ軽減
+    let segs_a: u64 = if low_detail { 5 } else { 10 }
+    let segs_b: u64 = if low_detail { 6 } else { 12 }
+    let segs_c1: u64 = if low_detail { 5 } else { 10 }
+    let segs_c2: u64 = if low_detail { 5 } else { 10 }
+    let segs_c: u64 = if low_detail { 6 } else { 12 }
+
+    let cnt: u64 = 0
+    pts[0] = p_end
+    cnt = 1
+
+    // 区間 A: p_end -> p_arch
+    for s in 1..=segs_a {
+        let t = s.to_f32() / segs_a.to_f32()
+        if cnt < 43 {
+            pts[cnt] = eval_cubic_bezier(p_end, a1, a2, p_arch, t)
+            cnt += 1
+        }
+    }
+
+    // 区間 B: p_arch -> p_via1
+    for s in 1..=segs_b {
+        let t = s.to_f32() / segs_b.to_f32()
+        let raw = eval_cubic_bezier(p_arch, b1, b2, p_via1, t)
+        let sy = lead_safe_height(c, raw.x, raw.y, raw.z, std.f32.sin(t * std.f32.PI) * 0.85)
+        if cnt < 43 {
+            pts[cnt] = app20.math_geo.v3(raw.x, sy, raw.z)
+            cnt += 1
+        }
+    }
+
+    if two_stage {
+        let tan_v2 = app20.math_geo.norm_safe(
+            app20.math_geo.v3(p_term.x - p_via1.x, 0.0, p_term.z - p_via1.z),
+            app20.math_geo.v3(1.0, 0.0, 0.0),
+        )
+        let d_v12 = app20.math_geo.len(app20.math_geo.sub(p_via2, p_via1))
+        let c1_ctl = app20.math_geo.v3(
+            p_via1.x + tan_v1.x * std.f32.clamp(d_v12 * 0.36, 0.12, 0.45),
+            0.017,
+            p_via1.z + tan_v1.z * std.f32.clamp(d_v12 * 0.36, 0.12, 0.45),
+        )
+        let c2_ctl = app20.math_geo.v3(
+            p_via2.x - tan_v2.x * std.f32.clamp(d_v12 * 0.36, 0.12, 0.45),
+            0.017,
+            p_via2.z - tan_v2.z * std.f32.clamp(d_v12 * 0.36, 0.12, 0.45),
+        )
+        for s in 1..=segs_c1 {
+            let t = s.to_f32() / segs_c1.to_f32()
+            let raw = eval_cubic_bezier(p_via1, c1_ctl, c2_ctl, p_via2, t)
+            let sy = lead_safe_height(c, raw.x, raw.y, raw.z, 0.90)
+            if cnt < 43 {
+                pts[cnt] = app20.math_geo.v3(raw.x, sy, raw.z)
+                cnt += 1
+            }
+        }
+
+        let d_v2t = app20.math_geo.len(app20.math_geo.sub(p_term, p_via2))
+        let d1_ctl = app20.math_geo.v3(
+            p_via2.x + tan_v2.x * std.f32.clamp(d_v2t * 0.38, 0.12, 0.42),
+            0.018,
+            p_via2.z + tan_v2.z * std.f32.clamp(d_v2t * 0.38, 0.12, 0.42),
+        )
+        let d2_ctl = app20.math_geo.v3(
+            p_term.x + term_fwd.x * 0.16,
+            0.024,
+            p_term.z + term_fwd.z * 0.16,
+        )
+        for s in 1..=segs_c2 {
+            let t = s.to_f32() / segs_c2.to_f32()
+            let cur = if s == segs_c2 {
+                p_term
+            } else {
+                let raw = eval_cubic_bezier(p_via2, d1_ctl, d2_ctl, p_term, t)
+                let sy = lead_safe_height(c, raw.x, raw.y, raw.z, 1.0 - t)
+                app20.math_geo.v3(raw.x, sy, raw.z)
+            }
+            if cnt < 43 {
+                pts[cnt] = cur
+                cnt += 1
+            }
+        }
+    } else {
+        let d_v1t = app20.math_geo.len(app20.math_geo.sub(p_term, p_via1))
+        let c1_ctl = app20.math_geo.v3(
+            p_via1.x + tan_v1.x * std.f32.clamp(d_v1t * 0.38, 0.12, 0.44),
+            0.018,
+            p_via1.z + tan_v1.z * std.f32.clamp(d_v1t * 0.38, 0.12, 0.44),
+        )
+        let c2_ctl = app20.math_geo.v3(
+            p_term.x + term_fwd.x * 0.17,
+            0.024,
+            p_term.z + term_fwd.z * 0.17,
+        )
+        for s in 1..=segs_c {
+            let t = s.to_f32() / segs_c.to_f32()
+            let cur = if s == segs_c {
+                p_term
+            } else {
+                let raw = eval_cubic_bezier(p_via1, c1_ctl, c2_ctl, p_term, t)
+                let sy = lead_safe_height(c, raw.x, raw.y, raw.z, 1.0 - t)
+                app20.math_geo.v3(raw.x, sy, raw.z)
+            }
+            if cnt < 43 {
+                pts[cnt] = cur
+                cnt += 1
+            }
+        }
+    }
+    (p_term, term_fwd, pts, cnt.to_u32())
+}
+
+// キャッシュ済みプローブリード線ポリラインを GPU インスタンスバッチへ高速投入する（branch_route / 探索コストゼロ）
+priv fn draw_cached_probe_lead(
+    prog: u32,
+    mut b_lead: PbrInstBatch,
+    mut b_lug: PbrInstBatch,
+    p_term: app20.math_geo.Vec3,
+    term_fwd: app20.math_geo.Vec3,
+    pts: [app20.math_geo.Vec3; 43],
+    pt_cnt: u32,
+    is_pos: bool,
+    is_shadow: bool,
+) needs { app20.host.Gl } {
+    if pt_cnt < 2 {
+        return
+    }
+    draw_wire_lug_at(prog, mut b_lug, p_term, term_fwd, 0.72, 0.0, is_shadow)
+    let col = if is_pos {
+        app20.math_geo.v3(0.32, 0.015, 0.014)
+    } else {
+        app20.math_geo.v3(0.017, 0.017, 0.019)
+    }
+    let lead_w: f32 = 0.0152
+    let seg_cnt = (pt_cnt - 1).to_u64()
+    for i in 0..seg_cnt {
+        let p0 = pts[i]
+        let p1 = pts[i + 1]
+        let sdir = app20.math_geo.norm_safe(app20.math_geo.sub(p1, p0), app20.math_geo.v3(1.0, 0.0, 0.0))
+        let pa = if i == 0 { p0 } else { app20.math_geo.sub(p0, app20.math_geo.scale(sdir, 0.0038)) }
+        let pb = if i + 1 == seg_cnt { p1 } else { app20.math_geo.add(p1, app20.math_geo.scale(sdir, 0.0038)) }
+        let m = segment_xform(pa, pb, lead_w, lead_w)
+        push_pbr_inst(mut b_lead, prog, m, col.x, col.y, col.z, 0.0, is_shadow)
+    }
+}
+
+// トポロジー・プローブ位置・接地ノード・ティア変更時のみ電圧計・ノギス・プローブリード線を一括再計算してキャッシュする
+priv fn ensure_layout_cache(mut r: RendererState, c: app20.circuit.Circuit) {
+    let keys = circuit_layout_keys(c)
+    let low_detail = r.quality_tier <= 0
+    if r.cache_valid
+        && r.cache_key_lo == keys.0
+        && r.cache_key_hi == keys.1
+        && r.cache_low_detail == low_detail
+    {
+        return
+    }
+    let vm_pos = voltmeter_pos_for(c)
+    let vm_xf = voltmeter_world_xform_at(vm_pos)
+    r.cache_vm_x = vm_pos.0
+    r.cache_vm_z = vm_pos.1
+    r.cache_vm_xf = vm_xf
+
+    if c.probe_pos < c.node_count && c.probe_neg < c.node_count {
+        let np = c.nodes[c.probe_pos.to_u64()]
+        let nn = c.nodes[c.probe_neg.to_u64()]
+        let cpos = caliper_pos_for_with_vm(c, np, nn, vm_pos)
+        r.cache_cal_valid = true
+        r.cache_cal_x = cpos.0
+        r.cache_cal_z = cpos.1
+    } else {
+        r.cache_cal_valid = false
+        r.cache_cal_x = 0.0
+        r.cache_cal_z = 0.0
+    }
+
+    if c.probe_pos < c.node_count {
+        let pm = probe_world_xform(c.nodes[c.probe_pos.to_u64()], true)
+        let res_p = compute_probe_lead_polyline(c, vm_xf, pm, true, low_detail)
+        r.cache_lead_pos_term = res_p.0
+        r.cache_lead_pos_fwd = res_p.1
+        r.cache_lead_pos_pts = res_p.2
+        r.cache_lead_pos_cnt = res_p.3
+    } else {
+        r.cache_lead_pos_cnt = 0
+    }
+
+    if c.probe_neg < c.node_count {
+        let nm = probe_world_xform(c.nodes[c.probe_neg.to_u64()], false)
+        let res_n = compute_probe_lead_polyline(c, vm_xf, nm, false, low_detail)
+        r.cache_lead_neg_term = res_n.0
+        r.cache_lead_neg_fwd = res_n.1
+        r.cache_lead_neg_pts = res_n.2
+        r.cache_lead_neg_cnt = res_n.3
+    } else {
+        r.cache_lead_neg_cnt = 0
+    }
+
+    r.cache_valid = true
+    r.cache_key_lo = keys.0
+    r.cache_key_hi = keys.1
+    r.cache_low_detail = low_detail
+    r.cache_recomputes = r.cache_recomputes + 1
+}
+
+// 常設電圧計 V の本体中央ワールド座標（キャッシュ優先）
+pub fn voltmeter_anchor_world_cached(r: RendererState, c: app20.circuit.Circuit) -> app20.math_geo.Vec3 {
+    let keys = circuit_layout_keys(c)
+    let vm_base = if r.cache_valid && r.cache_key_lo == keys.0 && r.cache_key_hi == keys.1 {
+        r.cache_vm_xf
+    } else {
+        voltmeter_world_xform_for(c)
+    }
+    app20.math_geo.transform_point(vm_base, app20.math_geo.v3(0.0, 0.24, 0.0))
+}
+
+// 常設電圧計 V の本体中央ワールド座標（app_read_screen_anchors との単一正本）
+pub fn voltmeter_anchor_world(c: app20.circuit.Circuit) -> app20.math_geo.Vec3 {
+    let vm_base = voltmeter_world_xform_for(c)
+    app20.math_geo.transform_point(vm_base, app20.math_geo.v3(0.0, 0.24, 0.0))
+}
+
+// 各ノードの電位リフター高さ Y_i と正規化電位 [0, 1] を算出する（3D 電位地形＆投影アンカーで共有）
+pub fn compute_node_lift_y(
+    c: app20.circuit.Circuit,
+    sol: app20.circuit.CircuitSolution,
+    lift_cur: f32,
+) -> ([f32; 16], [f32; 16]) {
+    let n64 = if c.node_count > app20.circuit.MAX_NODES {
+        app20.circuit.MAX_NODES.to_u64()
+    } else {
+        c.node_count.to_u64()
+    }
+    let v_min: f32 = 1.0e9
+    let v_max: f32 = -1.0e9
+    for ni in 0..n64 {
+        if !sol.node_floating[ni] {
+            let v = sol.node_v[ni].to_f32()
+            if v < v_min { v_min = v }
+            if v > v_max { v_max = v }
+        }
+    }
+    if v_min > v_max {
+        v_min = 0.0
+        v_max = 6.0
+    }
+    let v_span: f32 = std.f32.max(v_max - v_min, 1.0)
+    // リフター 0% 時は木台着地導線 (y=0.013, 径 0.0235) の直上 (y = 0.019) に厳密一致させ、上昇時のみ滑らかに立ち上げる
+    let y_board: f32 = 0.019 + 0.072 * std.f32.clamp(lift_cur * 2.8, 0.0, 1.0)
+    let y_base: f32 = 0.28
+    let y_range: f32 = 0.80
+
+    let node_y: [f32; 16] = [y_board; 16]
+    let node_norm: [f32; 16] = [0.0; 16]
+    for ni in 0..n64 {
+        if sol.node_floating[ni] {
+            node_norm[ni] = 0.0
+            node_y[ni] = y_board + 0.05 * lift_cur
+        } else {
+            let nv = std.f32.clamp((sol.node_v[ni].to_f32() - v_min) / v_span, 0.0, 1.0)
+            node_norm[ni] = nv
+            let tgt_y = y_base + nv * y_range
+            node_y[ni] = y_board + (tgt_y - y_board) * lift_cur
+        }
+    }
+    (node_y, node_norm)
+}
+
+// ノードラベル・アンカーのワールド座標（端子ポスト上端、リフター上昇時は追従）
+pub fn node_anchor_world(
+    c: app20.circuit.Circuit,
+    sol: app20.circuit.CircuitSolution,
+    lift_cur: f32,
+    node_y: [f32; 16],
+    ni: u32,
+) -> app20.math_geo.Vec3 {
+    if ni >= c.node_count || ni >= app20.circuit.MAX_NODES {
+        return app20.math_geo.v3_zero()
+    }
+    let idx = ni.to_u64()
+    let nd = c.nodes[idx]
+    let y_post: f32 = 0.13
+    let y = if sol.status == app20.circuit.STATUS_OK && !sol.node_floating[idx] && lift_cur > 0.01 {
+        let lifted = std.f32.max(y_post, node_y[idx] + 0.03)
+        y_post + (lifted - y_post) * std.f32.clamp(lift_cur, 0.0, 1.0)
+    } else {
+        y_post
+    }
+    app20.math_geo.v3(nd.x, y, nd.z)
+}
+
+// ブランチ部品中央のワールド座標（presets.branch_route の (part_x, y_label, part_z)）
+pub fn branch_anchor_world(c: app20.circuit.Circuit, bi: u32) -> app20.math_geo.Vec3 {
+    if bi >= c.branch_count || bi >= app20.circuit.MAX_BRANCHES {
+        return app20.math_geo.v3_zero()
+    }
+    let br = c.branches[bi.to_u64()]
+    let route = app20.presets.branch_route(c, bi)
+    let is_switch = br.kind == app20.circuit.KIND_OPEN || !br.closed || (br.kind == app20.circuit.KIND_WIRE && br.has_switch)
+    let y_label: f32 = if is_switch {
+        0.17
+    } else if br.kind == app20.circuit.KIND_BULB {
+        0.30
+    } else if br.kind == app20.circuit.KIND_AMMETER {
+        0.26
+    } else if br.kind == app20.circuit.KIND_VSOURCE {
+        0.19
+    } else if br.kind == app20.circuit.KIND_RESISTOR {
+        0.16
+    } else {
+        0.06
+    }
+    app20.math_geo.v3(route.part_x, y_label, route.part_z)
+}
+
+// ノギス中央やや右のワールド座標（キャッシュ優先）
+pub fn caliper_anchor_world_cached(
+    r: RendererState,
+    c: app20.circuit.Circuit,
+    sol: app20.circuit.CircuitSolution,
+    lift_cur: f32,
+    node_y: [f32; 16],
+) -> (bool, app20.math_geo.Vec3) {
+    if lift_cur <= 0.01 || sol.status != app20.circuit.STATUS_OK {
+        return (false, app20.math_geo.v3_zero())
+    }
+    if c.probe_pos >= c.node_count || c.probe_neg >= c.node_count {
+        return (false, app20.math_geo.v3_zero())
+    }
+    let ip = c.probe_pos.to_u64()
+    let ineg = c.probe_neg.to_u64()
+    if sol.node_floating[ip] || sol.node_floating[ineg] {
+        return (false, app20.math_geo.v3_zero())
+    }
+    let y_mid = (node_y[ip] + node_y[ineg]) * 0.5
+    let keys = circuit_layout_keys(c)
+    let cpos = if r.cache_valid && r.cache_cal_valid && r.cache_key_lo == keys.0 && r.cache_key_hi == keys.1 {
+        (r.cache_cal_x, r.cache_cal_z)
+    } else {
+        caliper_pos_for(c, c.nodes[ip], c.nodes[ineg])
+    }
+    let cal_yaw: f32 = -0.14
+    let cal_scale: f32 = 0.74
+    let mid_xf = app20.math_geo.mul(
+        app20.math_geo.translate(cpos.0, y_mid, cpos.1),
+        app20.math_geo.mul(
+            app20.math_geo.rot_y(cal_yaw),
+            app20.math_geo.mat4_scale(cal_scale, cal_scale, cal_scale),
+        ),
+    )
+    let pt = app20.math_geo.transform_point(mid_xf, app20.math_geo.v3(0.16, 0.0, 0.0))
+    (true, pt)
+}
+
+// ノギス中央やや右のワールド座標（リフター上昇時かつプローブ両端非浮遊時のみ有効）
+pub fn caliper_anchor_world(
+    c: app20.circuit.Circuit,
+    sol: app20.circuit.CircuitSolution,
+    lift_cur: f32,
+    node_y: [f32; 16],
+) -> (bool, app20.math_geo.Vec3) {
+    if lift_cur <= 0.01 || sol.status != app20.circuit.STATUS_OK {
+        return (false, app20.math_geo.v3_zero())
+    }
+    if c.probe_pos >= c.node_count || c.probe_neg >= c.node_count {
+        return (false, app20.math_geo.v3_zero())
+    }
+    let ip = c.probe_pos.to_u64()
+    let ineg = c.probe_neg.to_u64()
+    if sol.node_floating[ip] || sol.node_floating[ineg] {
+        return (false, app20.math_geo.v3_zero())
+    }
+    let np = c.nodes[ip]
+    let nn = c.nodes[ineg]
+    let y_mid = (node_y[ip] + node_y[ineg]) * 0.5
+    let cpos = caliper_pos_for(c, np, nn)
+    let cal_yaw: f32 = -0.14
+    let cal_scale: f32 = 0.74
+    let mid_xf = app20.math_geo.mul(
+        app20.math_geo.translate(cpos.0, y_mid, cpos.1),
+        app20.math_geo.mul(
+            app20.math_geo.rot_y(cal_yaw),
+            app20.math_geo.mat4_scale(cal_scale, cal_scale, cal_scale),
+        ),
+    )
+    let pt = app20.math_geo.transform_point(mid_xf, app20.math_geo.v3(0.16, 0.0, 0.0))
+    (true, pt)
+}
+
+// --- シーン不透明パス（シャドウ＆本描画 PBR 共用・反復パーツ 5 種 GPU インスタンシング統合） ---
+
+priv fn draw_scene_opaque(
+    r: RendererState,
+    prog: u32,
+    c: app20.circuit.Circuit,
+    sol: app20.circuit.CircuitSolution,
+    p: app20.physics.PhysicsState,
+    selected_branch: i32,
+    selected_node: i32,
+    hovered_branch: i32,
+    hovered_node: i32,
+    is_shadow: bool,
+) -> (u32, u32) needs { app20.host.Gl } {
+    set_f1(prog, "uInstMode", 0.0)
+
+    // 反復パーツ用 GPU インスタンスバッチ（端子ポスト / 圧着ラグ / 布編み導線 / 軟質リード線 / 抵抗カラー帯）
+    let b_post = pbr_batch_new(r.m_post, 0.0, 0.0)
+    let b_lug = pbr_batch_new(r.m_wire_lug, 0.0, 0.0)
+    let b_wire = pbr_batch_new(r.m_wire_seg, 1.0, 0.0)
+    let b_lead = pbr_batch_new(r.m_wire_seg, 1.0, 0.5)
+    let b_band = pbr_batch_new(r.m_resistor_band, 1.0, 0.0)
+
+    // 0. 使い込まれた木製実験机天板（シャドウ受け専用: uGlow = 1.0 で木台と識別）
+    if !is_shadow {
+        draw_pbr_mesh(prog, r.m_desk, app20.math_geo.identity(), 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, false)
+    }
+
+    // 1. ウォールナット木製実験台ボード
+    draw_pbr_mesh(prog, r.m_board, app20.math_geo.identity(), 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, is_shadow)
+
+    let n64 = if c.node_count > app20.circuit.MAX_NODES {
+        app20.circuit.MAX_NODES.to_u64()
+    } else {
+        c.node_count.to_u64()
+    }
+    let m64 = if c.branch_count > app20.circuit.MAX_BRANCHES {
+        app20.circuit.MAX_BRANCHES.to_u64()
+    } else {
+        c.branch_count.to_u64()
+    }
+
+    // 2. 全ノードの真鍮バインディングポスト（GPU インスタンシング）・アースピン・赤黒プローブ
+    for ni in 0..n64 {
+        let nd = c.nodes[ni]
+        let is_sel_n = selected_node == ni.to_i32()
+        let is_hov_n = hovered_node == ni.to_i32()
+        let hi_n: f32 = if is_sel_n { 0.85 } else if is_hov_n { 0.48 } else { 0.0 }
+        let post_m = app20.math_geo.translate(nd.x, 0.0, nd.z)
+        push_pbr_inst(mut b_post, prog, post_m, 1.0, 1.0, 1.0, hi_n, is_shadow)
+
+        // アースピン（0V 基準ノード脇）
+        if ni.to_u32() == c.ground_node {
+            let gm = app20.math_geo.mul(
+                app20.math_geo.translate(nd.x - 0.085, 0.0, nd.z + 0.075),
+                app20.math_geo.rot_z(0.18),
+            )
+            draw_pbr_mesh(prog, r.m_ground_pin, gm, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, is_shadow)
+        }
+
+        // 赤プローブ（+ 測定点: 深紅〜落ち着いたクリムゾンレッド）
+        if ni.to_u32() == c.probe_pos {
+            let pm = probe_world_xform(nd, true)
+            draw_pbr_mesh(prog, r.m_probe, pm, 0.36, 0.014, 0.013, 1.0, 0.0, 0.0, is_shadow)
+        }
+
+        // 黒プローブ（- 測定点: 深みのあるマットブラック／チャコール）
+        if ni.to_u32() == c.probe_neg {
+            let nm = probe_world_xform(nd, false)
+            draw_pbr_mesh(prog, r.m_probe, nm, 0.015, 0.015, 0.017, 1.0, 0.0, 0.0, is_shadow)
+        }
+    }
+
+    // 3. ボード安全空き領域の常設電圧計（V）＋バネ針＋キャッシュ済み赤黒軟質リード線（全 10 プリセット追従・幾何密着）
+    let vm_base = r.cache_vm_xf
+    if !is_shadow {
+        set_f1(prog, "uDialSlot", 1.0)
+    }
+    draw_pbr_mesh(prog, r.m_meter, vm_base, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, is_shadow)
+    let vm_piv = app20.scene_meshes.meter_pivot_pos()
+    let vm_needle = app20.math_geo.mul(
+        vm_base,
+        app20.math_geo.mul(
+            app20.math_geo.translate(vm_piv.x, vm_piv.y, vm_piv.z),
+            app20.math_geo.mul(
+                app20.math_geo.rot_x(app20.scene_meshes.METER_FACE_TILT_RAD),
+                app20.math_geo.rot_y(-p.voltmeter_angle),
+            ),
+        ),
+    )
+    draw_pbr_mesh(prog, r.m_meter_needle, vm_needle, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, is_shadow)
+
+    // 電圧計 V の手前 +/- 端子と赤黒プローブ後端を結ぶ 2 本の軟質絶縁リード線（キャッシュ参照）
+    if r.cache_lead_pos_cnt >= 2 {
+        draw_cached_probe_lead(
+            prog,
+            mut b_lead,
+            mut b_lug,
+            r.cache_lead_pos_term,
+            r.cache_lead_pos_fwd,
+            r.cache_lead_pos_pts,
+            r.cache_lead_pos_cnt,
+            true,
+            is_shadow,
+        )
+    }
+    if r.cache_lead_neg_cnt >= 2 {
+        draw_cached_probe_lead(
+            prog,
+            mut b_lead,
+            mut b_lug,
+            r.cache_lead_neg_term,
+            r.cache_lead_neg_fwd,
+            r.cache_lead_neg_pts,
+            r.cache_lead_neg_cnt,
+            false,
+            is_shadow,
+        )
+    }
+
+    let low_detail = r.quality_tier <= 0
+
+    // 4. 全ブランチの直交ルート結線＆独立パーツ正立整列
+    //    通常表示時の布編み導線色は MNA 電位基準で高電位側 = アンティークワインレッド、低電位・帰路・浮遊 = ヴィンテージダークブラウンへ統一
+    let wv_min: f32 = 1.0e9
+    let wv_max: f32 = -1.0e9
+    if sol.status == app20.circuit.STATUS_OK {
+        for ni in 0..n64 {
+            if !sol.node_floating[ni] {
+                let v = sol.node_v[ni].to_f32()
+                if v < wv_min { wv_min = v }
+                if v > wv_max { wv_max = v }
+            }
+        }
+    }
+    let wv_has_span = sol.status == app20.circuit.STATUS_OK && (wv_max - wv_min) > 0.05
+    let wv_span = std.f32.max(wv_max - wv_min, 1.0)
+    let wire_node_norm: [f32; 16] = [0.0; 16]
+    if wv_has_span {
+        for ni in 0..n64 {
+            if !sol.node_floating[ni] {
+                wire_node_norm[ni] = std.f32.clamp((sol.node_v[ni].to_f32() - wv_min) / wv_span, 0.0, 1.0)
+            }
+        }
+    }
+    let col_wine_red = app20.math_geo.v3(0.165, 0.016, 0.018)
+    let col_dark_brown = app20.math_geo.v3(0.046, 0.026, 0.017)
+
+    let wire_y: f32 = 0.068
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if br.node_a >= c.node_count || br.node_b >= c.node_count {
+            continue
+        }
+        let ia = br.node_a.to_u64()
+        let ib = br.node_b.to_u64()
+        let route = app20.presets.branch_route(c, bi.to_u32())
+        let pt_cnt = route.pt_count.to_u64()
+        let ps = route.part_seg.to_u64()
+        let mx = route.part_x
+        let mz = route.part_z
+        let yaw = route.part_yaw
+        let ux = route.dir_x
+        let uz = route.dir_z
+        let seg_len = route.part_seg_len
+
+        let is_sel_b = selected_branch == bi.to_i32()
+        let is_hov_b = hovered_branch == bi.to_i32()
+        let hi_b: f32 = if is_sel_b { 0.85 } else if is_hov_b { 0.48 } else { 0.0 }
+
+        // 電位整合ヴィンテージ布編み導線配色（高電位幹線 = アンティークワインレッド、低電位・0V 帰路・浮遊 = ダークブラウン）
+        let vint_a = if wv_has_span && !sol.node_floating[ia] && wire_node_norm[ia] > 0.52 {
+            col_wine_red
+        } else {
+            col_dark_brown
+        }
+        let vint_b = if wv_has_span && !sol.node_floating[ib] && wire_node_norm[ib] > 0.52 {
+            col_wine_red
+        } else {
+            col_dark_brown
+        }
+
+        // 純粋な閉じた導線（スイッチ無し）: ポリライン全域を直交 90° 丸曲げ配線
+        if br.kind == app20.circuit.KIND_WIRE && br.closed && !br.has_switch {
+            let wire_col = if p.eq_color_on != 0 {
+                eq_group_color(sol.node_eq_group[ia])
+            } else {
+                vint_a
+            }
+            let wpts: [app20.math_geo.Vec3; 8] = [app20.math_geo.v3_zero(); 8]
+            for pi in 0..pt_cnt {
+                wpts[pi] = app20.math_geo.v3(route.px[pi], wire_y, route.pz[pi])
+            }
+            draw_ortho_wire_chain(prog, mut b_wire, mut b_lug, wpts, pt_cnt, low_detail, wire_col, hi_b, is_shadow)
+            continue
+        }
+
+        let col_a = if p.eq_color_on != 0 {
+            eq_group_color(sol.node_eq_group[ia])
+        } else {
+            vint_a
+        }
+        let col_b = if p.eq_color_on != 0 {
+            eq_group_color(sol.node_eq_group[ib])
+        } else {
+            vint_b
+        }
+
+        let part_scale = std.f32.clamp(seg_len / 0.78, 0.58, 0.94)
+        let is_switch = br.kind == app20.circuit.KIND_OPEN || !br.closed || (br.kind == app20.circuit.KIND_WIRE && br.has_switch)
+
+        // 部品種別ごとの実端子ワールド座標へ直交アプローチで隙間ゼロ結線
+        if !is_switch && br.kind == app20.circuit.KIND_AMMETER {
+            // 電流計／検流計（+Z 正面固定・手前左右 2 端子ポストへ直交アプローチ）
+            // 垂直レーン上の検流計は上下端子・黒プローブとの余裕を保つため上限 0.64 とする
+            let m_cap: f32 = if std.f32.abs(ux) > 0.5 { 0.74 } else { 0.64 }
+            let m_scale = std.f32.clamp(seg_len / 0.78, 0.56, m_cap)
+            let post_y = app20.scene_meshes.METER_POST_Y * m_scale
+            let post_z = mz + app20.scene_meshes.METER_POST_Z * m_scale
+            let post_l = app20.math_geo.v3(mx - app20.scene_meshes.METER_POST_X * m_scale, post_y, post_z)
+            let post_r = app20.math_geo.v3(mx + app20.scene_meshes.METER_POST_X * m_scale, post_y, post_z)
+            let half_seg = seg_len * 0.5
+            let side_x = std.f32.min(0.275 * m_scale, std.f32.max(0.240 * m_scale, half_seg - 0.04))
+
+            let pre_pts: [app20.math_geo.Vec3; 8] = [app20.math_geo.v3_zero(); 8]
+            let pre_n: u64 = 0
+            for pi in 0..=ps {
+                pre_pts[pre_n] = app20.math_geo.v3(route.px[pi], wire_y, route.pz[pi])
+                pre_n += 1
+            }
+
+            let post_pts: [app20.math_geo.Vec3; 8] = [app20.math_geo.v3_zero(); 8]
+            let post_n: u64 = 0
+
+            if std.f32.abs(ux) > 0.5 {
+                // 水平レーン上の電流計: 筐体左右外側から手前端子列へ 90° 曲がって左右ポストへ直結
+                if ux > 0.0 {
+                    pre_pts[pre_n] = app20.math_geo.v3(mx - side_x, wire_y, mz)
+                    pre_n += 1
+                    pre_pts[pre_n] = app20.math_geo.v3(mx - side_x, wire_y, post_z)
+                    pre_n += 1
+                    pre_pts[pre_n] = post_l
+                    pre_n += 1
+
+                    post_pts[post_n] = post_r
+                    post_n += 1
+                    post_pts[post_n] = app20.math_geo.v3(mx + side_x, wire_y, post_z)
+                    post_n += 1
+                    post_pts[post_n] = app20.math_geo.v3(mx + side_x, wire_y, mz)
+                    post_n += 1
+                } else {
+                    pre_pts[pre_n] = app20.math_geo.v3(mx + side_x, wire_y, mz)
+                    pre_n += 1
+                    pre_pts[pre_n] = app20.math_geo.v3(mx + side_x, wire_y, post_z)
+                    pre_n += 1
+                    pre_pts[pre_n] = post_r
+                    pre_n += 1
+
+                    post_pts[post_n] = post_l
+                    post_n += 1
+                    post_pts[post_n] = app20.math_geo.v3(mx - side_x, wire_y, post_z)
+                    post_n += 1
+                    post_pts[post_n] = app20.math_geo.v3(mx - side_x, wire_y, mz)
+                    post_n += 1
+                }
+            } else {
+                // 垂直レーン上の検流計／電流計: 奥側 (-Z) は左側面迂回で左ポストへ、手前側 (+Z) は手前折返しで右ポストへ直結
+                let z_back_turn = mz - std.f32.min(0.265 * m_scale, half_seg - 0.04)
+                let z_front_turn = mz + std.f32.min(0.280 * m_scale, half_seg - 0.04)
+                let wrap_x = mx - 0.275 * m_scale
+                if uz > 0.0 {
+                    // node_a が奥 (-Z)、node_b が手前 (+Z)
+                    pre_pts[pre_n] = app20.math_geo.v3(mx, wire_y, z_back_turn)
+                    pre_n += 1
+                    pre_pts[pre_n] = app20.math_geo.v3(wrap_x, wire_y, z_back_turn)
+                    pre_n += 1
+                    pre_pts[pre_n] = app20.math_geo.v3(wrap_x, wire_y, post_z)
+                    pre_n += 1
+                    pre_pts[pre_n] = post_l
+                    pre_n += 1
+
+                    post_pts[post_n] = post_r
+                    post_n += 1
+                    post_pts[post_n] = app20.math_geo.v3(post_r.x, wire_y, z_front_turn)
+                    post_n += 1
+                    post_pts[post_n] = app20.math_geo.v3(mx, wire_y, z_front_turn)
+                    post_n += 1
+                } else {
+                    // node_a が手前 (+Z)、node_b が奥 (-Z)
+                    pre_pts[pre_n] = app20.math_geo.v3(mx, wire_y, z_front_turn)
+                    pre_n += 1
+                    pre_pts[pre_n] = app20.math_geo.v3(post_r.x, wire_y, z_front_turn)
+                    pre_n += 1
+                    pre_pts[pre_n] = post_r
+                    pre_n += 1
+
+                    post_pts[post_n] = post_l
+                    post_n += 1
+                    post_pts[post_n] = app20.math_geo.v3(wrap_x, wire_y, post_z)
+                    post_n += 1
+                    post_pts[post_n] = app20.math_geo.v3(wrap_x, wire_y, z_back_turn)
+                    post_n += 1
+                    post_pts[post_n] = app20.math_geo.v3(mx, wire_y, z_back_turn)
+                    post_n += 1
+                }
+            }
+
+            for pi in (ps + 1)..pt_cnt {
+                if post_n < 8 {
+                    post_pts[post_n] = app20.math_geo.v3(route.px[pi], wire_y, route.pz[pi])
+                    post_n += 1
+                }
+            }
+
+            draw_ortho_wire_chain(prog, mut b_wire, mut b_lug, pre_pts, pre_n, low_detail, col_a, hi_b * 0.25, is_shadow)
+            draw_ortho_wire_chain(prog, mut b_wire, mut b_lug, post_pts, post_n, low_detail, col_b, hi_b * 0.25, is_shadow)
+
+            let meter_xf = app20.math_geo.mul(
+                app20.math_geo.translate(mx, 0.0, mz),
+                app20.math_geo.mat4_scale(m_scale, m_scale, m_scale),
+            )
+            if !is_shadow {
+                let dial_slot: f32 = if app20.physics.is_galvanometer_branch(c, bi.to_u32()) {
+                    2.0
+                } else {
+                    0.0
+                }
+                set_f1(prog, "uDialSlot", dial_slot)
+            }
+            draw_pbr_mesh(prog, r.m_meter, meter_xf, 1.0, 1.0, 1.0, 0.0, hi_b, 0.0, is_shadow)
+            let piv = app20.scene_meshes.meter_pivot_pos()
+            let needle_xf = app20.math_geo.mul(
+                meter_xf,
+                app20.math_geo.mul(
+                    app20.math_geo.translate(piv.x, piv.y, piv.z),
+                    app20.math_geo.mul(
+                        app20.math_geo.rot_x(app20.scene_meshes.METER_FACE_TILT_RAD),
+                        app20.math_geo.rot_y(-p.meter_angle[bi]),
+                    ),
+                ),
+            )
+            draw_pbr_mesh(prog, r.m_meter_needle, needle_xf, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, is_shadow)
+            continue
+        }
+
+        // スイッチ・抵抗・豆電球・乾電池の実端子ワールド座標算出（隙間ゼロ）
+        let slot_half: f32 = if !is_switch && br.kind == app20.circuit.KIND_VSOURCE {
+            app20.scene_meshes.BATTERY_TERM_X * part_scale
+        } else {
+            app20.scene_meshes.SLOT_HALF_PITCH * part_scale
+        }
+        let term_y: f32 = if is_switch {
+            app20.scene_meshes.SWITCH_TERM_Y * part_scale
+        } else if br.kind == app20.circuit.KIND_BULB {
+            app20.scene_meshes.BULB_TERM_Y * part_scale
+        } else if br.kind == app20.circuit.KIND_VSOURCE {
+            app20.scene_meshes.BATTERY_TERM_Y * part_scale
+        } else {
+            app20.scene_meshes.RESISTOR_TERM_Y * part_scale
+        }
+        let term_a = app20.math_geo.v3(mx - ux * slot_half, term_y, mz - uz * slot_half)
+        let term_b = app20.math_geo.v3(mx + ux * slot_half, term_y, mz + uz * slot_half)
+
+        // ノード A 側ポリライン -> 部品実端子 A、部品実端子 B -> ノード B 側ポリライン
+        let pre_pts: [app20.math_geo.Vec3; 8] = [app20.math_geo.v3_zero(); 8]
+        let pre_n: u64 = 0
+        for pi in 0..=ps {
+            pre_pts[pre_n] = app20.math_geo.v3(route.px[pi], wire_y, route.pz[pi])
+            pre_n += 1
+        }
+        pre_pts[pre_n] = term_a
+        pre_n += 1
+
+        let post_pts: [app20.math_geo.Vec3; 8] = [app20.math_geo.v3_zero(); 8]
+        let post_n: u64 = 0
+        post_pts[post_n] = term_b
+        post_n += 1
+        for pi in (ps + 1)..pt_cnt {
+            post_pts[post_n] = app20.math_geo.v3(route.px[pi], wire_y, route.pz[pi])
+            post_n += 1
+        }
+
+        draw_ortho_wire_chain(prog, mut b_wire, mut b_lug, pre_pts, pre_n, low_detail, col_a, hi_b * 0.25, is_shadow)
+        draw_ortho_wire_chain(prog, mut b_wire, mut b_lug, post_pts, post_n, low_detail, col_b, hi_b * 0.25, is_shadow)
+
+        let base_xf = app20.math_geo.mul(
+            app20.math_geo.translate(mx, 0.0, mz),
+            app20.math_geo.mul(
+                app20.math_geo.rot_y(yaw),
+                app20.math_geo.mat4_scale(part_scale, part_scale, part_scale),
+            ),
+        )
+
+        if is_switch {
+            // ナイフスイッチ（台座 + 可動ブレード）
+            draw_pbr_mesh(prog, r.m_switch_base, base_xf, 1.0, 1.0, 1.0, 0.0, hi_b, 0.0, is_shadow)
+            let blade_xf = app20.math_geo.mul(
+                base_xf,
+                app20.math_geo.mul(
+                    app20.math_geo.translate(
+                        app20.scene_meshes.KNIFE_HINGE_X,
+                        app20.scene_meshes.KNIFE_HINGE_Y,
+                        app20.scene_meshes.KNIFE_HINGE_Z,
+                    ),
+                    app20.math_geo.rot_z(p.switch_angle[bi]),
+                ),
+            )
+            draw_pbr_mesh(prog, r.m_switch_blade, blade_xf, 1.0, 1.0, 1.0, 0.0, hi_b, 0.0, is_shadow)
+        } else if br.kind == app20.circuit.KIND_RESISTOR {
+            // セラミック抵抗ベース + 4 本 IEC カラー帯リング
+            draw_pbr_mesh(prog, r.m_resistor_base, base_xf, 1.0, 1.0, 1.0, 0.0, hi_b, 0.0, is_shadow)
+            if !is_shadow {
+                let digits = resistor_iec_digits(br.value_a)
+                let bx: [f32; 4] = [
+                    app20.scene_meshes.RESISTOR_BAND_X0,
+                    app20.scene_meshes.RESISTOR_BAND_X1,
+                    app20.scene_meshes.RESISTOR_BAND_X2,
+                    app20.scene_meshes.RESISTOR_BAND_X3,
+                ]
+                for k in 0..4 {
+                    let bc = app20.scene_meshes.iec_band_color(digits[k])
+                    let band_xf = app20.math_geo.mul(
+                        base_xf,
+                        app20.math_geo.translate(bx[k], app20.scene_meshes.RESISTOR_BODY_Y, 0.0),
+                    )
+                    push_pbr_inst(mut b_band, prog, band_xf, bc.x, bc.y, bc.z, hi_b * 0.4, false)
+                }
+            }
+        } else if br.kind == app20.circuit.KIND_BULB {
+            // 豆電球ソケット台座 + 黒体放射フィラメント
+            draw_pbr_mesh(prog, r.m_bulb_base, base_xf, 1.0, 1.0, 1.0, 0.0, hi_b, 0.0, is_shadow)
+            draw_pbr_mesh(prog, r.m_bulb_filament, base_xf, 1.0, 1.0, 1.0, 0.0, 0.0, p.bulb_heat[bi], is_shadow)
+        } else if br.kind == app20.circuit.KIND_VSOURCE {
+            // ヴィンテージ乾電池ホルダ（circuit 規約: reversed=false で node_a が正極 (+X) のため +PI 回転）
+            let bat_yaw = if br.reversed { yaw } else { yaw + std.f32.PI }
+            let bat_xf = app20.math_geo.mul(
+                app20.math_geo.translate(mx, 0.0, mz),
+                app20.math_geo.mul(
+                    app20.math_geo.rot_y(bat_yaw),
+                    app20.math_geo.mat4_scale(part_scale, part_scale, part_scale),
+                ),
+            )
+            draw_pbr_mesh(prog, r.m_battery, bat_xf, 1.0, 1.0, 1.0, 0.0, hi_b, 0.0, is_shadow)
+        }
+    }
+
+    // 5. 蓄積した反復パーツバッチを一括 GPU インスタンス描画（uInstMode=0 復帰保証）
+    flush_pbr_batch(mut b_post, prog, is_shadow)
+    flush_pbr_batch(mut b_lug, prog, is_shadow)
+    flush_pbr_batch(mut b_wire, prog, is_shadow)
+    flush_pbr_batch(mut b_lead, prog, is_shadow)
+    if !is_shadow {
+        flush_pbr_batch(mut b_band, prog, false)
+    }
+
+    let tot_draws = b_post.flushed_draws + b_lug.flushed_draws + b_wire.flushed_draws + b_lead.flushed_draws + b_band.flushed_draws
+    let tot_items = b_post.flushed_items + b_lug.flushed_items + b_wire.flushed_items + b_lead.flushed_items + b_band.flushed_items
+    (tot_draws, tot_items)
+}
+
+// --- 透明ガラスパス（豆電球クリアガラス球・アナログ計器ドーム風防） ---
+
+priv fn draw_scene_glass(
+    r: RendererState,
+    c: app20.circuit.Circuit,
+    p: app20.physics.PhysicsState,
+) needs { app20.host.Gl } {
+    if (r.bench_mask & BENCH_NO_GLASS) != 0 || r.prog_overlay == 0 {
+        return
+    }
+    let prog = r.prog_overlay
+    // DEPTH_TEST ON + DEPTH_WRITE OFF + ALPHA BLEND + 両面描画 (1 | 4 = 5)
+    app20.host.Gl.state(5)
+    set_f4(prog, "uColorEnd", 0.0, 0.0, 0.0, 0.0)
+
+    // 常設電圧計 V のドーム風防（uParams.y = 1.0 で計器風防の超高透過モード・キャッシュ行列使用）
+    app20.host.Gl.floats(prog, "uModel", r.cache_vm_xf.m)
+    set_f4(prog, "uColor", 0.96, 0.98, 1.0, 0.014)
+    set_f4(prog, "uParams", 0.0, 1.0, 0.0, 0.0)
+    app20.host.Gl.draw(r.m_meter_glass, 1)
+
+    let m64 = if c.branch_count > app20.circuit.MAX_BRANCHES {
+        app20.circuit.MAX_BRANCHES.to_u64()
+    } else {
+        c.branch_count.to_u64()
+    }
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if br.node_a >= c.node_count || br.node_b >= c.node_count {
+            continue
+        }
+        let route = app20.presets.branch_route(c, bi.to_u32())
+        let mx = route.part_x
+        let mz = route.part_z
+        let yaw = route.part_yaw
+        let seg_len = route.part_seg_len
+
+        if br.kind == app20.circuit.KIND_BULB && br.closed {
+            let part_scale = std.f32.clamp(seg_len / 0.78, 0.58, 0.94)
+            let xf = app20.math_geo.mul(
+                app20.math_geo.translate(mx, 0.0, mz),
+                app20.math_geo.mul(
+                    app20.math_geo.rot_y(yaw),
+                    app20.math_geo.mat4_scale(part_scale, part_scale, part_scale),
+                ),
+            )
+            app20.host.Gl.floats(prog, "uModel", xf.m)
+            set_f4(prog, "uColor", 0.98, 0.96, 0.92, 0.085)
+            set_f4(prog, "uParams", p.bulb_heat[bi], 0.0, 0.0, 0.0)
+            app20.host.Gl.draw(r.m_bulb_glass, 1)
+        } else if br.kind == app20.circuit.KIND_AMMETER && br.closed {
+            let m_cap: f32 = if std.f32.abs(route.dir_x) > 0.5 { 0.74 } else { 0.64 }
+            let m_scale = std.f32.clamp(seg_len / 0.78, 0.56, m_cap)
+            let meter_xf = app20.math_geo.mul(
+                app20.math_geo.translate(mx, 0.0, mz),
+                app20.math_geo.mat4_scale(m_scale, m_scale, m_scale),
+            )
+            app20.host.Gl.floats(prog, "uModel", meter_xf.m)
+            set_f4(prog, "uColor", 0.96, 0.98, 1.0, 0.014)
+            set_f4(prog, "uParams", 0.0, 1.0, 0.0, 0.0)
+            app20.host.Gl.draw(r.m_meter_glass, 1)
+        }
+    }
+}
+
+// --- 3D 電位地形オーバーレイ＆電流/電子スパークル光粒パス（ref2 準拠・直交丸角半透明発光ガラスリボン＆精密ノギス） ---
+
+priv fn draw_overlay_part(
+    prog: u32,
+    mesh: u32,
+    model: app20.math_geo.Mat4,
+    col: app20.math_geo.Vec3,
+    alpha: f32,
+    edge_glow: f32,
+    param_y: f32,
+    pulse: f32,
+    mode: f32,
+) needs { app20.host.Gl } {
+    if mesh == 0 {
+        return
+    }
+    app20.host.Gl.floats(prog, "uModel", model.m)
+    set_f4(prog, "uColor", col.x, col.y, col.z, alpha)
+    set_f4(prog, "uColorEnd", 0.0, 0.0, 0.0, 0.0)
+    set_f4(prog, "uParams", edge_glow, param_y, pulse, mode)
+    app20.host.Gl.draw(mesh, 1)
+}
+
+// 長手／高さグラデーション対応のオーバーレイ描画（抵抗・豆電球 S 字スロープや電池リフト柱用）
+priv fn draw_overlay_grad(
+    prog: u32,
+    mesh: u32,
+    model: app20.math_geo.Mat4,
+    col_start: app20.math_geo.Vec3,
+    col_end: app20.math_geo.Vec3,
+    alpha: f32,
+    edge_glow: f32,
+    param_y: f32,
+    pulse: f32,
+    mode: f32,
+) needs { app20.host.Gl } {
+    if mesh == 0 {
+        return
+    }
+    app20.host.Gl.floats(prog, "uModel", model.m)
+    set_f4(prog, "uColor", col_start.x, col_start.y, col_start.z, alpha)
+    set_f4(prog, "uColorEnd", col_end.x, col_end.y, col_end.z, 1.0)
+    set_f4(prog, "uParams", edge_glow, param_y, pulse, mode)
+    app20.host.Gl.draw(mesh, 1)
+}
+
+// 90° 連続一体角丸ガラスリボンエルボーをオーバーレイインスタンスバッチへ投入する
+priv fn push_ribbon_elbow_inst(
+    prog: u32,
+    mut b_elbow: OvInstBatch,
+    c_in: app20.math_geo.Vec3,
+    ctrl: app20.math_geo.Vec3,
+    c_out: app20.math_geo.Vec3,
+    r: f32,
+    height: f32,
+    col: app20.math_geo.Vec3,
+    alpha: f32,
+) needs { app20.host.Gl } {
+    if b_elbow.mesh == 0 || r <= 1.0e-4 {
+        return
+    }
+    let uin = app20.math_geo.norm_safe(
+        app20.math_geo.v3(ctrl.x - c_in.x, 0.0, ctrl.z - c_in.z),
+        app20.math_geo.v3(1.0, 0.0, 0.0),
+    )
+    let uout = app20.math_geo.norm_safe(
+        app20.math_geo.v3(c_out.x - ctrl.x, 0.0, c_out.z - ctrl.z),
+        app20.math_geo.v3(0.0, 0.0, 1.0),
+    )
+    let cx = c_in.x + uout.x * r
+    let cz = c_in.z + uout.z * r
+
+    let ex0 = app20.math_geo.v3(-uout.x, 0.0, -uout.z)
+    let ez0 = app20.math_geo.v3(uin.x, 0.0, uin.z)
+    let det = -ex0.z * ez0.x + ex0.x * ez0.z
+    let ex = if det >= 0.0 { ex0 } else { ez0 }
+    let ez = if det >= 0.0 { ez0 } else { ex0 }
+
+    let em = app20.math_geo.Mat4 {
+        m: [
+            ex.x * r, 0.0, ex.z * r, 0.0,
+            0.0, height, 0.0, 0.0,
+            ez.x * r, 0.0, ez.z * r, 0.0,
+            cx, ctrl.y, cz, 1.0,
+        ],
+    }
+    push_ov_inst(mut b_elbow, prog, em, col, alpha)
+}
+
+// 90° シームレス一体角丸エルボー付き直交半透明発光ガラスリボンをインスタンスバッチへ投入する
+priv fn push_ortho_ribbon_chain_inst(
+    prog: u32,
+    mut b_ribbon: OvInstBatch,
+    mut b_elbow: OvInstBatch,
+    mut b_elbow_tight: OvInstBatch,
+    pts: [app20.math_geo.Vec3; 4],
+    count: u64,
+    height: f32,
+    width: f32,
+    col: app20.math_geo.Vec3,
+    alpha: f32,
+) needs { app20.host.Gl } {
+    if count < 2 {
+        return
+    }
+    if count == 2 {
+        if app20.math_geo.len(app20.math_geo.sub(pts[1], pts[0])) > 0.004 {
+            let rm = segment_xform(pts[0], pts[1], height, width)
+            push_ov_inst(mut b_ribbon, prog, rm, col, alpha)
+        }
+        return
+    }
+    let prev_anchor = pts[0]
+    for i in 1..(count - 1) {
+        let p_prev = pts[i - 1]
+        let p_cur = pts[i]
+        let p_next = pts[i + 1]
+        let vin = app20.math_geo.sub(p_cur, p_prev)
+        let vout = app20.math_geo.sub(p_next, p_cur)
+        let lin = app20.math_geo.len(vin)
+        let lout = app20.math_geo.len(vout)
+        if lin <= 1.0e-4 || lout <= 1.0e-4 {
+            continue
+        }
+        let uin = app20.math_geo.scale(vin, 1.0 / lin)
+        let uout = app20.math_geo.scale(vout, 1.0 / lout)
+        let r_limit = std.f32.min(lin, lout) * 0.45
+        let use_tight = r_limit < 0.125
+        let r = if use_tight { std.f32.min(0.076, r_limit) } else { 0.125 }
+        let c_in = app20.math_geo.sub(p_cur, app20.math_geo.scale(uin, r))
+        let c_out = app20.math_geo.add(p_cur, app20.math_geo.scale(uout, r))
+
+        if app20.math_geo.len(app20.math_geo.sub(c_in, prev_anchor)) > 0.004 {
+            let rm0 = segment_xform(prev_anchor, c_in, height, width)
+            push_ov_inst(mut b_ribbon, prog, rm0, col, alpha)
+        }
+        if use_tight {
+            push_ribbon_elbow_inst(prog, mut b_elbow_tight, c_in, p_cur, c_out, r, height, col, alpha)
+        } else {
+            push_ribbon_elbow_inst(prog, mut b_elbow, c_in, p_cur, c_out, r, height, col, alpha)
+        }
+        prev_anchor = c_out
+    }
+    if app20.math_geo.len(app20.math_geo.sub(pts[count - 1], prev_anchor)) > 0.004 {
+        let rm_last = segment_xform(prev_anchor, pts[count - 1], height, width)
+        push_ov_inst(mut b_ribbon, prog, rm_last, col, alpha)
+    }
+}
+
+// 負荷（抵抗器・豆電球）上の優雅な一体連続押し出し S 字傾斜ガラスリボン（導入/導出直線＆通常S字スロープをバッチ投入）
+priv fn draw_load_slope_ribbon_batched(
+    prog: u32,
+    mut b_ribbon: OvInstBatch,
+    mut b_slope: OvInstBatch,
+    slope_mesh: u32,
+    p0: app20.math_geo.Vec3,
+    p1: app20.math_geo.Vec3,
+    part_x: f32,
+    part_z: f32,
+    nv_a: f32,
+    nv_b: f32,
+    col_a: app20.math_geo.Vec3,
+    col_b: app20.math_geo.Vec3,
+    use_eq: bool,
+    height: f32,
+    width: f32,
+    alpha: f32,
+    edge_glow: f32,
+) needs { app20.host.Gl } {
+    let dx = p1.x - p0.x
+    let dz = p1.z - p0.z
+    let h_len = std.f32.sqrt(dx * dx + dz * dz)
+    if h_len < 0.01 {
+        return
+    }
+    let ux = dx / h_len
+    let uz = dz / h_len
+
+    let raw_center = (part_x - p0.x) * ux + (part_z - p0.z) * uz
+    let d_center = std.f32.clamp(raw_center, 0.02, std.f32.max(0.02, h_len - 0.02))
+    let max_half = std.f32.min(d_center, h_len - d_center)
+    let slope_half = std.f32.min(std.f32.min(h_len * 0.44, 0.34), max_half)
+    let eff_center = if slope_half < 0.03 { h_len * 0.5 } else { d_center }
+    let eff_half = if slope_half < 0.03 { h_len * 0.5 } else { slope_half }
+
+    let s0 = app20.math_geo.v3(p0.x + ux * (eff_center - eff_half), p0.y, p0.z + uz * (eff_center - eff_half))
+    let s1 = app20.math_geo.v3(p0.x + ux * (eff_center + eff_half), p1.y, p0.z + uz * (eff_center + eff_half))
+
+    // 導入の水平区間（インスタンスバッチへ投入）
+    if app20.math_geo.len(app20.math_geo.sub(s0, p0)) > 0.004 {
+        let m_pre = segment_xform(p0, s0, height, width)
+        push_ov_inst(mut b_ribbon, prog, m_pre, col_a, alpha)
+    }
+
+    // 中央の一体連続押し出し S 字スロープ（通常電位グラデはインスタンシングバッチ、等電位 2 色モードは単体描画）
+    let seg_len = eff_half * 2.0
+    if slope_mesh != 0 && seg_len > 0.004 {
+        let dy = p1.y - p0.y
+        let mid_x = (s0.x + s1.x) * 0.5
+        let mid_y = (s0.y + s1.y) * 0.5
+        let mid_z = (s0.z + s1.z) * 0.5
+        if !use_eq {
+            push_slope_inst(
+                mut b_slope,
+                prog,
+                mid_x,
+                mid_y,
+                mid_z,
+                ux,
+                uz,
+                dy,
+                seg_len,
+                height,
+                width,
+                nv_a,
+                nv_b,
+                alpha,
+            )
+        } else {
+            let slope_m = app20.math_geo.Mat4 {
+                m: [
+                    ux, 0.0, uz, 0.0,
+                    0.0, 1.0, 0.0, 0.0,
+                    -uz, 0.0, ux, 0.0,
+                    mid_x, mid_y, mid_z, 1.0,
+                ],
+            }
+            set_f4(prog, "uSlopeParams", dy, seg_len, height, width)
+            set_f4(prog, "uSlopeColor", nv_a, nv_b, 0.0, 0.0)
+            draw_overlay_grad(prog, slope_mesh, slope_m, col_a, col_b, alpha, edge_glow, 0.0, 0.0, 0.0)
+            set_f4(prog, "uSlopeParams", 0.0, 0.0, 0.0, 0.0)
+            set_f4(prog, "uSlopeColor", 0.0, 0.0, 0.0, 0.0)
+        }
+    }
+
+    // 導出の水平区間（インスタンスバッチへ投入）
+    if app20.math_geo.len(app20.math_geo.sub(p1, s1)) > 0.004 {
+        let m_post = segment_xform(s1, p1, height, width)
+        push_ov_inst(mut b_ribbon, prog, m_post, col_b, alpha)
+    }
+}
+
+// 同一同電位バス上で線分 (x0,z0)->(x1,z1) が他のより長い幹線線分（同長時は若いブランチ番号優先）に完全に含まれるか判定する
+priv fn is_bus_segment_redundant(
+    x0: f32,
+    z0: f32,
+    x1: f32,
+    z1: f32,
+    y: f32,
+    bi: u32,
+    bus_x0: [f32; 48],
+    bus_z0: [f32; 48],
+    bus_x1: [f32; 48],
+    bus_z1: [f32; 48],
+    bus_y: [f32; 48],
+    bus_bi: [u32; 48],
+    bus_cnt: u64,
+) -> bool {
+    let is_vert = std.f32.abs(x1 - x0) < 0.01 && std.f32.abs(z1 - z0) > 0.02
+    let is_horz = std.f32.abs(z1 - z0) < 0.01 && std.f32.abs(x1 - x0) > 0.02
+    if !is_vert && !is_horz {
+        return false
+    }
+    let lo_i = if is_vert { std.f32.min(z0, z1) } else { std.f32.min(x0, x1) }
+    let hi_i = if is_vert { std.f32.max(z0, z1) } else { std.f32.max(x0, x1) }
+    let len_i = hi_i - lo_i
+
+    for k in 0..bus_cnt {
+        if bus_bi[k] == bi || std.f32.abs(bus_y[k] - y) > 0.015 {
+            continue
+        }
+        if is_vert {
+            if std.f32.abs(bus_x1[k] - bus_x0[k]) >= 0.01 || std.f32.abs(bus_x0[k] - x0) >= 0.01 {
+                continue
+            }
+            let lo_k = std.f32.min(bus_z0[k], bus_z1[k])
+            let hi_k = std.f32.max(bus_z0[k], bus_z1[k])
+            let len_k = hi_k - lo_k
+            if lo_k <= lo_i + 0.01 && hi_k >= hi_i - 0.01 {
+                if len_k > len_i + 0.02 || (len_k >= len_i - 0.02 && bus_bi[k] < bi) {
+                    return true
+                }
+            }
+        } else {
+            if std.f32.abs(bus_z1[k] - bus_z0[k]) >= 0.01 || std.f32.abs(bus_z0[k] - z0) >= 0.01 {
+                continue
+            }
+            let lo_k = std.f32.min(bus_x0[k], bus_x1[k])
+            let hi_k = std.f32.max(bus_x0[k], bus_x1[k])
+            let len_k = hi_k - lo_k
+            if lo_k <= lo_i + 0.01 && hi_k >= hi_i - 0.01 {
+                if len_k > len_i + 0.02 || (len_k >= len_i - 0.02 && bus_bi[k] < bi) {
+                    return true
+                }
+            }
+        }
+    }
+    false
+}
+
+// 90° 丸角フィレット（draw_ortho_wire_chain / draw_ortho_ribbon_chain と完全同一の二次ベジェ曲線）上で (x, z) を厳密サンプリングする
+priv fn sample_filleted_route_xz(
+    route: app20.presets.BranchRoute,
+    corner_r: f32,
+    t_raw: f32,
+) -> (f32, f32) {
+    let t = std.f32.clamp(t_raw, 0.0, 1.0)
+    let cnt = route.pt_count.to_u64()
+    if cnt < 2 || route.total_len <= 1.0e-5 {
+        return (route.px[0], route.pz[0])
+    }
+    if cnt == 2 {
+        return (
+            route.px[0] + (route.px[1] - route.px[0]) * t,
+            route.pz[0] + (route.pz[1] - route.pz[0]) * t,
+        )
+    }
+    // ポリラインを「直線部 + コーナー二次ベジェ部」の小セグメント列（最大 18 点）へ展開して実弧長で補間
+    let sx: [f32; 20] = [0.0; 20]
+    let sz: [f32; 20] = [0.0; 20]
+    let scnt: u64 = 0
+    sx[scnt] = route.px[0]
+    sz[scnt] = route.pz[0]
+    scnt += 1
+
+    for i in 1..(cnt - 1) {
+        let px0 = route.px[i - 1]
+        let pz0 = route.pz[i - 1]
+        let px1 = route.px[i]
+        let pz1 = route.pz[i]
+        let px2 = route.px[i + 1]
+        let pz2 = route.pz[i + 1]
+        let vix = px1 - px0
+        let viz = pz1 - pz0
+        let vox = px2 - px1
+        let voz = pz2 - pz1
+        let lin = std.f32.sqrt(vix * vix + viz * viz)
+        let lout = std.f32.sqrt(vox * vox + voz * voz)
+        if lin <= 1.0e-4 || lout <= 1.0e-4 {
+            continue
+        }
+        let uix = vix / lin
+        let uiz = viz / lin
+        let uox = vox / lout
+        let uoz = voz / lout
+        let r = std.f32.min(corner_r, std.f32.min(lin, lout) * 0.42)
+        let cin_x = px1 - uix * r
+        let cin_z = pz1 - uiz * r
+        let cout_x = px1 + uox * r
+        let cout_z = pz1 + uoz * r
+
+        if scnt < 19 {
+            sx[scnt] = cin_x
+            sz[scnt] = cin_z
+            scnt += 1
+        }
+        // 二次ベジェ 4 分割でコーナー丸角と厳密一致
+        for k in 1..=4 {
+            if scnt >= 19 { break }
+            let u = k.to_f32() / 4.0
+            let omu = 1.0 - u
+            sx[scnt] = omu * omu * cin_x + 2.0 * omu * u * px1 + u * u * cout_x
+            sz[scnt] = omu * omu * cin_z + 2.0 * omu * u * pz1 + u * u * cout_z
+            scnt += 1
+        }
+    }
+    if scnt < 20 {
+        sx[scnt] = route.px[cnt - 1]
+        sz[scnt] = route.pz[cnt - 1]
+        scnt += 1
+    }
+
+    let total: f32 = 0.0
+    for j in 0..(scnt - 1) {
+        let ddx = sx[j + 1] - sx[j]
+        let ddz = sz[j + 1] - sz[j]
+        total += std.f32.sqrt(ddx * ddx + ddz * ddz)
+    }
+    if total <= 1.0e-5 {
+        return (sx[0], sz[0])
+    }
+    let target = t * total
+    let acc: f32 = 0.0
+    for j in 0..(scnt - 1) {
+        let ddx = sx[j + 1] - sx[j]
+        let ddz = sz[j + 1] - sz[j]
+        let slen = std.f32.sqrt(ddx * ddx + ddz * ddz)
+        if acc + slen >= target || j + 2 == scnt {
+            let lt = if slen > 1.0e-5 { std.f32.clamp((target - acc) / slen, 0.0, 1.0) } else { 0.0 }
+            return (sx[j] + ddx * lt, sz[j] + ddz * lt)
+        }
+        acc += slen
+    }
+    (sx[scnt - 1], sz[scnt - 1])
+}
+
+// ノギス 1 点の部品・豆電球視線・計器・電池・抵抗・リボン干渉コストを厳密評価する（check_ribbons: 本体のみリボン線分回避）
+priv fn caliper_sample_penalty(
+    c: app20.circuit.Circuit,
+    vm_pos: (f32, f32),
+    px: f32,
+    pz: f32,
+    check_ribbons: bool,
+) -> f32 {
+    let pen: f32 = 0.0
+    if std.f32.abs(px) > 1.98 {
+        pen += (std.f32.abs(px) - 1.98) * 140.0
+    }
+    if std.f32.abs(pz) > 1.20 {
+        pen += (std.f32.abs(pz) - 1.20) * 140.0
+    }
+    // 四隅 L 字真鍮金具の上を避ける（余裕を持ってクリアに回避）
+    if std.f32.abs(px) > 1.62 && std.f32.abs(pz) > 0.82 {
+        pen += 130.0
+    }
+
+    // 常設電圧計 V との重なり回避
+    let dvx = px - vm_pos.0
+    let dvz = pz - vm_pos.1
+    let dv = std.f32.sqrt(dvx * dvx + dvz * dvz)
+    if dv < 0.56 {
+        pen += (0.56 - dv) * 240.0 + 35.0
+    }
+
+    // 全ノード端子ポストの直上＆直前回避
+    let n64 = if c.node_count > app20.circuit.MAX_NODES {
+        app20.circuit.MAX_NODES.to_u64()
+    } else {
+        c.node_count.to_u64()
+    }
+    for ni in 0..n64 {
+        let nd = c.nodes[ni]
+        let dx = px - nd.x
+        let dz = pz - nd.z
+        let dn = std.f32.sqrt(dx * dx + dz * dz)
+        if dn < 0.34 {
+            pen += (0.34 - dn) * 140.0 + 18.0
+        }
+    }
+
+    // 全部品バウンディングボックス＋豆電球・計器視線コーン＋負荷スロープ／全リボン交差回避
+    let m64 = if c.branch_count > app20.circuit.MAX_BRANCHES {
+        app20.circuit.MAX_BRANCHES.to_u64()
+    } else {
+        c.branch_count.to_u64()
+    }
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if br.node_a >= c.node_count || br.node_b >= c.node_count {
+            continue
+        }
+        let rt = app20.presets.branch_route(c, bi.to_u32())
+        let is_plain_wire = br.kind == app20.circuit.KIND_WIRE && br.closed && !br.has_switch
+
+        // 部品本体クリアランス（豆電球・計器・電池は大きく確実に回避）
+        if !is_plain_wire {
+            let dbx = px - rt.part_x
+            let dbz = pz - rt.part_z
+            let db = std.f32.sqrt(dbx * dbx + dbz * dbz)
+            if br.kind == app20.circuit.KIND_BULB {
+                if db < 0.66 {
+                    pen += (0.66 - db) * 290.0 + 75.0
+                }
+                // 手前俯瞰カメラから豆電球ガラス球の奥・直前に重なる視線コーンを明示回避
+                if std.f32.abs(dbx) < 0.40 && dbz < 0.24 && dbz > -0.82 {
+                    pen += 190.0
+                }
+            } else if br.kind == app20.circuit.KIND_AMMETER {
+                if db < 0.62 {
+                    pen += (0.62 - db) * 265.0 + 55.0
+                }
+                // 電流計・検流計の手前〜直後の視線重なりも回避（Preset 4/5 の文字盤遮蔽ゼロ）
+                if std.f32.abs(dbx) < 0.34 && dbz > -0.25 && dbz < 0.68 {
+                    pen += 135.0
+                }
+            } else if br.kind == app20.circuit.KIND_VSOURCE {
+                if db < 0.60 {
+                    pen += (0.60 - db) * 240.0 + 48.0
+                }
+            } else {
+                if db < 0.52 {
+                    pen += (0.52 - db) * 190.0 + 30.0
+                }
+            }
+        }
+
+        // アクティブブランチのリボン＆負荷スロープ線分との過度な交差を回避（主尺本体＋中間で厳格チェック）
+        if check_ribbons && br.closed && br.kind != app20.circuit.KIND_OPEN {
+            let seg_cnt = if rt.pt_count > 1 { (rt.pt_count - 1).to_u64() } else { 0 }
+            let is_load = br.kind == app20.circuit.KIND_RESISTOR || br.kind == app20.circuit.KIND_BULB
+            for si in 0..seg_cnt {
+                let is_slope_seg = is_load && si == rt.part_seg.to_u64()
+                let clear_r: f32 = if is_slope_seg { 0.36 } else { 0.31 }
+                let weight: f32 = if is_slope_seg { 180.0 } else { 130.0 }
+                let sd = point_to_seg_dist_2d(
+                    px,
+                    pz,
+                    rt.px[si],
+                    rt.pz[si],
+                    rt.px[si + 1],
+                    rt.pz[si + 1],
+                )
+                if sd < clear_r {
+                    pen += (clear_r - sd) * weight + 14.0
+                }
+            }
+        }
+    }
+    pen
+}
+
+// キャリパー（ノギス）の部品・豆電球・計器・スロープ・リボン非重複＆見やすい最適配置座標 (cx, cz) を既知の電圧計位置で選ぶ
+priv fn caliper_pos_for_with_vm(
+    c: app20.circuit.Circuit,
+    np: app20.circuit.NodeDef,
+    nn: app20.circuit.NodeDef,
+    vm_pos: (f32, f32),
+) -> (f32, f32) {
+    let mx = (np.x + nn.x) * 0.5
+    let mz = (np.z + nn.z) * 0.5
+    let hi_x = std.f32.max(np.x, nn.x)
+    let lo_x = std.f32.min(np.x, nn.x)
+    let hi_z = std.f32.max(np.z, nn.z)
+    let lo_z = std.f32.min(np.z, nn.z)
+
+    // 全ノードの外接矩形を算出し、回路ループ内部に立つのを抑えて外周クリア空間（特に Preset 7 右外周）を優先する
+    let n64 = if c.node_count > app20.circuit.MAX_NODES {
+        app20.circuit.MAX_NODES.to_u64()
+    } else {
+        c.node_count.to_u64()
+    }
+    let min_nx: f32 = 10.0
+    let max_nx: f32 = -10.0
+    let min_nz: f32 = 10.0
+    let max_nz: f32 = -10.0
+    for ni in 0..n64 {
+        let nd = c.nodes[ni]
+        if nd.x < min_nx { min_nx = nd.x }
+        if nd.x > max_nx { max_nx = nd.x }
+        if nd.z < min_nz { min_nz = nd.z }
+        if nd.z > max_nz { max_nz = nd.z }
+    }
+
+    // 測定区間近傍 + ボード内黄金クリアアンカーの 20 候補から本体＆左ジョー先端まで完全クリアな位置を選択
+    let cx_cand: [f32; 20] = [
+        std.f32.clamp(hi_x + 0.48, -1.92, 1.92),
+        std.f32.clamp(hi_x + 0.46, -1.92, 1.92),
+        std.f32.clamp(hi_x + 0.40, -1.92, 1.92),
+        std.f32.clamp(mx + 0.52, -1.92, 1.92),
+        std.f32.clamp(mx - 0.52, -1.92, 1.92),
+        std.f32.clamp(lo_x - 0.40, -1.92, 1.92),
+        std.f32.clamp(mx, -1.92, 1.92),
+        std.f32.clamp(mx, -1.92, 1.92),
+        1.92,
+        1.92,
+        1.78,
+        1.64,
+        1.14,
+        -0.56,
+        -0.86,
+        -1.08,
+        -0.96,
+        -0.18,
+        0.86,
+        -0.54,
+    ]
+    let cz_cand: [f32; 20] = [
+        std.f32.clamp(mz - 0.36, -1.14, 1.14),
+        std.f32.clamp(mz - 0.14, -1.14, 1.14),
+        std.f32.clamp(mz + 0.24, -1.14, 1.14),
+        std.f32.clamp(mz - 0.34, -1.14, 1.14),
+        std.f32.clamp(mz + 0.38, -1.14, 1.14),
+        std.f32.clamp(mz + 0.18, -1.14, 1.14),
+        std.f32.clamp(lo_z - 0.38, -1.14, 1.14),
+        std.f32.clamp(hi_z + 0.46, -1.14, 1.16),
+        -0.58,
+        -0.44,
+        -0.56,
+        -0.78,
+        0.84,
+        0.04,
+        0.06,
+        -0.24,
+        0.46,
+        0.34,
+        -0.30,
+        0.26,
+    ]
+
+    let best_i: u64 = 0
+    let best_cost: f32 = 1.0e9
+    for ci in 0..20 {
+        let x = cx_cand[ci]
+        let z = cz_cand[ci]
+        let dxm = x - mx
+        let dzm = z - mz
+        // 本体(主尺バー)＋中間は部品＆リボン完全回避、左ジョー先端は部品本体(豆電球・計器等)の衝突を厳格回避
+        let pen_body = caliper_sample_penalty(c, vm_pos, x, z, true)
+        let pen_mid = caliper_sample_penalty(c, vm_pos, x - 0.10, z, true)
+        let pen_tip = caliper_sample_penalty(c, vm_pos, x - 0.20, z, false)
+        let dist_cost = std.f32.sqrt(dxm * dxm + dzm * dzm) * 0.40
+        // 回路ループ内部の閉空間より、木台右外周・奥外周のクリア空間へ配置することを強く優遇
+        let inside_loop = x > min_nx + 0.14 && x < max_nx - 0.14 && z > min_nz + 0.14 && z < max_nz - 0.14
+        let inside_pen: f32 = if inside_loop { 1.65 } else { 0.0 }
+        // 模範画像 2 のように測定区間の右側外側へ抜けられる場合は視界が開けるため優遇
+        let right_bonus: f32 = if x > hi_x + 0.20 { -0.85 } else if x > mx { -0.14 } else { 0.0 }
+        let cost = dist_cost + inside_pen + right_bonus + pen_body + pen_mid * 0.55 + pen_tip * 0.75
+        if cost < best_cost {
+            best_cost = cost
+            best_i = ci
+        }
+    }
+    (cx_cand[best_i], cz_cand[best_i])
+}
+
+priv fn caliper_pos_for(
+    c: app20.circuit.Circuit,
+    np: app20.circuit.NodeDef,
+    nn: app20.circuit.NodeDef,
+) -> (f32, f32) {
+    caliper_pos_for_with_vm(c, np, nn, voltmeter_pos_for(c))
+}
+
+// 3D ガイドリング・赤点滅エラーリング・ホバーフォーカスリングのインスタンス投入ヘルパー（y ≈ 0.015 のボード上面）
+priv fn push_floor_ring_inst(
+    prog: u32,
+    mut b_ring: OvInstBatch,
+    x: f32,
+    y: f32,
+    z: f32,
+    diam: f32,
+    col: app20.math_geo.Vec3,
+    alpha: f32,
+) needs { app20.host.Gl } {
+    if b_ring.mesh == 0 || diam <= 1.0e-4 {
+        return
+    }
+    let m = app20.math_geo.mul(
+        app20.math_geo.translate(x, y, z),
+        app20.math_geo.mat4_scale(diam, 0.004, diam),
+    )
+    push_ov_inst(mut b_ring, prog, m, col, alpha)
+}
+
+// ブランチ部品のボード上面リング直径を算出する
+priv fn branch_ring_diam(c: app20.circuit.Circuit, bi: u32) -> f32 {
+    let br = c.branches[bi.to_u64()]
+    let route = app20.presets.branch_route(c, bi)
+    let part_scale = std.f32.clamp(route.part_seg_len / 0.78, 0.58, 0.94)
+    let is_switch = br.kind == app20.circuit.KIND_OPEN || !br.closed || (br.kind == app20.circuit.KIND_WIRE && br.has_switch)
+    if !is_switch && br.kind == app20.circuit.KIND_WIRE {
+        return 0.34
+    }
+    if !is_switch && br.kind == app20.circuit.KIND_VSOURCE {
+        return std.f32.clamp(0.76 * part_scale, 0.52, 0.74)
+    }
+    if !is_switch && br.kind == app20.circuit.KIND_AMMETER {
+        let m_cap: f32 = if std.f32.abs(route.dir_x) > 0.5 { 0.74 } else { 0.64 }
+        let m_scale = std.f32.clamp(route.part_seg_len / 0.78, 0.56, m_cap)
+        return std.f32.clamp(0.86 * m_scale, 0.48, 0.66)
+    }
+    std.f32.clamp(0.64 * part_scale, 0.44, 0.60)
+}
+
+// エラー原因ループの導線沿い細い赤オーラをインスタンスバッチへ投入（幅 0.056 に厳密一致する半径 r=0.062 の一体エルボーで角太りゼロ）
+priv fn push_error_wire_aura_inst(
+    prog: u32,
+    mut b_ribbon: OvInstBatch,
+    mut b_elbow: OvInstBatch,
+    pts: [app20.math_geo.Vec3; 4],
+    count: u64,
+    col: app20.math_geo.Vec3,
+    alpha: f32,
+) needs { app20.host.Gl } {
+    if count < 2 {
+        return
+    }
+    let height: f32 = 0.014
+    let width: f32 = 0.056
+    if count == 2 {
+        if app20.math_geo.len(app20.math_geo.sub(pts[1], pts[0])) > 0.004 {
+            let rm = segment_xform(pts[0], pts[1], height, width)
+            push_ov_inst(mut b_ribbon, prog, rm, col, alpha)
+        }
+        return
+    }
+    let prev_anchor = pts[0]
+    for i in 1..(count - 1) {
+        let p_prev = pts[i - 1]
+        let p_cur = pts[i]
+        let p_next = pts[i + 1]
+        let vin = app20.math_geo.sub(p_cur, p_prev)
+        let vout = app20.math_geo.sub(p_next, p_cur)
+        let lin = app20.math_geo.len(vin)
+        let lout = app20.math_geo.len(vout)
+        if lin <= 1.0e-4 || lout <= 1.0e-4 {
+            continue
+        }
+        let uin = app20.math_geo.scale(vin, 1.0 / lin)
+        let uout = app20.math_geo.scale(vout, 1.0 / lout)
+        let r = std.f32.min(0.062, std.f32.min(lin, lout) * 0.45)
+        let c_in = app20.math_geo.sub(p_cur, app20.math_geo.scale(uin, r))
+        let c_out = app20.math_geo.add(p_cur, app20.math_geo.scale(uout, r))
+        if app20.math_geo.len(app20.math_geo.sub(c_in, prev_anchor)) > 0.004 {
+            let rm0 = segment_xform(prev_anchor, c_in, height, width)
+            push_ov_inst(mut b_ribbon, prog, rm0, col, alpha)
+        }
+        push_ribbon_elbow_inst(prog, mut b_elbow, c_in, p_cur, c_out, r, height, col, alpha)
+        prev_anchor = c_out
+    }
+    if app20.math_geo.len(app20.math_geo.sub(pts[count - 1], prev_anchor)) > 0.004 {
+        let rm_last = segment_xform(prev_anchor, pts[count - 1], height, width)
+        push_ov_inst(mut b_ribbon, prog, rm_last, col, alpha)
+    }
+}
+
+// 自由回路の端点 ID (0..14: グリッド ID, 100..115: 既存ノード ID) をワールド座標 (valid, x, z) へ解決する
+priv fn resolve_build_ep_xz(c: app20.circuit.Circuit, ep: i32) -> (bool, f32, f32) {
+    if ep >= 0 && ep < app20.presets.GRID_COUNT.to_i32() {
+        let gp = app20.presets.grid_id_xz(ep.to_u32())
+        return (true, gp.0, gp.1)
+    }
+    if ep >= 100 {
+        let nid = ep - 100
+        if nid < c.node_count.to_i32() && nid < app20.circuit.MAX_NODES.to_i32() {
+            let nd = c.nodes[nid.to_u64()]
+            return (true, nd.x, nd.z)
+        }
+    }
+    (false, 0.0, 0.0)
+}
+
+priv fn draw_scene_overlay(
+    r: RendererState,
+    c: app20.circuit.Circuit,
+    sol: app20.circuit.CircuitSolution,
+    p: app20.physics.PhysicsState,
+    hovered_branch: i32,
+    hovered_node: i32,
+    guide_branch_mask: u32,
+    guide_node_mask: u32,
+    guide_mode: i32,
+    build_preview_active: bool,
+    build_start_ep: i32,
+    build_hover_ep: i32,
+) -> (u32, u32) needs { app20.host.Gl } {
+    if (r.bench_mask & BENCH_NO_OVERLAY) != 0 || r.prog_overlay == 0 {
+        return (0, 0)
+    }
+    let show_terrain = p.lift_cur > 0.01 && sol.status == app20.circuit.STATUS_OK
+    let show_flow = p.flow_mode != 0 && sol.status == app20.circuit.STATUS_OK
+    let show_error = sol.status != app20.circuit.STATUS_OK && sol.error_branch_mask != 0
+    let show_guide = (guide_mode == 1 || guide_mode == 2) && (guide_branch_mask != 0 || guide_node_mask != 0)
+    let show_hover = hovered_branch >= 0 || hovered_node >= 0
+    if !show_terrain && !show_flow && !show_error && !show_guide && !show_hover && !build_preview_active {
+        return (0, 0)
+    }
+
+    let prog = r.prog_overlay
+    let n64 = if c.node_count > app20.circuit.MAX_NODES {
+        app20.circuit.MAX_NODES.to_u64()
+    } else {
+        c.node_count.to_u64()
+    }
+    let m64 = if c.branch_count > app20.circuit.MAX_BRANCHES {
+        app20.circuit.MAX_BRANCHES.to_u64()
+    } else {
+        c.branch_count.to_u64()
+    }
+
+    let ov_inst_draws: u32 = 0
+    let ov_inst_items: u32 = 0
+
+    // 0. ボード上面インジケータ（赤点滅エラーハイライト・ガイドリング・ホバーフォーカスリングをバッチ描画）
+    if show_error || show_guide || show_hover {
+        let one_u32: u32 = 1
+
+        // 0a. 原因ブランチ赤点滅（導線沿いの細い赤オーラ＋部品周囲の赤パルスリング）
+        if show_error {
+            let err_pulse = 0.52 + 0.48 * std.f32.sin(p.time * 7.5)
+            let err_col = app20.math_geo.v3(0.96, 0.042, 0.032)
+            let aura_alpha = 0.42 + 0.44 * err_pulse
+            let aura_glow = 1.25 + 0.75 * err_pulse
+            let b_err_rib = ov_batch_new(r.m_ribbon, aura_glow, 0.0, 0.0, 0.0, 2.0)
+            let b_err_elb = ov_batch_new(r.m_ribbon_elbow, aura_glow, 2.0, 0.0, 0.0, 2.0)
+            let b_err_ring = ov_batch_new(r.m_ribbon_hub, 1.8, 2.0, err_pulse, 5.0, 2.0)
+            for bi in 0..m64 {
+                let bit = one_u32 << bi.to_u32()
+                if (sol.error_branch_mask & bit) == 0 {
+                    continue
+                }
+                let br = c.branches[bi]
+                if br.node_a >= c.node_count || br.node_b >= c.node_count {
+                    continue
+                }
+                let route = app20.presets.branch_route(c, bi.to_u32())
+                let pt_cnt = route.pt_count.to_u64()
+                if pt_cnt >= 2 {
+                    let epts: [app20.math_geo.Vec3; 4] = [app20.math_geo.v3_zero(); 4]
+                    for pi in 0..pt_cnt {
+                        epts[pi] = app20.math_geo.v3(route.px[pi], 0.017, route.pz[pi])
+                    }
+                    push_error_wire_aura_inst(prog, mut b_err_rib, mut b_err_elb, epts, pt_cnt, err_col, aura_alpha)
+                }
+                let is_fixed_wire = br.kind == app20.circuit.KIND_WIRE && br.closed && !br.has_switch && !br.editable
+                if !is_fixed_wire {
+                    let diam = branch_ring_diam(c, bi.to_u32())
+                    push_floor_ring_inst(prog, mut b_err_ring, route.part_x, 0.015, route.part_z, diam, err_col, 0.90)
+                }
+            }
+            app20.host.Gl.state(5)
+            flush_ov_batch(mut b_err_rib, prog)
+            flush_ov_batch(mut b_err_elb, prog)
+            // ボード上面リングは上面のみ描画のため背面カリング (1|4|16=21) でオーバードロー半減
+            app20.host.Gl.state(21)
+            flush_ov_batch(mut b_err_ring, prog)
+            ov_inst_draws = ov_inst_draws + b_err_rib.flushed_draws + b_err_elb.flushed_draws + b_err_ring.flushed_draws
+            ov_inst_items = ov_inst_items + b_err_rib.flushed_items + b_err_elb.flushed_items + b_err_ring.flushed_items
+        }
+
+        // 0b. ガイドリング（1=OPERATE 金色 / 2=INSPECT シアン・背面カリング 21＋インスタンシング一括描画）
+        if show_guide {
+            app20.host.Gl.state(21)
+            let is_operate = guide_mode == 1
+            let g_col = if is_operate {
+                app20.math_geo.v3(1.00, 0.66, 0.10)
+            } else {
+                app20.math_geo.v3(0.08, 0.68, 1.00)
+            }
+            let g_style: f32 = if is_operate { 0.0 } else { 1.0 }
+            let g_alpha: f32 = if is_operate { 0.88 } else { 0.84 }
+            let b_guide = ov_batch_new(r.m_ribbon_hub, 1.8, g_style, 0.55, 5.0, 2.0)
+
+            if guide_branch_mask != 0 {
+                for bi in 0..m64 {
+                    let bit = one_u32 << bi.to_u32()
+                    if (guide_branch_mask & bit) != 0 {
+                        let route = app20.presets.branch_route(c, bi.to_u32())
+                        let diam = branch_ring_diam(c, bi.to_u32())
+                        push_floor_ring_inst(prog, mut b_guide, route.part_x, 0.015, route.part_z, diam, g_col, g_alpha)
+                    }
+                }
+            }
+            if guide_node_mask != 0 {
+                for ni in 0..n64 {
+                    let bit = one_u32 << ni.to_u32()
+                    if (guide_node_mask & bit) != 0 {
+                        let nd = c.nodes[ni]
+                        push_floor_ring_inst(prog, mut b_guide, nd.x, 0.015, nd.z, 0.34, g_col, g_alpha)
+                    }
+                }
+            }
+            flush_ov_batch(mut b_guide, prog)
+            ov_inst_draws = ov_inst_draws + b_guide.flushed_draws
+            ov_inst_items = ov_inst_items + b_guide.flushed_items
+        }
+
+        // 0c. ホバー連動フォーカスリング（白金色・背面カリング 21）
+        if show_hover {
+            app20.host.Gl.state(21)
+            let hov_col = app20.math_geo.v3(1.00, 0.93, 0.78)
+            let b_hov = ov_batch_new(r.m_ribbon_hub, 1.8, 3.0, 0.40, 5.0, 2.0)
+            if hovered_branch >= 0 && hovered_branch < c.branch_count.to_i32() {
+                let bi = hovered_branch.to_u32()
+                let route = app20.presets.branch_route(c, bi)
+                let diam = branch_ring_diam(c, bi) * 1.06
+                push_floor_ring_inst(prog, mut b_hov, route.part_x, 0.016, route.part_z, diam, hov_col, 0.82)
+            }
+            if hovered_node >= 0 && hovered_node < c.node_count.to_i32() {
+                let nd = c.nodes[hovered_node.to_u64()]
+                push_floor_ring_inst(prog, mut b_hov, nd.x, 0.016, nd.z, 0.36, hov_col, 0.82)
+            }
+            flush_ov_batch(mut b_hov, prog)
+            ov_inst_draws = ov_inst_draws + b_hov.flushed_draws
+            ov_inst_items = ov_inst_items + b_hov.flushed_items
+        }
+    }
+
+    // 0d. 自由回路 5x3 グリッドガイド (15 点)＆仮配線プレビュー描画（build_preview_active 時のみ）
+    if build_preview_active {
+        app20.host.Gl.state(21)
+        let b_grid_idle = ov_batch_new(r.m_ribbon_hub, 1.35, 3.0, 0.25, 5.0, 2.0)
+        let b_grid_hov = ov_batch_new(r.m_ribbon_hub, 1.95, 0.0, 0.72, 5.0, 2.0)
+        let b_grid_start = ov_batch_new(r.m_ribbon_hub, 2.15, 1.0, 0.85, 5.0, 2.0)
+
+        let col_idle_free = app20.math_geo.v3(0.86, 0.91, 0.98)
+        let col_idle_used = app20.math_geo.v3(0.96, 0.84, 0.58)
+        let col_hov_gold = app20.math_geo.v3(1.00, 0.74, 0.14)
+        let col_start_cyan = app20.math_geo.v3(0.14, 0.82, 1.00)
+
+        for gid in 0..app20.presets.GRID_COUNT.to_u64() {
+            let gid_i = gid.to_i32()
+            let gp = app20.presets.grid_id_xz(gid.to_u32())
+            if gid_i == build_start_ep {
+                push_floor_ring_inst(prog, mut b_grid_start, gp.0, 0.017, gp.1, 0.36, col_start_cyan, 0.94)
+            } else if gid_i == build_hover_ep {
+                push_floor_ring_inst(prog, mut b_grid_hov, gp.0, 0.017, gp.1, 0.34, col_hov_gold, 0.92)
+            } else {
+                let has_node = app20.circuit.find_near_node(c, gp.0, gp.1, app20.presets.GRID_REUSE_DIST2) >= 0
+                if has_node {
+                    push_floor_ring_inst(prog, mut b_grid_idle, gp.0, 0.014, gp.1, 0.24, col_idle_used, 0.48)
+                } else {
+                    push_floor_ring_inst(prog, mut b_grid_idle, gp.0, 0.014, gp.1, 0.17, col_idle_free, 0.42)
+                }
+            }
+        }
+
+        // プリセット改造時の非グリッド既存ノードが始点・ホバー点に指定された場合もリング描画
+        if build_start_ep >= 100 {
+            let sp = resolve_build_ep_xz(c, build_start_ep)
+            if sp.0 {
+                push_floor_ring_inst(prog, mut b_grid_start, sp.1, 0.017, sp.2, 0.36, col_start_cyan, 0.94)
+            }
+        }
+        if build_hover_ep >= 100 && build_hover_ep != build_start_ep {
+            let hp = resolve_build_ep_xz(c, build_hover_ep)
+            if hp.0 {
+                push_floor_ring_inst(prog, mut b_grid_hov, hp.1, 0.017, hp.2, 0.34, col_hov_gold, 0.92)
+            }
+        }
+
+        flush_ov_batch(mut b_grid_idle, prog)
+        flush_ov_batch(mut b_grid_hov, prog)
+        flush_ov_batch(mut b_grid_start, prog)
+        ov_inst_draws = ov_inst_draws + b_grid_idle.flushed_draws + b_grid_hov.flushed_draws + b_grid_start.flushed_draws
+        ov_inst_items = ov_inst_items + b_grid_idle.flushed_items + b_grid_hov.flushed_items + b_grid_start.flushed_items
+
+        // 始点・ホバー点がともに有効かつ異なる点なら直交仮配線プレビュー線を描画
+        if build_start_ep >= 0 && build_hover_ep >= 0 && build_start_ep != build_hover_ep {
+            let sp = resolve_build_ep_xz(c, build_start_ep)
+            let hp = resolve_build_ep_xz(c, build_hover_ep)
+            if sp.0 && hp.0 {
+                let pdx = hp.1 - sp.1
+                let pdz = hp.2 - sp.2
+                if pdx * pdx + pdz * pdz > 0.0025 {
+                    let py: f32 = 0.022
+                    let ppts: [app20.math_geo.Vec3; 4] = [app20.math_geo.v3_zero(); 4]
+                    let pcnt: u64 = 2
+                    ppts[0] = app20.math_geo.v3(sp.1, py, sp.2)
+                    if std.f32.abs(pdx) < 1.0e-3 || std.f32.abs(pdz) < 1.0e-3 {
+                        ppts[1] = app20.math_geo.v3(hp.1, py, hp.2)
+                        pcnt = 2
+                    } else {
+                        if std.f32.abs(pdx) >= std.f32.abs(pdz) {
+                            ppts[1] = app20.math_geo.v3(hp.1, py, sp.2)
+                        } else {
+                            ppts[1] = app20.math_geo.v3(sp.1, py, hp.2)
+                        }
+                        ppts[2] = app20.math_geo.v3(hp.1, py, hp.2)
+                        pcnt = 3
+                    }
+                    let prev_col = app20.math_geo.v3(0.30, 0.84, 1.00)
+                    let b_prev_rib = ov_batch_new(r.m_ribbon, 2.0, 0.0, 0.0, 0.0, 2.0)
+                    let b_prev_elb = ov_batch_new(r.m_ribbon_elbow, 2.0, 2.0, 0.0, 0.0, 2.0)
+                    push_error_wire_aura_inst(prog, mut b_prev_rib, mut b_prev_elb, ppts, pcnt, prev_col, 0.78)
+                    app20.host.Gl.state(5)
+                    flush_ov_batch(mut b_prev_rib, prog)
+                    flush_ov_batch(mut b_prev_elb, prog)
+                    ov_inst_draws = ov_inst_draws + b_prev_rib.flushed_draws + b_prev_elb.flushed_draws
+                    ov_inst_items = ov_inst_items + b_prev_rib.flushed_items + b_prev_elb.flushed_items
+                }
+            }
+        }
+    }
+
+    if !show_terrain && !show_flow {
+        return (ov_inst_draws, ov_inst_items)
+    }
+
+    // MNA 解から全非浮遊ノードの電位範囲・高さ Y_i・正規化電位を厳密算出（投影アンカーと共通関数）
+    let lift_info = compute_node_lift_y(c, sol, p.lift_cur)
+    let node_y = lift_info.0
+    let node_norm = lift_info.1
+    let v_min: f32 = 1.0e9
+    let v_max: f32 = -1.0e9
+    for ni in 0..n64 {
+        if !sol.node_floating[ni] {
+            let v = sol.node_v[ni].to_f32()
+            if v < v_min { v_min = v }
+            if v > v_max { v_max = v }
+        }
+    }
+    if v_min > v_max {
+        v_min = 0.0
+        v_max = 6.0
+    }
+    let v_span: f32 = std.f32.max(v_max - v_min, 1.0)
+    let y_board: f32 = 0.019 + 0.072 * std.f32.clamp(p.lift_cur * 2.8, 0.0, 1.0)
+    let y_range: f32 = 0.80
+
+    let ribbon_h: f32 = 0.036
+    let ribbon_w: f32 = 0.114
+    let corner_r: f32 = 0.125
+
+    // 半透明発光ガラス電位地形（ALPHA BLEND: 1 | 4 = 5）
+    if show_terrain {
+        app20.host.Gl.state(5)
+        let alpha_fade = std.f32.clamp(p.lift_cur * 1.15, 0.0, 1.0)
+
+        // 0. ノードごとのユニーク接続方向数（内積 > 0.95 は同一方向へ集約）とコーナー／直線通過／T 字分岐判定
+        //    - corner_ok: ユニーク 2 方向かつ直交 -> 標準 90° 丸角エルボー（外周四隅＋P2 n3・P3 n6 等）
+        //    - straight_ok: ユニーク 2 方向かつ 180° 直線通過 -> 丸ハブ省略で完全シームレス直線接続
+        //    - tee_ok: ユニーク 3 方向（180° 幹線 2 方向＋直交支線 1 方向）-> 丸ハブ省略＋支線を幹線側面へ half_w ツライチ接合
+        let unique_dirs: [u32; 16] = [0; 16]
+        let d0x: [f32; 16] = [0.0; 16]
+        let d0z: [f32; 16] = [0.0; 16]
+        let d1x: [f32; 16] = [0.0; 16]
+        let d1z: [f32; 16] = [0.0; 16]
+        let d2x: [f32; 16] = [0.0; 16]
+        let d2z: [f32; 16] = [0.0; 16]
+        let seg_min: [f32; 16] = [10.0; 16]
+        let corner_ok: [bool; 16] = [false; 16]
+        let straight_ok: [bool; 16] = [false; 16]
+        let tee_ok: [bool; 16] = [false; 16]
+        let tee_sx: [f32; 16] = [0.0; 16]
+        let tee_sz: [f32; 16] = [0.0; 16]
+
+        for bi in 0..m64 {
+            let br = c.branches[bi]
+            if !br.closed || br.kind == app20.circuit.KIND_OPEN || br.node_a >= c.node_count || br.node_b >= c.node_count {
+                continue
+            }
+            let ia = br.node_a.to_u64()
+            let ib = br.node_b.to_u64()
+            if sol.node_floating[ia] || sol.node_floating[ib] {
+                continue
+            }
+            let route = app20.presets.branch_route(c, bi.to_u32())
+            let cnt = route.pt_count.to_u64()
+            if cnt < 2 { continue }
+
+            // 始点 ia からの出発方向とセグメント長（同一方向は重複カウントしない）
+            let ax = route.px[1] - route.px[0]
+            let az = route.pz[1] - route.pz[0]
+            let al = std.f32.sqrt(ax * ax + az * az)
+            if al > 1.0e-4 {
+                let uax = ax / al
+                let uaz = az / al
+                let dup_a = (unique_dirs[ia] >= 1 && (uax * d0x[ia] + uaz * d0z[ia]) > 0.95)
+                    || (unique_dirs[ia] >= 2 && (uax * d1x[ia] + uaz * d1z[ia]) > 0.95)
+                    || (unique_dirs[ia] >= 3 && (uax * d2x[ia] + uaz * d2z[ia]) > 0.95)
+                if !dup_a {
+                    if unique_dirs[ia] == 0 {
+                        d0x[ia] = uax
+                        d0z[ia] = uaz
+                    } else if unique_dirs[ia] == 1 {
+                        d1x[ia] = uax
+                        d1z[ia] = uaz
+                    } else if unique_dirs[ia] == 2 {
+                        d2x[ia] = uax
+                        d2z[ia] = uaz
+                    }
+                    unique_dirs[ia] += 1
+                }
+                let eff_al = if br.kind == app20.circuit.KIND_VSOURCE { al * 0.5 } else { al }
+                if eff_al < seg_min[ia] { seg_min[ia] = eff_al }
+            }
+
+            // 終点 ib からの出発方向（逆向き）とセグメント長（同一方向は重複カウントしない）
+            let bx = route.px[cnt - 2] - route.px[cnt - 1]
+            let bz = route.pz[cnt - 2] - route.pz[cnt - 1]
+            let bl = std.f32.sqrt(bx * bx + bz * bz)
+            if bl > 1.0e-4 {
+                let ubx = bx / bl
+                let ubz = bz / bl
+                let dup_b = (unique_dirs[ib] >= 1 && (ubx * d0x[ib] + ubz * d0z[ib]) > 0.95)
+                    || (unique_dirs[ib] >= 2 && (ubx * d1x[ib] + ubz * d1z[ib]) > 0.95)
+                    || (unique_dirs[ib] >= 3 && (ubx * d2x[ib] + ubz * d2z[ib]) > 0.95)
+                if !dup_b {
+                    if unique_dirs[ib] == 0 {
+                        d0x[ib] = ubx
+                        d0z[ib] = ubz
+                    } else if unique_dirs[ib] == 1 {
+                        d1x[ib] = ubx
+                        d1z[ib] = ubz
+                    } else if unique_dirs[ib] == 2 {
+                        d2x[ib] = ubx
+                        d2z[ib] = ubz
+                    }
+                    unique_dirs[ib] += 1
+                }
+                let eff_bl = if br.kind == app20.circuit.KIND_VSOURCE { bl * 0.5 } else { bl }
+                if eff_bl < seg_min[ib] { seg_min[ib] = eff_bl }
+            }
+        }
+
+        let half_w = ribbon_w * 0.5
+        for ni in 0..n64 {
+            if sol.node_floating[ni] {
+                continue
+            }
+            if unique_dirs[ni] == 2 {
+                let dot_d = d0x[ni] * d1x[ni] + d0z[ni] * d1z[ni]
+                if seg_min[ni] > 0.30 && std.f32.abs(dot_d) < 0.25 {
+                    corner_ok[ni] = true
+                } else if dot_d < -0.95 {
+                    straight_ok[ni] = true
+                }
+            } else if unique_dirs[ni] == 3 && seg_min[ni] > 0.16 {
+                let dot01 = d0x[ni] * d1x[ni] + d0z[ni] * d1z[ni]
+                let dot02 = d0x[ni] * d2x[ni] + d0z[ni] * d2z[ni]
+                let dot12 = d1x[ni] * d2x[ni] + d1z[ni] * d2z[ni]
+                if dot01 < -0.95 && std.f32.abs(dot02) < 0.25 {
+                    tee_ok[ni] = true
+                    tee_sx[ni] = d2x[ni]
+                    tee_sz[ni] = d2z[ni]
+                } else if dot02 < -0.95 && std.f32.abs(dot01) < 0.25 {
+                    tee_ok[ni] = true
+                    tee_sx[ni] = d1x[ni]
+                    tee_sz[ni] = d1z[ni]
+                } else if dot12 < -0.95 && std.f32.abs(dot01) < 0.25 {
+                    tee_ok[ni] = true
+                    tee_sx[ni] = d0x[ni]
+                    tee_sz[ni] = d0z[ni]
+                }
+            }
+        }
+
+        // 0b. 並列合流バスの重複区間クリップ用に、全アクティブ等電位ブランチ（WIRE / AMMETER）の短縮済み線分を収集
+        let bus_x0: [f32; 48] = [0.0; 48]
+        let bus_z0: [f32; 48] = [0.0; 48]
+        let bus_x1: [f32; 48] = [0.0; 48]
+        let bus_z1: [f32; 48] = [0.0; 48]
+        let bus_y: [f32; 48] = [0.0; 48]
+        let bus_bi: [u32; 48] = [0; 48]
+        let bus_cnt: u64 = 0
+        for bi in 0..m64 {
+            let br = c.branches[bi]
+            if !br.closed || (br.kind != app20.circuit.KIND_WIRE && br.kind != app20.circuit.KIND_AMMETER) {
+                continue
+            }
+            if br.node_a >= c.node_count || br.node_b >= c.node_count {
+                continue
+            }
+            let ia = br.node_a.to_u64()
+            let ib = br.node_b.to_u64()
+            if sol.node_floating[ia] || sol.node_floating[ib] {
+                continue
+            }
+            let route = app20.presets.branch_route(c, bi.to_u32())
+            let pt_cnt = route.pt_count.to_u64()
+            if pt_cnt < 2 { continue }
+            let tx: [f32; 4] = [route.px[0], route.px[1], route.px[2], route.px[3]]
+            let tz: [f32; 4] = [route.pz[0], route.pz[1], route.pz[2], route.pz[3]]
+            if corner_ok[ia] {
+                let sdx = tx[1] - tx[0]
+                let sdz = tz[1] - tz[0]
+                let sl = std.f32.sqrt(sdx * sdx + sdz * sdz)
+                if sl > corner_r * 1.4 {
+                    tx[0] = tx[0] + (sdx / sl) * corner_r
+                    tz[0] = tz[0] + (sdz / sl) * corner_r
+                }
+            } else if tee_ok[ia] {
+                let sdx = tx[1] - tx[0]
+                let sdz = tz[1] - tz[0]
+                let sl = std.f32.sqrt(sdx * sdx + sdz * sdz)
+                if sl > half_w * 2.0 && ((sdx / sl) * tee_sx[ia] + (sdz / sl) * tee_sz[ia]) > 0.95 {
+                    tx[0] = tx[0] + (sdx / sl) * half_w
+                    tz[0] = tz[0] + (sdz / sl) * half_w
+                }
+            }
+            if corner_ok[ib] {
+                let last = pt_cnt - 1
+                let sdx = tx[last - 1] - tx[last]
+                let sdz = tz[last - 1] - tz[last]
+                let sl = std.f32.sqrt(sdx * sdx + sdz * sdz)
+                if sl > corner_r * 1.4 {
+                    tx[last] = tx[last] + (sdx / sl) * corner_r
+                    tz[last] = tz[last] + (sdz / sl) * corner_r
+                }
+            } else if tee_ok[ib] {
+                let last = pt_cnt - 1
+                let sdx = tx[last - 1] - tx[last]
+                let sdz = tz[last - 1] - tz[last]
+                let sl = std.f32.sqrt(sdx * sdx + sdz * sdz)
+                if sl > half_w * 2.0 && ((sdx / sl) * tee_sx[ib] + (sdz / sl) * tee_sz[ib]) > 0.95 {
+                    tx[last] = tx[last] + (sdx / sl) * half_w
+                    tz[last] = tz[last] + (sdz / sl) * half_w
+                }
+            }
+            for si in 0..(pt_cnt - 1) {
+                if bus_cnt < 48 {
+                    bus_x0[bus_cnt] = tx[si]
+                    bus_z0[bus_cnt] = tz[si]
+                    bus_x1[bus_cnt] = tx[si + 1]
+                    bus_z1[bus_cnt] = tz[si + 1]
+                    bus_y[bus_cnt] = node_y[ia]
+                    bus_bi[bus_cnt] = bi.to_u32()
+                    bus_cnt += 1
+                }
+            }
+        }
+
+        // 1. ノード垂直ガイド柱・直線リボン・エルボー・ハブ・S字スロープのオーバーレイ GPU インスタンスバッチ
+        let b_pillar = ov_batch_new(r.m_pillar, 1.4, 1.0, 0.0, 1.0, 2.0)
+        let b_ribbon = ov_batch_new(r.m_ribbon, 2.2, 0.0, 0.0, 0.0, 2.0)
+        let b_elbow = ov_batch_new(r.m_ribbon_elbow, 2.2, 2.0, 0.0, 0.0, 2.0)
+        let b_elbow_tight = ov_batch_new(r.m_ribbon_elbow_tight, 2.2, 2.0, 0.0, 0.0, 2.0)
+        let b_hub = ov_batch_new(r.m_ribbon_hub, 2.1, 1.0, 0.0, 0.0, 2.0)
+        let b_slope = ov_batch_new(r.m_ribbon_slope, 2.3, 0.0, 0.0, 0.0, 3.0)
+
+        let y_guide_start: f32 = 0.056
+        for ni in 0..n64 {
+            if sol.node_floating[ni] {
+                continue
+            }
+            let nd = c.nodes[ni]
+            let col = if p.eq_color_on != 0 {
+                eq_group_color(sol.node_eq_group[ni])
+            } else {
+                potential_color(node_norm[ni])
+            }
+            let h = node_y[ni] - y_guide_start
+            if h > 0.015 {
+                let g_fade = std.f32.clamp((h - 0.015) / 0.10, 0.0, 1.0)
+                let pm = app20.math_geo.mul(
+                    app20.math_geo.translate(nd.x, y_guide_start, nd.z),
+                    app20.math_geo.mat4_scale(0.022, h, 0.022),
+                )
+                push_ov_inst(mut b_pillar, prog, pm, col, 0.55 * alpha_fade * g_fade)
+            }
+
+            if corner_ok[ni] {
+                let c_in = app20.math_geo.v3(nd.x + d0x[ni] * corner_r, node_y[ni], nd.z + d0z[ni] * corner_r)
+                let ctrl = app20.math_geo.v3(nd.x, node_y[ni], nd.z)
+                let c_out = app20.math_geo.v3(nd.x + d1x[ni] * corner_r, node_y[ni], nd.z + d1z[ni] * corner_r)
+                push_ribbon_elbow_inst(prog, mut b_elbow, c_in, ctrl, c_out, corner_r, ribbon_h, col, 0.92 * alpha_fade)
+            } else if !straight_ok[ni] && !tee_ok[ni] {
+                let hm = app20.math_geo.mul(
+                    app20.math_geo.translate(nd.x, node_y[ni], nd.z),
+                    app20.math_geo.mat4_scale(ribbon_w, ribbon_h, ribbon_w),
+                )
+                push_ov_inst(mut b_hub, prog, hm, col, 0.90 * alpha_fade)
+            }
+        }
+
+        // 閉じた立体ノード垂直ガイド柱は背面カリング (1|4|16=21) でオーバードロー半減＆一括フラッシュ
+        app20.host.Gl.state(21)
+        flush_ov_batch(mut b_pillar, prog)
+        app20.host.Gl.state(5)
+
+        // 2. 各ブランチの直交丸角ガラスリボン・S 字グラデーション傾斜スロープ・平型電池発光リフト柱
+        for bi in 0..m64 {
+            let br = c.branches[bi]
+            if !br.closed || br.kind == app20.circuit.KIND_OPEN || br.node_a >= c.node_count || br.node_b >= c.node_count {
+                continue
+            }
+            let ia = br.node_a.to_u64()
+            let ib = br.node_b.to_u64()
+            if sol.node_floating[ia] || sol.node_floating[ib] {
+                continue
+            }
+            let route = app20.presets.branch_route(c, bi.to_u32())
+            let pt_cnt = route.pt_count.to_u64()
+            let ps = route.part_seg.to_u64()
+            let ya = node_y[ia]
+            let yb = node_y[ib]
+
+            // ノードが丸角コーナー化されている場合は corner_r、T 字分岐の支線方向は half_w だけ内側へ短縮して二重発光ゼロ接合
+            let rpts_x: [f32; 4] = [route.px[0], route.px[1], route.px[2], route.px[3]]
+            let rpts_z: [f32; 4] = [route.pz[0], route.pz[1], route.pz[2], route.pz[3]]
+            if corner_ok[ia] && pt_cnt >= 2 {
+                let sdx = rpts_x[1] - rpts_x[0]
+                let sdz = rpts_z[1] - rpts_z[0]
+                let sl = std.f32.sqrt(sdx * sdx + sdz * sdz)
+                if sl > corner_r * 1.4 {
+                    rpts_x[0] = rpts_x[0] + (sdx / sl) * corner_r
+                    rpts_z[0] = rpts_z[0] + (sdz / sl) * corner_r
+                }
+            } else if tee_ok[ia] && pt_cnt >= 2 && br.kind != app20.circuit.KIND_VSOURCE {
+                let sdx = rpts_x[1] - rpts_x[0]
+                let sdz = rpts_z[1] - rpts_z[0]
+                let sl = std.f32.sqrt(sdx * sdx + sdz * sdz)
+                if sl > half_w * 2.0 && ((sdx / sl) * tee_sx[ia] + (sdz / sl) * tee_sz[ia]) > 0.95 {
+                    rpts_x[0] = rpts_x[0] + (sdx / sl) * half_w
+                    rpts_z[0] = rpts_z[0] + (sdz / sl) * half_w
+                }
+            }
+            if corner_ok[ib] && pt_cnt >= 2 {
+                let last = pt_cnt - 1
+                let sdx = rpts_x[last - 1] - rpts_x[last]
+                let sdz = rpts_z[last - 1] - rpts_z[last]
+                let sl = std.f32.sqrt(sdx * sdx + sdz * sdz)
+                if sl > corner_r * 1.4 {
+                    rpts_x[last] = rpts_x[last] + (sdx / sl) * corner_r
+                    rpts_z[last] = rpts_z[last] + (sdz / sl) * corner_r
+                }
+            } else if tee_ok[ib] && pt_cnt >= 2 && br.kind != app20.circuit.KIND_VSOURCE {
+                let last = pt_cnt - 1
+                let sdx = rpts_x[last - 1] - rpts_x[last]
+                let sdz = rpts_z[last - 1] - rpts_z[last]
+                let sl = std.f32.sqrt(sdx * sdx + sdz * sdz)
+                if sl > half_w * 2.0 && ((sdx / sl) * tee_sx[ib] + (sdz / sl) * tee_sz[ib]) > 0.95 {
+                    rpts_x[last] = rpts_x[last] + (sdx / sl) * half_w
+                    rpts_z[last] = rpts_z[last] + (sdz / sl) * half_w
+                }
+            }
+
+            if br.kind == app20.circuit.KIND_WIRE || br.kind == app20.circuit.KIND_AMMETER {
+                // 等電位の水平直交半透明ガラスリボン（並列合流バスの重複区間クリップで貫通・二重発光ゼロ）
+                let col = if p.eq_color_on != 0 {
+                    eq_group_color(sol.node_eq_group[ia])
+                } else {
+                    potential_color(node_norm[ia])
+                }
+                let bi_u32 = bi.to_u32()
+                if pt_cnt == 3 {
+                    let seg0_dup = is_bus_segment_redundant(
+                        rpts_x[0], rpts_z[0], rpts_x[1], rpts_z[1], ya, bi_u32,
+                        bus_x0, bus_z0, bus_x1, bus_z1, bus_y, bus_bi, bus_cnt,
+                    )
+                    let seg1_dup = is_bus_segment_redundant(
+                        rpts_x[1], rpts_z[1], rpts_x[2], rpts_z[2], ya, bi_u32,
+                        bus_x0, bus_z0, bus_x1, bus_z1, bus_y, bus_bi, bus_cnt,
+                    )
+                    if seg1_dup && !seg0_dup {
+                        let p0 = app20.math_geo.v3(rpts_x[0], ya, rpts_z[0])
+                        let p1 = app20.math_geo.v3(rpts_x[1], ya, rpts_z[1])
+                        let d01 = app20.math_geo.sub(p1, p0)
+                        let l01 = app20.math_geo.len(d01)
+                        if l01 > half_w + 0.004 {
+                            let u01 = app20.math_geo.scale(d01, 1.0 / l01)
+                            let t_end = app20.math_geo.sub(p1, app20.math_geo.scale(u01, half_w))
+                            let rm = segment_xform(p0, t_end, ribbon_h, ribbon_w)
+                            push_ov_inst(mut b_ribbon, prog, rm, col, 0.92 * alpha_fade)
+                        }
+                    } else if seg0_dup && !seg1_dup {
+                        let p1 = app20.math_geo.v3(rpts_x[1], ya, rpts_z[1])
+                        let p2 = app20.math_geo.v3(rpts_x[2], ya, rpts_z[2])
+                        let d12 = app20.math_geo.sub(p2, p1)
+                        let l12 = app20.math_geo.len(d12)
+                        if l12 > half_w + 0.004 {
+                            let u12 = app20.math_geo.scale(d12, 1.0 / l12)
+                            let t_start = app20.math_geo.add(p1, app20.math_geo.scale(u12, half_w))
+                            let rm = segment_xform(t_start, p2, ribbon_h, ribbon_w)
+                            push_ov_inst(mut b_ribbon, prog, rm, col, 0.92 * alpha_fade)
+                        }
+                    } else if !seg0_dup || !seg1_dup {
+                        let rpts: [app20.math_geo.Vec3; 4] = [app20.math_geo.v3_zero(); 4]
+                        for pi in 0..pt_cnt {
+                            rpts[pi] = app20.math_geo.v3(rpts_x[pi], ya, rpts_z[pi])
+                        }
+                        push_ortho_ribbon_chain_inst(prog, mut b_ribbon, mut b_elbow, mut b_elbow_tight, rpts, pt_cnt, ribbon_h, ribbon_w, col, 0.92 * alpha_fade)
+                    }
+                } else {
+                    let rpts: [app20.math_geo.Vec3; 4] = [app20.math_geo.v3_zero(); 4]
+                    for pi in 0..pt_cnt {
+                        rpts[pi] = app20.math_geo.v3(rpts_x[pi], ya, rpts_z[pi])
+                    }
+                    push_ortho_ribbon_chain_inst(prog, mut b_ribbon, mut b_elbow, mut b_elbow_tight, rpts, pt_cnt, ribbon_h, ribbon_w, col, 0.92 * alpha_fade)
+                }
+            } else if br.kind == app20.circuit.KIND_RESISTOR || br.kind == app20.circuit.KIND_BULB {
+                // 抵抗・豆電球: 幅 ribbon_w = 0.114 統一 + L 字コーナーへ標準エルボー統合 + 一体連続 S 字スロープ
+                let use_eq = p.eq_color_on != 0
+                let col_a = if use_eq { eq_group_color(sol.node_eq_group[ia]) } else { potential_color(node_norm[ia]) }
+                let col_b = if use_eq { eq_group_color(sol.node_eq_group[ib]) } else { potential_color(node_norm[ib]) }
+
+                let p_s0 = app20.math_geo.v3(rpts_x[ps], ya, rpts_z[ps])
+                let p_s1 = app20.math_geo.v3(rpts_x[ps + 1], yb, rpts_z[ps + 1])
+
+                if ps > 0 {
+                    let p_prev = app20.math_geo.v3(rpts_x[ps - 1], ya, rpts_z[ps - 1])
+                    let p_cur = app20.math_geo.v3(rpts_x[ps], ya, rpts_z[ps])
+                    let p_next_h = app20.math_geo.v3(rpts_x[ps + 1], ya, rpts_z[ps + 1])
+                    let vin = app20.math_geo.sub(p_cur, p_prev)
+                    let vout = app20.math_geo.sub(p_next_h, p_cur)
+                    let lin = app20.math_geo.len(vin)
+                    let lout = app20.math_geo.len(vout)
+                    let uin = app20.math_geo.norm_safe(vin, app20.math_geo.v3(1.0, 0.0, 0.0))
+                    let uout = app20.math_geo.norm_safe(vout, app20.math_geo.v3(0.0, 0.0, 1.0))
+                    if lin > 1.0e-4 && lout > 1.0e-4 && app20.math_geo.dot(uin, uout) < 0.95 {
+                        let r_limit = std.f32.min(lin, lout) * 0.45
+                        let use_tight = r_limit < corner_r
+                        let r_in = if use_tight { std.f32.min(0.076, r_limit) } else { corner_r }
+                        let c_in = app20.math_geo.sub(p_cur, app20.math_geo.scale(uin, r_in))
+                        let c_out = app20.math_geo.add(p_cur, app20.math_geo.scale(uout, r_in))
+
+                        let pre_r: [app20.math_geo.Vec3; 4] = [app20.math_geo.v3_zero(); 4]
+                        for pi in 0..ps {
+                            pre_r[pi] = app20.math_geo.v3(rpts_x[pi], ya, rpts_z[pi])
+                        }
+                        pre_r[ps] = c_in
+                        push_ortho_ribbon_chain_inst(prog, mut b_ribbon, mut b_elbow, mut b_elbow_tight, pre_r, ps + 1, ribbon_h, ribbon_w, col_a, 0.92 * alpha_fade)
+                        if use_tight {
+                            push_ribbon_elbow_inst(prog, mut b_elbow_tight, c_in, p_cur, c_out, r_in, ribbon_h, col_a, 0.92 * alpha_fade)
+                        } else {
+                            push_ribbon_elbow_inst(prog, mut b_elbow, c_in, p_cur, c_out, r_in, ribbon_h, col_a, 0.92 * alpha_fade)
+                        }
+                        p_s0 = c_out
+                    } else {
+                        let pre_r: [app20.math_geo.Vec3; 4] = [app20.math_geo.v3_zero(); 4]
+                        for pi in 0..=ps {
+                            pre_r[pi] = app20.math_geo.v3(rpts_x[pi], ya, rpts_z[pi])
+                        }
+                        push_ortho_ribbon_chain_inst(prog, mut b_ribbon, mut b_elbow, mut b_elbow_tight, pre_r, ps + 1, ribbon_h, ribbon_w, col_a, 0.92 * alpha_fade)
+                    }
+                }
+
+                let has_post_elbow = false
+                let post_c_in = app20.math_geo.v3_zero()
+                let post_ctrl = app20.math_geo.v3_zero()
+                let post_c_out = app20.math_geo.v3_zero()
+                let post_r_rad: f32 = corner_r
+                let post_use_tight: bool = false
+                if ps + 2 < pt_cnt {
+                    let p_prev_h = app20.math_geo.v3(p_s0.x, yb, p_s0.z)
+                    let p_cur = app20.math_geo.v3(rpts_x[ps + 1], yb, rpts_z[ps + 1])
+                    let p_next = app20.math_geo.v3(rpts_x[ps + 2], yb, rpts_z[ps + 2])
+                    let vin = app20.math_geo.sub(p_cur, p_prev_h)
+                    let vout = app20.math_geo.sub(p_next, p_cur)
+                    let lin = app20.math_geo.len(vin)
+                    let lout = app20.math_geo.len(vout)
+                    let uin = app20.math_geo.norm_safe(vin, app20.math_geo.v3(1.0, 0.0, 0.0))
+                    let uout = app20.math_geo.norm_safe(vout, app20.math_geo.v3(0.0, 0.0, 1.0))
+                    if lin > 1.0e-4 && lout > 1.0e-4 && app20.math_geo.dot(uin, uout) < 0.95 {
+                        let r_limit = std.f32.min(lin, lout) * 0.45
+                        post_use_tight = r_limit < corner_r
+                        post_r_rad = if post_use_tight { std.f32.min(0.076, r_limit) } else { corner_r }
+                        post_c_in = app20.math_geo.sub(p_cur, app20.math_geo.scale(uin, post_r_rad))
+                        post_ctrl = p_cur
+                        post_c_out = app20.math_geo.add(p_cur, app20.math_geo.scale(uout, post_r_rad))
+                        p_s1 = post_c_in
+                        has_post_elbow = true
+                    }
+                }
+
+                // 部品主セグメント（p_s0 -> p_s1）: 幅 0.114 統一・一体連続押し出し S 字スロープ
+                draw_load_slope_ribbon_batched(
+                    prog,
+                    mut b_ribbon,
+                    mut b_slope,
+                    r.m_ribbon_slope,
+                    p_s0,
+                    p_s1,
+                    route.part_x,
+                    route.part_z,
+                    node_norm[ia],
+                    node_norm[ib],
+                    col_a,
+                    col_b,
+                    use_eq,
+                    ribbon_h,
+                    ribbon_w,
+                    0.94 * alpha_fade,
+                    2.3,
+                )
+
+                if ps + 2 < pt_cnt {
+                    if has_post_elbow {
+                        if post_use_tight {
+                            push_ribbon_elbow_inst(prog, mut b_elbow_tight, post_c_in, post_ctrl, post_c_out, post_r_rad, ribbon_h, col_b, 0.92 * alpha_fade)
+                        } else {
+                            push_ribbon_elbow_inst(prog, mut b_elbow, post_c_in, post_ctrl, post_c_out, post_r_rad, ribbon_h, col_b, 0.92 * alpha_fade)
+                        }
+                        let post_r: [app20.math_geo.Vec3; 4] = [app20.math_geo.v3_zero(); 4]
+                        post_r[0] = post_c_out
+                        let pcnt: u64 = 1
+                        for pi in (ps + 2)..pt_cnt {
+                            post_r[pcnt] = app20.math_geo.v3(rpts_x[pi], yb, rpts_z[pi])
+                            pcnt += 1
+                        }
+                        push_ortho_ribbon_chain_inst(prog, mut b_ribbon, mut b_elbow, mut b_elbow_tight, post_r, pcnt, ribbon_h, ribbon_w, col_b, 0.92 * alpha_fade)
+                    } else {
+                        let post_r: [app20.math_geo.Vec3; 4] = [app20.math_geo.v3_zero(); 4]
+                        let pcnt: u64 = 0
+                        for pi in (ps + 1)..pt_cnt {
+                            post_r[pcnt] = app20.math_geo.v3(rpts_x[pi], yb, rpts_z[pi])
+                            pcnt += 1
+                        }
+                        push_ortho_ribbon_chain_inst(prog, mut b_ribbon, mut b_elbow, mut b_elbow_tight, post_r, pcnt, ribbon_h, ribbon_w, col_b, 0.92 * alpha_fade)
+                    }
+                }
+            } else if br.kind == app20.circuit.KIND_VSOURCE {
+                // 模範画像 2 左側準拠: 電池から高電位リボンへ立ち上がる平型半透明発光リフト柱（光カーテン）
+                let neg_is_b = !br.reversed
+                let pos_x = if neg_is_b { rpts_x[0] } else { rpts_x[pt_cnt - 1] }
+                let pos_z = if neg_is_b { rpts_z[0] } else { rpts_z[pt_cnt - 1] }
+                let neg_x = if neg_is_b { rpts_x[pt_cnt - 1] } else { rpts_x[0] }
+                let neg_z = if neg_is_b { rpts_z[pt_cnt - 1] } else { rpts_z[0] }
+                let y_pos = if neg_is_b { ya } else { yb }
+                let y_neg = if neg_is_b { yb } else { ya }
+                let mx = route.part_x
+                let mz = route.part_z
+
+                let r_int = br.value_b.to_f32()
+                let emf = std.f32.abs(br.value_a.to_f32())
+                let y_top = if r_int > 1.0e-4 {
+                    let emf_dy = (emf / v_span) * y_range * p.lift_cur
+                    std.f32.max(y_pos, y_neg + emf_dy)
+                } else {
+                    std.f32.max(y_pos, y_neg)
+                }
+                let y_bot_ref = std.f32.min(y_pos, y_neg)
+                let y_pil_bot = std.f32.min(y_bot_ref, 0.135 * p.lift_cur + y_board * (1.0 - p.lift_cur))
+                let y_pil_top = y_top - ribbon_h * 0.5
+                let lift_h = std.f32.max(0.02, y_pil_top - y_pil_bot)
+
+                let col_lo = if p.eq_color_on != 0 {
+                    eq_group_color(sol.node_eq_group[if neg_is_b { ib } else { ia }])
+                } else {
+                    potential_color(if neg_is_b { node_norm[ib] } else { node_norm[ia] })
+                }
+                let col_hi = if p.eq_color_on != 0 {
+                    eq_group_color(sol.node_eq_group[if neg_is_b { ia } else { ib }])
+                } else {
+                    potential_color(if neg_is_b { node_norm[ia] } else { node_norm[ib] })
+                }
+
+                let odx = pos_x - mx
+                let odz = pos_z - mz
+                let olen = std.f32.sqrt(odx * odx + odz * odz)
+                let uox = if olen > 1.0e-4 { odx / olen } else { route.dir_x }
+                let uoz = if olen > 1.0e-4 { odz / olen } else { route.dir_z }
+                let idx = mx - neg_x
+                let idz = mz - neg_z
+                let ilen = std.f32.sqrt(idx * idx + idz * idz)
+                let uix = if ilen > 1.0e-4 { idx / ilen } else { route.dir_x }
+                let uiz = if ilen > 1.0e-4 { idz / ilen } else { route.dir_z }
+
+                // 負極側水平ガラスリボンは直線リボンバッチへ投入
+                let in_end = app20.math_geo.v3(mx - uix * (ribbon_h * 0.5), y_neg, mz - uiz * (ribbon_h * 0.5))
+                let in_m = segment_xform(
+                    app20.math_geo.v3(neg_x, y_neg, neg_z),
+                    in_end,
+                    ribbon_h,
+                    ribbon_w,
+                )
+                push_ov_inst(mut b_ribbon, prog, in_m, col_lo, 0.88 * alpha_fade)
+
+                // 平型発光ガラスリフト柱（光カーテン・両面維持）
+                let pil_yaw = route.part_yaw + std.f32.HALF_PI
+                let pil_m = app20.math_geo.mul(
+                    app20.math_geo.translate(mx, y_pil_bot, mz),
+                    app20.math_geo.mul(
+                        app20.math_geo.rot_y(pil_yaw),
+                        app20.math_geo.mat4_scale(ribbon_w, lift_h, ribbon_h),
+                    ),
+                )
+                let curtain_lo = app20.math_geo.lerp(col_hi, app20.math_geo.v3(1.0, 0.65, 0.56), 0.35)
+                draw_overlay_grad(prog, r.m_pillar, pil_m, col_hi, curtain_lo, 0.92 * alpha_fade, 2.2, 0.0, 0.0, 1.0)
+
+                // 正極側出力リボン（内部抵抗低下ありのみグラデーション単体描画、低下なしは直線リボンバッチへ統合）
+                let has_r_drop = r_int > 1.0e-4 && (y_top - y_pos) > 0.015
+                let out_start = app20.math_geo.v3(mx - uox * (ribbon_h * 0.5), y_top, mz - uoz * (ribbon_h * 0.5))
+                let out_m = segment_xform(
+                    out_start,
+                    app20.math_geo.v3(pos_x, y_pos, pos_z),
+                    ribbon_h,
+                    ribbon_w,
+                )
+                if has_r_drop {
+                    let drop_col = app20.math_geo.v3(1.0, 0.22, 0.20)
+                    draw_overlay_grad(prog, r.m_ribbon, out_m, col_hi, drop_col, 0.92 * alpha_fade, 2.2, 0.0, 0.0, 0.0)
+                } else {
+                    push_ov_inst(mut b_ribbon, prog, out_m, col_hi, 0.92 * alpha_fade)
+                }
+            }
+        }
+
+        // 蓄積した半透明ガラスリボン・エルボー・ハブ・S字スロープを一括フラッシュ
+        flush_ov_batch(mut b_ribbon, prog)
+        flush_ov_batch(mut b_elbow, prog)
+        flush_ov_batch(mut b_elbow_tight, prog)
+        flush_ov_batch(mut b_hub, prog)
+        flush_ov_batch(mut b_slope, prog)
+        ov_inst_draws = ov_inst_draws
+            + b_pillar.flushed_draws
+            + b_ribbon.flushed_draws
+            + b_elbow.flushed_draws
+            + b_elbow_tight.flushed_draws
+            + b_hub.flushed_draws
+            + b_slope.flushed_draws
+        ov_inst_items = ov_inst_items
+            + b_pillar.flushed_items
+            + b_ribbon.flushed_items
+            + b_elbow.flushed_items
+            + b_elbow_tight.flushed_items
+            + b_hub.flushed_items
+            + b_slope.flushed_items
+
+        // 3. 模範画像 2 右側準拠: 精密目盛り付き透き通るクリスタルガラス「ノギス（バーニアキャリパー）」
+        if c.probe_pos < c.node_count && c.probe_neg < c.node_count {
+            let ip = c.probe_pos.to_u64()
+            let ineg = c.probe_neg.to_u64()
+            if !sol.node_floating[ip] && !sol.node_floating[ineg] {
+                let np = c.nodes[ip]
+                let nn = c.nodes[ineg]
+                let yp = node_y[ip]
+                let yn = node_y[ineg]
+                let is_zero_dv = std.f32.abs(yp - yn) < 0.03
+                let pos_is_hi = if is_zero_dv {
+                    if std.f32.abs(np.z - nn.z) > 0.02 {
+                        np.z < nn.z
+                    } else {
+                        np.x <= nn.x
+                    }
+                } else {
+                    yp >= yn
+                }
+                let y_lo = std.f32.min(yp, yn)
+                let y_hi = std.f32.max(yp, yn)
+                let p_hi_n = if pos_is_hi { np } else { nn }
+                let p_lo_n = if pos_is_hi { nn } else { np }
+                let y_hi_src = if pos_is_hi { yp } else { yn }
+                let y_lo_src = if pos_is_hi { yn } else { yp }
+
+                // キャッシュ済みノギス最適配置座標を使用（毎フレームの 20 候補×全部品探索を完全スキップ）
+                let cx = if r.cache_cal_valid { r.cache_cal_x } else { caliper_pos_for(c, np, nn).0 }
+                let cz = if r.cache_cal_valid { r.cache_cal_z } else { caliper_pos_for(c, np, nn).1 }
+                let cal_yaw: f32 = -0.14
+                let cal_scale: f32 = 0.74
+                let cal_col = app20.math_geo.v3(1.0, 0.87, 0.58)
+
+                // 閉じたクリスタルプリズム（主尺・上下ジョー）は背面カリング (21) で裏面透けノイズ除去＆オーバードロー半減
+                app20.host.Gl.state(21)
+
+                let y_bar_lo = std.f32.max(0.06, y_lo - (if is_zero_dv { 0.22 } else { 0.16 }))
+                let y_bar_hi = y_hi + (if is_zero_dv { 0.22 } else { 0.14 })
+                let bar_h = std.f32.max(0.32, y_bar_hi - y_bar_lo)
+                let bar_m = app20.math_geo.mul(
+                    app20.math_geo.translate(cx, y_bar_lo, cz),
+                    app20.math_geo.mul(
+                        app20.math_geo.rot_y(cal_yaw),
+                        app20.math_geo.mat4_scale(cal_scale, bar_h, cal_scale),
+                    ),
+                )
+                draw_overlay_part(prog, r.m_caliper, bar_m, cal_col, 0.90 * alpha_fade, 1.9, bar_h, 0.0, 3.0)
+
+                let top_m = app20.math_geo.mul(
+                    app20.math_geo.translate(cx, y_hi, cz),
+                    app20.math_geo.mul(
+                        app20.math_geo.rot_y(cal_yaw),
+                        app20.math_geo.mat4_scale(cal_scale, cal_scale, cal_scale),
+                    ),
+                )
+                draw_overlay_part(prog, r.m_caliper_top, top_m, cal_col, 0.86 * alpha_fade, 1.9, 0.0, 0.0, 4.0)
+
+                let bot_m = app20.math_geo.mul(
+                    app20.math_geo.translate(cx, y_lo, cz),
+                    app20.math_geo.mul(
+                        app20.math_geo.rot_y(cal_yaw),
+                        app20.math_geo.mat4_scale(cal_scale, cal_scale, cal_scale),
+                    ),
+                )
+                draw_overlay_part(prog, r.m_caliper_bot, bot_m, cal_col, 0.86 * alpha_fade, 1.9, 0.0, 0.0, 4.0)
+
+                // 上下 2 本の参照ラインを 1 バッチ（1 DC）へ統合
+                let tip_y_sep: f32 = if is_zero_dv { 0.022 } else { 0.0 }
+                let jaw_tip_hi = app20.math_geo.transform_point(top_m, app20.math_geo.v3(-0.245, tip_y_sep, 0.0))
+                let jaw_tip_lo = app20.math_geo.transform_point(bot_m, app20.math_geo.v3(-0.245, -tip_y_sep, 0.0))
+                let ref_hi = segment_xform(
+                    app20.math_geo.v3(p_hi_n.x, y_hi_src, p_hi_n.z),
+                    jaw_tip_hi,
+                    0.0032,
+                    0.0032,
+                )
+                let ref_lo = segment_xform(
+                    app20.math_geo.v3(p_lo_n.x, y_lo_src, p_lo_n.z),
+                    jaw_tip_lo,
+                    0.0032,
+                    0.0032,
+                )
+                let b_ref = ov_batch_new(r.m_ribbon, 1.4, 0.0, 0.0, 4.0, 2.0)
+                push_ov_inst(mut b_ref, prog, ref_hi, cal_col, 0.30 * alpha_fade)
+                push_ov_inst(mut b_ref, prog, ref_lo, cal_col, 0.30 * alpha_fade)
+                flush_ov_batch(mut b_ref, prog)
+                ov_inst_draws = ov_inst_draws + b_ref.flushed_draws
+                ov_inst_items = ov_inst_items + b_ref.flushed_items
+            }
+        }
+    }
+
+    // 4. 電流／電子スパークル光粒オーブ（ADDITIVE BLEND + 背面カリング: 1 | 8 | 16 = 25・GPU インスタンシング一括描画）
+    let b_orb = orb_batch_new()
+    if show_flow {
+        app20.host.Gl.state(25)
+        let lift_t = std.f32.clamp(p.lift_cur, 0.0, 1.0)
+        let eq_t: f32 = if p.eq_color_on != 0 { 0.45 } else { 0.0 }
+        let vis_t = std.f32.clamp(std.f32.max(lift_t, eq_t), 0.0, 1.0)
+        let orb_col = if p.flow_mode == 2 {
+            app20.math_geo.lerp(
+                app20.math_geo.v3(0.28, 0.78, 0.98),
+                app20.math_geo.v3(0.45, 0.94, 1.00),
+                vis_t,
+            )
+        } else {
+            app20.math_geo.lerp(
+                app20.math_geo.v3(1.00, 0.72, 0.30),
+                app20.math_geo.v3(1.00, 0.94, 0.76),
+                vis_t,
+            )
+        }
+        let orb_alpha = 0.44 + vis_t * 0.50
+        let orb_boost = 0.06 + vis_t * 0.90
+        let active_corner_r: f32 = if lift_t < 0.04 { 0.072 } else { corner_r }
+
+        for bi in 0..m64 {
+            let br = c.branches[bi]
+            if !br.closed || br.kind == app20.circuit.KIND_OPEN || br.node_a >= c.node_count || br.node_b >= c.node_count {
+                continue
+            }
+            let cur = sol.branch_i[bi].to_f32()
+            let abs_i = std.f32.abs(cur)
+            if abs_i <= 1.0e-3 {
+                continue
+            }
+            let ia = br.node_a.to_u64()
+            let ib = br.node_b.to_u64()
+            let route = app20.presets.branch_route(c, bi.to_u32())
+            let tb = app20.presets.route_part_t_bounds(route)
+            let ya = node_y[ia]
+            let yb = node_y[ib]
+
+            let count: u64 = if abs_i > 0.9 {
+                6
+            } else if abs_i > 0.45 {
+                5
+            } else if abs_i > 0.18 {
+                4
+            } else {
+                3
+            }
+            // 模範画像 2 準拠: リボン内で繊細に輝く微小スパークルサイズ
+            let sz_lo = std.f32.clamp(0.015 + abs_i * 0.005, 0.015, 0.022)
+            let sz_hi = std.f32.clamp(0.024 + abs_i * 0.010, 0.024, 0.036)
+            let orb_sz = sz_lo + (sz_hi - sz_lo) * vis_t
+            let ph = p.flow_phase[bi]
+
+            // 部品本体クリアランス（リフター 0% 時に導線が存在しない部品内部・脇への単独浮遊をゼロにする）
+            let part_scale = std.f32.clamp(route.part_seg_len / 0.78, 0.58, 0.94)
+            let is_plain_wire = br.kind == app20.circuit.KIND_WIRE && br.closed && !br.has_switch
+            let skip_rad: f32 = if is_plain_wire {
+                0.0
+            } else if br.kind == app20.circuit.KIND_VSOURCE {
+                app20.scene_meshes.BATTERY_TERM_X * part_scale + 0.035
+            } else if br.kind == app20.circuit.KIND_AMMETER {
+                let m_cap: f32 = if std.f32.abs(route.dir_x) > 0.5 { 0.74 } else { 0.64 }
+                let m_scale = std.f32.clamp(route.part_seg_len / 0.78, 0.56, m_cap)
+                0.38 * m_scale
+            } else {
+                app20.scene_meshes.SLOT_HALF_PITCH * part_scale + 0.025
+            }
+
+            for k in 0..count {
+                let raw_t = ph + (k.to_f32() / count.to_f32())
+                let t = raw_t - std.f32.floor(raw_t)
+                let px: f32 = 0.0
+                let py: f32 = ya
+                let pz: f32 = 0.0
+                let skip_particle = false
+
+                if br.kind == app20.circuit.KIND_VSOURCE && show_terrain {
+                    // 電池ブランチ（リフター上昇時）: 水平導入 -> 平型リフト柱垂直上昇（左右微揺らぎスパークル）-> 水平導出
+                    let na = c.nodes[ia]
+                    let nb = c.nodes[ib]
+                    let neg_is_b = !br.reversed
+                    let y_pil_bot = std.f32.min(std.f32.min(ya, yb), 0.135 * p.lift_cur + y_board * (1.0 - p.lift_cur))
+                    let y_pil_top = std.f32.max(ya, yb)
+                    if t < 0.28 {
+                        let u = t / 0.28
+                        px = na.x + (route.part_x - na.x) * u
+                        pz = na.z + (route.part_z - na.z) * u
+                        py = ya
+                    } else if t <= 0.72 {
+                        let u = (t - 0.28) / 0.44
+                        // リフト柱の横幅内に繊細なオフセットをつけて模範画像 2 の上昇スパークル群を表現
+                        let lat = std.f32.sin(k.to_f32() * 2.3 + p.time * 1.4) * 0.036
+                        let perp_x = -route.dir_z
+                        let perp_z = route.dir_x
+                        px = route.part_x + perp_x * lat
+                        pz = route.part_z + perp_z * lat
+                        py = if neg_is_b {
+                            y_pil_top + (y_pil_bot - y_pil_top) * u
+                        } else {
+                            y_pil_bot + (y_pil_top - y_pil_bot) * u
+                        }
+                    } else {
+                        let u = (t - 0.72) / 0.28
+                        px = route.part_x + (nb.x - route.part_x) * u
+                        pz = route.part_z + (nb.z - route.part_z) * u
+                        py = yb
+                    }
+                } else {
+                    let xz = sample_filleted_route_xz(route, active_corner_r, t)
+                    px = xz.0
+                    pz = xz.1
+
+                    if lift_t < 0.04 && skip_rad > 0.0 {
+                        // リフター 0% 時は実導線が存在する区間のみ厳密表示（部品本体上・乾電池脇の浮遊粒を完全防止）
+                        let dpx = px - route.part_x
+                        let dpz = pz - route.part_z
+                        if std.f32.sqrt(dpx * dpx + dpz * dpz) < skip_rad {
+                            skip_particle = true
+                        }
+                    }
+
+                    if !skip_particle {
+                        if lift_t < 0.04 {
+                            // リフター 0% 時: 実布編み導線の着地・立ち上がりランプ・短区間空中高さに厳密同期
+                            let na = c.nodes[ia]
+                            let nb = c.nodes[ib]
+                            let d_na = std.f32.sqrt((px - na.x) * (px - na.x) + (pz - na.z) * (pz - na.z))
+                            let d_nb = std.f32.sqrt((px - nb.x) * (px - nb.x) + (pz - nb.z) * (pz - nb.z))
+                            let d_end = std.f32.min(d_na, d_nb)
+                            let d_part_edge = if is_plain_wire {
+                                10.0
+                            } else {
+                                let dpx = px - route.part_x
+                                let dpz = pz - route.part_z
+                                std.f32.max(0.0, std.f32.sqrt(dpx * dpx + dpz * dpz) - skip_rad)
+                            }
+                            let d_near = std.f32.min(d_end, d_part_edge)
+                            let free_span = if is_plain_wire {
+                                route.total_len
+                            } else {
+                                std.f32.max(0.0, route.part_seg_len * 0.5 - skip_rad)
+                            }
+                            if !is_plain_wire && route.pt_count == 2 && free_span < 0.26 {
+                                // 端子ポスト〜部品端子間の短区間（木台に着地せず水平に渡る実導線高さ y = 0.072）
+                                py = 0.072
+                            } else if d_near < 0.14 {
+                                let u_r = std.f32.clamp(d_near / 0.14, 0.0, 1.0)
+                                let s_r = u_r * u_r * (3.0 - 2.0 * u_r)
+                                py = 0.068 + (0.019 - 0.068) * s_r
+                            } else {
+                                py = 0.019
+                            }
+                        } else if br.kind == app20.circuit.KIND_WIRE || br.kind == app20.circuit.KIND_AMMETER || !show_terrain {
+                            py = ya
+                        } else if t <= tb.0 {
+                            py = ya
+                        } else if t >= tb.1 {
+                            py = yb
+                        } else {
+                            // 負荷 S 字スロープ曲線と厳密同期した高さ補間
+                            let seg_t = (t - tb.0) / std.f32.max(tb.1 - tb.0, 1.0e-4)
+                            let slope_frac = std.f32.min(0.36, 0.34 / std.f32.max(route.part_seg_len, 0.1))
+                            let t_lo = 0.5 - slope_frac
+                            let t_hi = 0.5 + slope_frac
+                            if seg_t <= t_lo {
+                                py = ya
+                            } else if seg_t >= t_hi {
+                                py = yb
+                            } else {
+                                let u = (seg_t - t_lo) / std.f32.max(t_hi - t_lo, 1.0e-4)
+                                let sy = u * u * (3.0 - 2.0 * u)
+                                py = ya + (yb - ya) * sy
+                            }
+                        }
+                    }
+                }
+
+                if !skip_particle {
+                    push_orb_inst(mut b_orb, prog, r.m_orb, px, py, pz, orb_sz, orb_col, orb_alpha, orb_boost)
+                }
+            }
+        }
+        flush_orb_batch(mut b_orb, prog, r.m_orb, orb_col, orb_alpha, orb_boost)
+    }
+    (ov_inst_draws + b_orb.flushed_draws, ov_inst_items + b_orb.flushed_items)
+}
+
+// --- 1 フレーム完全描画（Shadow -> PBR -> Glass -> Overlay -> Resolve -> Bloom -> Half-Res SSAO -> Composite） ---
+
+pub fn renderer_draw(
+    mut r: RendererState,
+    c: app20.circuit.Circuit,
+    sol: app20.circuit.CircuitSolution,
+    mut p: app20.physics.PhysicsState,
+    selected_branch: i32,
+    selected_node: i32,
+    hovered_branch: i32,
+    hovered_node: i32,
+    guide_branch_mask: u32,
+    guide_node_mask: u32,
+    guide_mode: i32,
+    build_preview_active: bool,
+    build_start_ep: i32,
+    build_hover_ep: i32,
+) needs { app20.host.Gl } {
+    if !renderer_is_ready(r) {
+        return
+    }
+    if r.fbo_resolved == 0 {
+        renderer_apply_quality(mut r)
+    }
+    // 回路トポロジー・プローブ位置・接地ノード・ティア変更時のみ配置＆リード線を再計算
+    ensure_layout_cache(mut r, c)
+
+    let aspect = r.ren_w.to_f32() / std.f32.max(r.ren_h.to_f32(), 1.0)
+    let vp = app20.physics.camera_vp(p, aspect)
+    r.inv_vp = app20.math_geo.invert_4x4(vp)
+    let eye = app20.physics.camera_eye_for(p, aspect)
+
+    // 平行光源シャドウ行列（右横〜右奥上からの窓昼光 Lkey = normalize(0.74, 0.64, -0.18) に厳密同期）
+    let light_view = app20.math_geo.look_at(
+        app20.math_geo.v3(4.6, 4.1, -1.1),
+        app20.math_geo.v3(0.0, 0.0, 0.0),
+        app20.math_geo.v3(0.0, 1.0, 0.0),
+    )
+    let light_proj = ortho_mat(-3.85, 3.85, -3.05, 3.05, 0.5, 16.5)
+    r.light_vp = app20.math_geo.mul(light_proj, light_view)
+
+    let shadow_off = (r.bench_mask & BENCH_NO_SHADOW) != 0
+    let frame_inst_draws: u32 = 0
+    let frame_inst_items: u32 = 0
+
+    // パス 1: シャドウマップ（物理稼働時または初回のみ描画し、カメラ微動・光粒のみでは再利用）
+    if !shadow_off && r.fbo_shadow != 0 && r.prog_shadow != 0 && (p.shadow_dirty || r.shadow_draws == 0) {
+        let sres = r.shadow_res_alloc
+        app20.host.Gl.into(r.fbo_shadow, sres, sres, 2)
+        app20.host.Gl.state(19)
+        app20.host.Gl.use_prog(r.prog_shadow)
+        app20.host.Gl.floats(r.prog_shadow, "uLightVP", r.light_vp.m)
+        let sh_inst = draw_scene_opaque(r, r.prog_shadow, c, sol, p, selected_branch, selected_node, hovered_branch, hovered_node, true)
+        frame_inst_draws = frame_inst_draws + sh_inst.0
+        frame_inst_items = frame_inst_items + sh_inst.1
+        r.shadow_draws = r.shadow_draws + 1
+        p.shadow_dirty = false
+    }
+
+    // パス 2: メインシーン描画先（T1/T2 は MSAA FBO、T0/no_msaa は fbo_resolved 直接描画）
+    let use_msaa = msaa_enabled(r) && r.fbo_msaa != 0
+    let scene_target = if use_msaa { r.fbo_msaa } else { r.fbo_resolved }
+    r.last_msaa = use_msaa
+
+    app20.host.Gl.into(scene_target, r.ren_w, r.ren_h, 3)
+
+    // 2.0. ダークスタジオ背景グラデーション（深度テスト・書込 OFF で最初に敷く）
+    if r.prog_bg != 0 {
+        app20.host.Gl.state(0)
+        app20.host.Gl.use_prog(r.prog_bg)
+        set_f4(r.prog_bg, "uBgParams", p.pitch, aspect, p.lift_cur, p.time)
+        app20.host.Gl.full()
+    }
+
+    // 2a. 不透明 PBR（実験台＋独立 8 パーツ）
+    if r.prog_pbr != 0 {
+        app20.host.Gl.state(19)
+        app20.host.Gl.use_prog(r.prog_pbr)
+        app20.host.Gl.floats(r.prog_pbr, "uVP", vp.m)
+        app20.host.Gl.floats(r.prog_pbr, "uLightVP", r.light_vp.m)
+        set_f3(r.prog_pbr, "uCamPos", eye.x, eye.y, eye.z)
+        set_f1(r.prog_pbr, "uTime", p.time)
+        set_f1(r.prog_pbr, "uQual", r.quality_tier.to_f32())
+        set_f1(r.prog_pbr, "uMobile", if r.mobile_mode { 1.0 } else { 0.0 })
+        set_f1(r.prog_pbr, "uShadowOff", if shadow_off { 1.0 } else { 0.0 })
+        set_f1(r.prog_pbr, "uDialSlot", 0.0)
+
+        // 点灯中の豆電球（最大 2 灯）をローカル暖色点光源として送出（真鍮口金・木台への黄金色照り返し）
+        let bl0x: f32 = 0.0
+        let bl0y: f32 = 0.0
+        let bl0z: f32 = 0.0
+        let bl0w: f32 = 0.0
+        let bl1x: f32 = 0.0
+        let bl1y: f32 = 0.0
+        let bl1z: f32 = 0.0
+        let bl1w: f32 = 0.0
+        let bl_found: u32 = 0
+        let m64_l = if c.branch_count > app20.circuit.MAX_BRANCHES {
+            app20.circuit.MAX_BRANCHES.to_u64()
+        } else {
+            c.branch_count.to_u64()
+        }
+        for bi in 0..m64_l {
+            let br = c.branches[bi]
+            if br.kind == app20.circuit.KIND_BULB && br.closed && p.bulb_heat[bi] > 0.02 && bl_found < 2 {
+                let rt = app20.presets.branch_route(c, bi.to_u32())
+                let pscale = std.f32.clamp(rt.part_seg_len / 0.78, 0.58, 0.94)
+                if bl_found == 0 {
+                    bl0x = rt.part_x
+                    bl0y = 0.342 * pscale
+                    bl0z = rt.part_z
+                    bl0w = p.bulb_heat[bi]
+                } else {
+                    bl1x = rt.part_x
+                    bl1y = 0.342 * pscale
+                    bl1z = rt.part_z
+                    bl1w = p.bulb_heat[bi]
+                }
+                bl_found += 1
+            }
+        }
+        set_f4(r.prog_pbr, "uBulbLight0", bl0x, bl0y, bl0z, bl0w)
+        set_f4(r.prog_pbr, "uBulbLight1", bl1x, bl1y, bl1z, bl1w)
+
+        app20.host.Gl.bind(0, 10000 + r.t_env_lut)
+        app20.host.Gl.bind(1, 10000 + r.t_wood)
+        app20.host.Gl.bind(2, r.tex_dial)
+        if r.fbo_shadow != 0 {
+            app20.host.Gl.bind(3, 20000 + r.fbo_shadow)
+        }
+        app20.host.Gl.bind(4, r.tex_battery)
+        app20.host.Gl.bind(5, r.tex_cast)
+        app20.host.Gl.bind(6, 10000 + r.t_desk_alb)
+        app20.host.Gl.bind(7, 10000 + r.t_desk_nrm)
+        set_f1(r.prog_pbr, "uTexEnv", 0.0)
+        set_f1(r.prog_pbr, "uTexWood", 1.0)
+        set_f1(r.prog_pbr, "uTexDial", 2.0)
+        set_f1(r.prog_pbr, "uTexShadow", 3.0)
+        set_f1(r.prog_pbr, "uTexBattery", 4.0)
+        set_f1(r.prog_pbr, "uCastTex", 5.0)
+        set_f1(r.prog_pbr, "uDeskAlb", 6.0)
+        set_f1(r.prog_pbr, "uDeskNrm", 7.0)
+
+        let pbr_inst = draw_scene_opaque(r, r.prog_pbr, c, sol, p, selected_branch, selected_node, hovered_branch, hovered_node, false)
+        frame_inst_draws = frame_inst_draws + pbr_inst.0
+        frame_inst_items = frame_inst_items + pbr_inst.1
+    }
+
+    // 2b. 透明ガラス＆3D 電位地形オーバーレイ＆光粒
+    if r.prog_overlay != 0 {
+        app20.host.Gl.use_prog(r.prog_overlay)
+        app20.host.Gl.floats(r.prog_overlay, "uVP", vp.m)
+        set_f3(r.prog_overlay, "uCamPos", eye.x, eye.y, eye.z)
+        set_f1(r.prog_overlay, "uTime", p.time)
+        set_f1(r.prog_overlay, "uQual", r.quality_tier.to_f32())
+        set_f1(r.prog_overlay, "uMobile", if r.mobile_mode { 1.0 } else { 0.0 })
+        set_f1(r.prog_overlay, "uInstMode", 0.0)
+        set_f4(r.prog_overlay, "uSlopeParams", 0.0, 0.0, 0.0, 0.0)
+        set_f4(r.prog_overlay, "uSlopeColor", 0.0, 0.0, 0.0, 0.0)
+        app20.host.Gl.bind(0, 10000 + r.t_env_lut)
+        set_f1(r.prog_overlay, "uTexEnv", 0.0)
+
+        draw_scene_glass(r, c, p)
+        let ov_inst = draw_scene_overlay(
+            r,
+            c,
+            sol,
+            p,
+            hovered_branch,
+            hovered_node,
+            guide_branch_mask,
+            guide_node_mask,
+            guide_mode,
+            build_preview_active,
+            build_start_ep,
+            build_hover_ep,
+        )
+        frame_inst_draws = frame_inst_draws + ov_inst.0
+        frame_inst_items = frame_inst_items + ov_inst.1
+    }
+    r.last_inst_draws = frame_inst_draws
+    r.last_inst_items = frame_inst_items
+
+    // パス 3: MSAA Resolve（T2 PC のみ depth 付き flags=1、T2 Mobile / T1 は colorOnly flags=0、T0 は Resolve ゼロ）
+    if use_msaa && r.fbo_resolved != 0 {
+        let res_flags: u32 = if r.quality_tier >= 2 && !r.mobile_mode { 1 } else { 0 }
+        app20.host.Gl.resolve(r.fbo_msaa, r.fbo_resolved, r.ren_w, r.ren_h, res_flags)
+        r.last_resolve = true
+        r.last_resolve_flags = res_flags
+    } else {
+        r.last_resolve = false
+        r.last_resolve_flags = 0
+    }
+
+    // パス 4: Bloom（T2 のみ実行、bench no_post 時はスキップ）
+    let post_off = (r.bench_mask & BENCH_NO_POST) != 0
+    let bloom_tex: u32 = 0
+    let bloom_passes: u32 = 0
+    if !post_off && r.quality_tier >= 2 && r.prog_bloom_down != 0 && r.prog_bloom_up != 0 && r.fbo_bloom_c != 0 && r.fbo_bloom_d != 0 {
+        app20.host.Gl.state(0)
+        let bw1: u32 = if r.ren_w / 2 > 1 { r.ren_w / 2 } else { 1 }
+        let bh1: u32 = if r.ren_h / 2 > 1 { r.ren_h / 2 } else { 1 }
+        let bw2: u32 = if r.ren_w / 4 > 1 { r.ren_w / 4 } else { 1 }
+        let bh2: u32 = if r.ren_h / 4 > 1 { r.ren_h / 4 } else { 1 }
+
+        if !r.mobile_mode && r.fbo_bloom_a != 0 && r.fbo_bloom_b != 0 {
+            // PC T2: 2 段 Bloom（1/2 抽出 -> 1/4 縮小 -> 1/2 復元合成）
+            app20.host.Gl.use_prog(r.prog_bloom_down)
+            app20.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
+            app20.host.Gl.bind(0, 10000 + r.fbo_resolved)
+            set_f1(r.prog_bloom_down, "uTexSrc", 0.0)
+            set_f2(r.prog_bloom_down, "uTexelSize", 1.0 / r.ren_w.to_f32(), 1.0 / r.ren_h.to_f32())
+            set_f1(r.prog_bloom_down, "uThreshold", 0.92)
+            app20.host.Gl.full()
+
+            app20.host.Gl.into(r.fbo_bloom_c, bw2, bh2, 0)
+            app20.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
+            set_f2(r.prog_bloom_down, "uTexelSize", 1.0 / bw1.to_f32(), 1.0 / bh1.to_f32())
+            set_f1(r.prog_bloom_down, "uThreshold", 0.0)
+            app20.host.Gl.full()
+
+            app20.host.Gl.use_prog(r.prog_bloom_up)
+            app20.host.Gl.into(r.fbo_bloom_b, bw1, bh1, 0)
+            app20.host.Gl.bind(0, 10000 + r.fbo_bloom_c)
+            app20.host.Gl.bind(1, 10000 + r.fbo_bloom_a)
+            set_f1(r.prog_bloom_up, "uTexLow", 0.0)
+            set_f1(r.prog_bloom_up, "uTexHigh", 1.0)
+            set_f2(r.prog_bloom_up, "uTexelSize", 1.0 / bw2.to_f32(), 1.0 / bh2.to_f32())
+            set_f1(r.prog_bloom_up, "uBlend", 0.72)
+            app20.host.Gl.full()
+
+            bloom_tex = 10000 + r.fbo_bloom_b
+            bloom_passes = 2
+        } else {
+            // Mobile T2: 1/4 解像度 1 段 Bloom
+            app20.host.Gl.use_prog(r.prog_bloom_down)
+            app20.host.Gl.into(r.fbo_bloom_c, bw2, bh2, 0)
+            app20.host.Gl.bind(0, 10000 + r.fbo_resolved)
+            set_f1(r.prog_bloom_down, "uTexSrc", 0.0)
+            set_f2(r.prog_bloom_down, "uTexelSize", 1.0 / r.ren_w.to_f32(), 1.0 / r.ren_h.to_f32())
+            set_f1(r.prog_bloom_down, "uThreshold", 0.96)
+            app20.host.Gl.full()
+
+            app20.host.Gl.use_prog(r.prog_bloom_up)
+            app20.host.Gl.into(r.fbo_bloom_d, bw2, bh2, 0)
+            app20.host.Gl.bind(0, 10000 + r.fbo_bloom_c)
+            app20.host.Gl.bind(1, 10000 + r.fbo_bloom_c)
+            set_f1(r.prog_bloom_up, "uTexLow", 0.0)
+            set_f1(r.prog_bloom_up, "uTexHigh", 1.0)
+            set_f2(r.prog_bloom_up, "uTexelSize", 1.0 / bw2.to_f32(), 1.0 / bh2.to_f32())
+            set_f1(r.prog_bloom_up, "uBlend", 0.50)
+            app20.host.Gl.full()
+
+            bloom_tex = 10000 + r.fbo_bloom_d
+            bloom_passes = 1
+        }
+    }
+    r.last_bloom_passes = bloom_passes
+
+    // パス 4b: 専用半解像度 SSAO パス（PC T2: 1/2 x 1/2 解像度 16-tap 回転対称ペア深度エッジ保護）
+    let has_valid_depth = !use_msaa || r.last_resolve_flags != 0
+    let ssao_active = !post_off && has_valid_depth && r.quality_tier >= 2 && !r.mobile_mode && r.prog_ssao != 0 && r.fbo_ssao != 0
+    r.last_ssao = ssao_active
+    let sw: u32 = if r.ren_w / 2 > 1 { r.ren_w / 2 } else { 1 }
+    let sh: u32 = if r.ren_h / 2 > 1 { r.ren_h / 2 } else { 1 }
+    if ssao_active {
+        app20.host.Gl.state(0)
+        app20.host.Gl.into(r.fbo_ssao, sw, sh, 0)
+        app20.host.Gl.use_prog(r.prog_ssao)
+        app20.host.Gl.bind(0, 20000 + r.fbo_resolved)
+        set_f1(r.prog_ssao, "uTexDepth", 0.0)
+        set_f2(r.prog_ssao, "uTexelSize", 1.0 / r.ren_w.to_f32(), 1.0 / r.ren_h.to_f32())
+        app20.host.Gl.full()
+    }
+
+    // パス 5: 最終合成（4-tap バイラテラルアップサンプル SSAO + Multi-bounce + Bloom + ビネット + Khronos PBR Neutral + sRGB + 軽量リニア CAS + ディザリング）
+    if r.prog_composite != 0 && r.fbo_resolved != 0 {
+        app20.host.Gl.state(0)
+        app20.host.Gl.into(0, r.out_w, r.out_h, 0)
+        app20.host.Gl.use_prog(r.prog_composite)
+        app20.host.Gl.bind(0, 10000 + r.fbo_resolved)
+        app20.host.Gl.bind(1, if bloom_tex != 0 { bloom_tex } else { 10000 + r.fbo_resolved })
+        app20.host.Gl.bind(2, 20000 + r.fbo_resolved)
+        app20.host.Gl.bind(3, if ssao_active { 10000 + r.fbo_ssao } else { 10000 + r.fbo_resolved })
+        set_f1(r.prog_composite, "uTexColor", 0.0)
+        set_f1(r.prog_composite, "uTexBloom", 1.0)
+        set_f1(r.prog_composite, "uTexDepth", 2.0)
+        set_f1(r.prog_composite, "uTexSsao", 3.0)
+        set_f2(r.prog_composite, "uTexelSize", 1.0 / r.ren_w.to_f32(), 1.0 / r.ren_h.to_f32())
+        set_f2(r.prog_composite, "uSsaoSize", sw.to_f32(), sh.to_f32())
+        set_f1(r.prog_composite, "uBloomStrength", if bloom_tex != 0 { 0.34 } else { 0.0 })
+        let cas: f32 = if !post_off && r.quality_tier >= 2 && !r.mobile_mode { 0.18 } else { 0.0 }
+        set_f1(r.prog_composite, "uCasStrength", cas)
+        set_f1(r.prog_composite, "uSsaoStrength", if ssao_active { 1.0 } else { 0.0 })
+        set_f1(r.prog_composite, "uQual", r.quality_tier.to_f32())
+        set_f1(r.prog_composite, "uMobile", if r.mobile_mode { 1.0 } else { 0.0 })
+        set_f1(r.prog_composite, "uShortFlash", p.short_flash)
+        set_f1(r.prog_composite, "uTime", p.time)
+        app20.host.Gl.full()
+    }
+
+    r.frame_count = r.frame_count + 1
+}

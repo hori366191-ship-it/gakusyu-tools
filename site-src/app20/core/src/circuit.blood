@@ -1,0 +1,1149 @@
+namespace app20.circuit
+
+// 回路グラフの固定上限（フレーム内ゼロアロケーション・完全 Copy 設計）
+pub const MAX_NODES: u32 = 16
+pub const MAX_BRANCHES: u32 = 24
+// MNA 連立方程式の最大次元（MAX_NODES + MAX_BRANCHES = 40）
+pub const MAX_MNA: u32 = 40
+
+// ブランチ種別定数
+pub const KIND_OPEN: u32 = 0
+pub const KIND_WIRE: u32 = 1
+pub const KIND_RESISTOR: u32 = 2
+pub const KIND_BULB: u32 = 3
+pub const KIND_VSOURCE: u32 = 4
+pub const KIND_AMMETER: u32 = 5
+
+// ソルバ終了ステータス
+pub const STATUS_OK: u32 = 0
+pub const STATUS_SHORT_CIRCUIT: u32 = 1
+pub const STATUS_SINGULAR: u32 = 2
+
+// エラー原因コード（0=異常なし, 1=自己短絡, 2=0Ω直結短絡, 3=多電源0Ω閉路, 4=特異行列/数値異常）
+pub const ERR_NONE: u32 = 0
+pub const ERR_SELF_SHORT: u32 = 1
+pub const ERR_ZERO_OHM_SHORT: u32 = 2
+pub const ERR_MULTI_VSRC_LOOP: u32 = 3
+pub const ERR_PIVOT_SINGULAR: u32 = 4
+
+// 内部数値定数
+priv const R_INT_EPS: f64 = 1.0e-9
+priv const R_MIN_OHM: f64 = 1.0e-6
+priv const TINY_WIRE_OHM: f64 = 1.0e-6
+priv const PIVOT_EPS: f64 = 1.0e-11
+priv const ZERO_SNAP_EPS: f64 = 1.0e-15
+
+// MNA 構築用のブランチ役割分類
+priv const ROLE_OPEN: u32 = 0
+priv const ROLE_RESISTIVE: u32 = 1
+priv const ROLE_ZERO_V_SRC: u32 = 2
+priv const ROLE_TINY_RES: u32 = 3
+priv const ROLE_IDEAL_VSRC: u32 = 4
+priv const ROLE_NORTON_VSRC: u32 = 5
+priv const ROLE_SELF_NORTON: u32 = 6
+
+// 3D 実験台ボード上のノード座標
+@derive(Copy)
+pub struct NodeDef {
+    pub x: f32
+    pub z: f32
+}
+
+// 汎用グラフの 1 ブランチ（将来の完全自由配線 v2 を無改造で収容可能）
+//
+// KIND_VSOURCE の極性規約:
+// - reversed == false: node_a が正極、node_b が負極。
+//   端子電圧は V[node_a] - V[node_b] = +value_a + r_int * branch_i。
+//   （電池が正極 node_a から外部へ電流 I_out > 0 を送り出すとき branch_i = -I_out < 0 となり、
+//     V[node_a] - V[node_b] = value_a - r_int * I_out で端子電圧低下を厳密表現する）
+// - reversed == true: 極性反転（V[node_a] - V[node_b] = -value_a + r_int * branch_i）。
+@derive(Copy)
+pub struct Branch {
+    pub node_a: u32
+    pub node_b: u32
+    pub kind: u32
+    // 抵抗・豆電球: 抵抗値 [Ω] / 電圧源: 起電力 E [V]
+    pub value_a: f64
+    // 電圧源: 内部抵抗 r [Ω] / 豆電球: 定格抵抗基準 [Ω]
+    pub value_b: f64
+    // false のときは電気的に KIND_OPEN として扱う（ナイフスイッチ開）
+    pub closed: bool
+    // 電圧源の極性反転フラグ
+    pub reversed: bool
+    // UI からの部品差し替え・値変更可否
+    pub editable: bool
+    // ナイフスイッチ操作子を持つか
+    pub has_switch: bool
+}
+
+// 汎用ノード・ブランチ回路グラフ
+@derive(Copy)
+pub struct Circuit {
+    pub node_count: u32
+    pub branch_count: u32
+    pub nodes: [NodeDef; 16]
+    pub branches: [Branch; 24]
+    pub ground_node: u32
+    pub probe_pos: u32
+    pub probe_neg: u32
+    pub preset_id: u32
+}
+
+// MNA ソルバの計算結果（完全 Copy）
+@derive(Copy)
+pub struct CircuitSolution {
+    pub status: u32
+    // ground_node を 0.0V 基準とした各ノード電位 [V]（浮遊成分は成分内最小ノードを 0.0V 仮基準）
+    pub node_v: [f64; 16]
+    // 等電位色分けグループ ID（0..eq_group_count - 1）。閉じた Wire と Ammeter で接続されたノード群を同一化
+    pub node_eq_group: [u32; 16]
+    pub eq_group_count: u32
+    // アース連結成分から電気的に孤立しているノードなら true
+    pub node_floating: [bool; 16]
+    // 各ブランチの電流 [A]（node_a -> node_b を正方向。Ammeter と Wire の電流も厳密算出）
+    pub branch_i: [f64; 24]
+    // 各ブランチの両端電位差 V[node_a] - V[node_b] [V]
+    pub branch_v: [f64; 24]
+    // 各ブランチの消費（ジュール熱）電力 [W]（抵抗・豆電球は I^2 R、電圧源は内部抵抗損失 r I^2）
+    pub branch_p: [f64; 24]
+    // 電源群の正味起電力供給電力 [W]（sum(-E_eff * I_b)）
+    pub total_supply_w: f64
+    // 回路全体の総消費電力 [W]（抵抗・豆電球・電池内部抵抗のジュール熱総和）
+    pub total_load_w: f64
+    // 有効電源 1 つ以上かつ負荷電流非ゼロ時の等価抵抗 [Ω]（開放・無電源時は -1.0）
+    pub eq_resistance_ohm: f64
+    // 電圧計プローブ電位差 V[probe_pos] - V[probe_neg] [V]
+    pub probe_dv: f64
+    // エラー原因診断（0=NONE, 1=SELF_SHORT, 2=ZERO_OHM_SHORT, 3=MULTI_VSRC_LOOP, 4=PIVOT_SINGULAR）
+    pub error_kind: u32
+    // 原因電源 ID（未特定時は -1）
+    pub error_primary_branch: i32
+    // 代表 0Ω バイパス枝 or 対抗電源 ID（未特定時は -1）
+    pub error_secondary_branch: i32
+    // 原因ループ全ブランチの 24bit マスク (1 << bi)
+    pub error_branch_mask: u32
+}
+
+pub fn node_zero() -> NodeDef {
+    NodeDef { x: 0.0, z: 0.0 }
+}
+
+pub fn branch_empty() -> Branch {
+    Branch {
+        node_a: 0,
+        node_b: 0,
+        kind: KIND_OPEN,
+        value_a: 0.0,
+        value_b: 0.0,
+        closed: false,
+        reversed: false,
+        editable: false,
+        has_switch: false,
+    }
+}
+
+pub fn branch_new(
+    node_a: u32,
+    node_b: u32,
+    kind: u32,
+    value_a: f64,
+    value_b: f64,
+    closed: bool,
+    reversed: bool,
+    editable: bool,
+    has_switch: bool,
+) -> Branch {
+    Branch {
+        node_a: node_a,
+        node_b: node_b,
+        kind: kind,
+        value_a: value_a,
+        value_b: value_b,
+        closed: closed,
+        reversed: reversed,
+        editable: editable,
+        has_switch: has_switch,
+    }
+}
+
+pub fn circuit_empty(preset_id: u32) -> Circuit {
+    Circuit {
+        node_count: 0,
+        branch_count: 0,
+        nodes: [node_zero(); 16],
+        branches: [branch_empty(); 24],
+        ground_node: 0,
+        probe_pos: 0,
+        probe_neg: 0,
+        preset_id: preset_id,
+    }
+}
+
+pub fn solution_empty(status: u32) -> CircuitSolution {
+    CircuitSolution {
+        status: status,
+        node_v: [0.0; 16],
+        node_eq_group: [0; 16],
+        eq_group_count: 0,
+        node_floating: [false; 16],
+        branch_i: [0.0; 24],
+        branch_v: [0.0; 24],
+        branch_p: [0.0; 24],
+        total_supply_w: 0.0,
+        total_load_w: 0.0,
+        eq_resistance_ohm: -1.0,
+        probe_dv: 0.0,
+        error_kind: ERR_NONE,
+        error_primary_branch: -1,
+        error_secondary_branch: -1,
+        error_branch_mask: 0,
+    }
+}
+
+pub fn add_node(mut c: Circuit, x: f32, z: f32) -> u32 {
+    if c.node_count >= MAX_NODES {
+        return MAX_NODES - 1
+    }
+    let idx = c.node_count
+    c.nodes[idx.to_u64()] = NodeDef { x: x, z: z }
+    c.node_count = idx + 1
+    idx
+}
+
+pub fn add_branch(mut c: Circuit, br: Branch) -> u32 {
+    if c.branch_count >= MAX_BRANCHES {
+        return MAX_BRANCHES - 1
+    }
+    let idx = c.branch_count
+    c.branches[idx.to_u64()] = br
+    c.branch_count = idx + 1
+    idx
+}
+
+// 部品種別・値・開閉・極性を更新する
+pub fn set_branch_params(
+    mut c: Circuit,
+    idx: u32,
+    kind: u32,
+    value_a: f64,
+    value_b: f64,
+    closed: bool,
+    reversed: bool,
+) -> bool {
+    if idx >= c.branch_count || idx >= MAX_BRANCHES {
+        return false
+    }
+    let i = idx.to_u64()
+    let br = c.branches[i]
+    let safe_kind = if kind <= KIND_AMMETER { kind } else { KIND_OPEN }
+    let safe_a = if std.f64.is_finite(value_a) { value_a } else { 0.0 }
+    let safe_b = if std.f64.is_finite(value_b) && value_b >= 0.0 { value_b } else { 0.0 }
+    c.branches[i] = Branch {
+        node_a: br.node_a,
+        node_b: br.node_b,
+        kind: safe_kind,
+        value_a: safe_a,
+        value_b: safe_b,
+        closed: closed,
+        reversed: reversed,
+        editable: br.editable,
+        has_switch: br.has_switch,
+    }
+    true
+}
+
+// ブランチのスイッチ開閉のみを切り替える
+pub fn set_branch_closed(mut c: Circuit, idx: u32, closed: bool) -> bool {
+    if idx >= c.branch_count || idx >= MAX_BRANCHES {
+        return false
+    }
+    let i = idx.to_u64()
+    let br = c.branches[i]
+    c.branches[i] = Branch {
+        node_a: br.node_a,
+        node_b: br.node_b,
+        kind: br.kind,
+        value_a: br.value_a,
+        value_b: br.value_b,
+        closed: closed,
+        reversed: br.reversed,
+        editable: br.editable,
+        has_switch: br.has_switch,
+    }
+    true
+}
+
+// アース基準ノードを変更する
+pub fn set_ground_node(mut c: Circuit, node_id: u32) -> bool {
+    if node_id >= c.node_count || node_id >= MAX_NODES {
+        return false
+    }
+    c.ground_node = node_id
+    true
+}
+
+// 電圧計プローブの赤・黒端子ノードを変更する
+pub fn set_probes(mut c: Circuit, pos_node: u32, neg_node: u32) -> bool {
+    if pos_node >= c.node_count || neg_node >= c.node_count {
+        return false
+    }
+    c.probe_pos = pos_node
+    c.probe_neg = neg_node
+    true
+}
+
+// 座標 (x, z) から 2 乗距離 max_dist2 未満にある最寄りの既存ノード ID を返す（見つからなければ -1）
+pub fn find_near_node(c: Circuit, x: f32, z: f32, max_dist2: f32) -> i32 {
+    let n64 = if c.node_count > MAX_NODES { MAX_NODES.to_u64() } else { c.node_count.to_u64() }
+    let best_id: i32 = -1
+    let best_d2: f32 = max_dist2
+    for ni in 0..n64 {
+        let nd = c.nodes[ni]
+        let dx = nd.x - x
+        let dz = nd.z - z
+        let d2 = dx * dx + dz * dz
+        if d2 < best_d2 {
+            best_d2 = d2
+            best_id = ni.to_i32()
+        }
+    }
+    best_id
+}
+
+// 回路内に電圧源が存在するか判定し、最初の電池の (found, pos_node, neg_node) を返す
+pub fn first_vsource_nodes(c: Circuit) -> (bool, u32, u32) {
+    let m64 = if c.branch_count > MAX_BRANCHES { MAX_BRANCHES.to_u64() } else { c.branch_count.to_u64() }
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if br.kind == KIND_VSOURCE && br.node_a < c.node_count && br.node_b < c.node_count && br.node_a != br.node_b {
+            if br.reversed {
+                return (true, br.node_b, br.node_a)
+            }
+            return (true, br.node_a, br.node_b)
+        }
+    }
+    (false, 0, 0)
+}
+
+// 未設定・無効状態または初回電源追加時に ground_node / probe_pos / probe_neg を安全に自動初期化する
+pub fn auto_assign_ground_and_probes(
+    mut c: Circuit,
+    prev_branch_count: u32,
+    prev_had_vsrc: bool,
+) {
+    if c.node_count == 0 {
+        c.ground_node = 0
+        c.probe_pos = 0
+        c.probe_neg = 0
+        return
+    }
+    let vsrc = first_vsource_nodes(c)
+    let newly_added_first_vsrc = !prev_had_vsrc && vsrc.0
+    let invalid_refs = c.ground_node >= c.node_count
+        || c.probe_pos >= c.node_count
+        || c.probe_neg >= c.node_count
+        || (c.probe_pos == c.probe_neg && c.node_count >= 2)
+    if prev_branch_count == 0 || invalid_refs || newly_added_first_vsrc {
+        if vsrc.0 {
+            c.ground_node = vsrc.2
+            c.probe_pos = vsrc.1
+            c.probe_neg = vsrc.2
+        } else if c.branch_count > 0 {
+            let b0 = c.branches[0]
+            let na = if b0.node_a < c.node_count { b0.node_a } else { 0 }
+            let nb = if b0.node_b < c.node_count { b0.node_b } else { 0 }
+            c.ground_node = nb
+            c.probe_pos = na
+            c.probe_neg = nb
+        } else {
+            c.ground_node = 0
+            c.probe_pos = 0
+            c.probe_neg = 0
+        }
+    }
+}
+
+// 指定ブランチを削除（前詰めで順序維持）し、孤立ノードを自動掃除して全インデックスを再マッピングする
+pub fn remove_branch_and_prune(mut c: Circuit, branch_id: u32) -> bool {
+    if branch_id >= c.branch_count || branch_id >= MAX_BRANCHES {
+        return false
+    }
+    let m64 = c.branch_count.to_u64()
+    let rm64 = branch_id.to_u64()
+    for i in rm64..(m64 - 1) {
+        c.branches[i] = c.branches[i + 1]
+    }
+    c.branches[m64 - 1] = branch_empty()
+    c.branch_count = c.branch_count - 1
+
+    let new_m64 = c.branch_count.to_u64()
+    let old_n64 = if c.node_count > MAX_NODES { MAX_NODES.to_u64() } else { c.node_count.to_u64() }
+
+    // 残存ブランチから参照されているノードを集計
+    let used: [bool; 16] = [false; 16]
+    for bi in 0..new_m64 {
+        let br = c.branches[bi]
+        if br.node_a < c.node_count && br.node_a < MAX_NODES {
+            used[br.node_a.to_u64()] = true
+        }
+        if br.node_b < c.node_count && br.node_b < MAX_NODES {
+            used[br.node_b.to_u64()] = true
+        }
+    }
+
+    // 参照されているノードのみ前詰めして新ノード配列を構築
+    let new_nodes: [NodeDef; 16] = [node_zero(); 16]
+    let old_to_new: [i32; 16] = [-1; 16]
+    let new_n: u32 = 0
+    for ni in 0..old_n64 {
+        if used[ni] {
+            old_to_new[ni] = new_n.to_i32()
+            new_nodes[new_n.to_u64()] = c.nodes[ni]
+            new_n += 1
+        }
+    }
+
+    c.nodes = new_nodes
+    c.node_count = new_n
+
+    // 残存ブランチの node_a / node_b を新ノード ID へ再マッピング
+    for bi in 0..new_m64 {
+        let br = c.branches[bi]
+        let na = if br.node_a < MAX_NODES && old_to_new[br.node_a.to_u64()] >= 0 {
+            old_to_new[br.node_a.to_u64()].to_u32()
+        } else {
+            0
+        }
+        let nb = if br.node_b < MAX_NODES && old_to_new[br.node_b.to_u64()] >= 0 {
+            old_to_new[br.node_b.to_u64()].to_u32()
+        } else {
+            0
+        }
+        c.branches[bi] = Branch {
+            node_a: na,
+            node_b: nb,
+            kind: br.kind,
+            value_a: br.value_a,
+            value_b: br.value_b,
+            closed: br.closed,
+            reversed: br.reversed,
+            editable: br.editable,
+            has_switch: br.has_switch,
+        }
+    }
+
+    // ground_node / probe_pos / probe_neg の安全な再マッピング
+    if new_n == 0 {
+        c.ground_node = 0
+        c.probe_pos = 0
+        c.probe_neg = 0
+        return true
+    }
+
+    let vsrc = first_vsource_nodes(c)
+    let mapped_g = if c.ground_node < MAX_NODES { old_to_new[c.ground_node.to_u64()] } else { -1 }
+    let mapped_pp = if c.probe_pos < MAX_NODES { old_to_new[c.probe_pos.to_u64()] } else { -1 }
+    let mapped_pn = if c.probe_neg < MAX_NODES { old_to_new[c.probe_neg.to_u64()] } else { -1 }
+
+    c.ground_node = if mapped_g >= 0 {
+        mapped_g.to_u32()
+    } else if vsrc.0 {
+        vsrc.2
+    } else {
+        0
+    }
+    c.probe_pos = if mapped_pp >= 0 {
+        mapped_pp.to_u32()
+    } else if vsrc.0 {
+        vsrc.1
+    } else if new_n >= 2 && c.ground_node == 0 {
+        1
+    } else {
+        0
+    }
+    c.probe_neg = if mapped_pn >= 0 {
+        mapped_pn.to_u32()
+    } else if vsrc.0 {
+        vsrc.2
+    } else {
+        c.ground_node
+    }
+    true
+}
+
+// 電圧源の符号付き有効起電力を返す（V[node_a] - V[node_b] 基準）
+pub fn effective_emf(br: Branch) -> f64 {
+    let e = if std.f64.is_finite(br.value_a) { br.value_a } else { 0.0 }
+    if br.reversed {
+        -e
+    } else {
+        e
+    }
+}
+
+priv fn effective_r_load(br: Branch) -> f64 {
+    if !std.f64.is_finite(br.value_a) || br.value_a < R_MIN_OHM {
+        R_MIN_OHM
+    } else {
+        br.value_a
+    }
+}
+
+priv fn effective_r_int(br: Branch) -> f64 {
+    if !std.f64.is_finite(br.value_b) || br.value_b <= R_INT_EPS {
+        0.0
+    } else {
+        br.value_b
+    }
+}
+
+priv fn snap_zero(v: f64) -> f64 {
+    if std.f64.abs(v) < ZERO_SNAP_EPS {
+        0.0
+    } else {
+        v
+    }
+}
+
+// 16 要素固定の Union-Find（ゼロアロケーション）
+priv fn uf_init() -> [u32; 16] {
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+}
+
+priv fn uf_find(parent: [u32; 16], x: u32) -> u32 {
+    let cur: u32 = x
+    for _ in 0..16 {
+        let p = parent[cur.to_u64()]
+        if p == cur {
+            return cur
+        }
+        cur = p
+    }
+    cur
+}
+
+priv fn uf_union(mut parent: [u32; 16], a: u32, b: u32) -> bool {
+    let ra = uf_find(parent, a)
+    let rb = uf_find(parent, b)
+    if ra == rb {
+        return false
+    }
+    if ra < rb {
+        parent[rb.to_u64()] = ra
+    } else {
+        parent[ra.to_u64()] = rb
+    }
+    true
+}
+
+// 行列インデックス計算（MAX_MNA = 40 固定ストライド）
+priv fn mat_idx(row: u64, col: u64) -> u64 {
+    row * 40 + col
+}
+
+// ブランチ ID から 24bit マスクの単一ビットを返す
+priv fn branch_bit(bi: u32) -> u32 {
+    if bi >= MAX_BRANCHES {
+        return 0
+    }
+    let one: u32 = 1
+    one << bi
+}
+
+// 16 ノード固定 BFS で短絡原因ループの最短パスを求め、(error_branch_mask, error_secondary_branch) を返す
+priv fn trace_short_loop(
+    c: Circuit,
+    role: [u32; 24],
+    n: u32,
+    m: u32,
+    start: u32,
+    goal: u32,
+    primary_bi: u32,
+    include_vsrc: bool,
+) -> (u32, i32) {
+    let mask: u32 = branch_bit(primary_bi)
+    if start >= n || goal >= n || start == goal {
+        return (mask, -1)
+    }
+
+    let visited: [bool; 16] = [false; 16]
+    let queue: [u32; 16] = [0; 16]
+    let prev_node: [i32; 16] = [-1; 16]
+    let prev_branch: [i32; 16] = [-1; 16]
+
+    let head: u64 = 0
+    let tail: u64 = 1
+    visited[start.to_u64()] = true
+    queue[0] = start
+    let m64 = m.to_u64()
+
+    while head < tail {
+        let u = queue[head]
+        head += 1
+        if u == goal {
+            break
+        }
+        for bi in 0..m64 {
+            let bi32 = bi.to_u32()
+            if bi32 == primary_bi {
+                continue
+            }
+            let rl = role[bi]
+            let is_zero_edge = rl == ROLE_ZERO_V_SRC || rl == ROLE_TINY_RES
+            let usable = is_zero_edge || (include_vsrc && rl == ROLE_IDEAL_VSRC)
+            if !usable {
+                continue
+            }
+            let br = c.branches[bi]
+            let next: u32 = if br.node_a == u {
+                br.node_b
+            } else if br.node_b == u {
+                br.node_a
+            } else {
+                MAX_NODES
+            }
+            if next < n && !visited[next.to_u64()] && tail < 16 {
+                visited[next.to_u64()] = true
+                prev_node[next.to_u64()] = u.to_i32()
+                prev_branch[next.to_u64()] = bi.to_i32()
+                queue[tail] = next
+                tail += 1
+            }
+        }
+    }
+
+    if !visited[goal.to_u64()] {
+        return (mask, -1)
+    }
+
+    let cur = goal
+    for _ in 0..16 {
+        if cur == start {
+            break
+        }
+        let pb = prev_branch[cur.to_u64()]
+        let pn = prev_node[cur.to_u64()]
+        if pb >= 0 {
+            mask = mask | branch_bit(pb.to_u32())
+        }
+        if pn < 0 {
+            break
+        }
+        cur = pn.to_u32()
+    }
+
+    // パス上の代表枝を決定論的に選出（Step 3c: 対抗理想電源優先 / Step 3b: has_switch > editable > 最初の 0Ω 枝）
+    let best_sec: i32 = -1
+    let best_pri: u32 = 0
+    for bi in 0..m64 {
+        let bi32 = bi.to_u32()
+        if bi32 == primary_bi || (mask & branch_bit(bi32)) == 0 {
+            continue
+        }
+        let br = c.branches[bi]
+        let pri: u32 = if include_vsrc && role[bi] == ROLE_IDEAL_VSRC {
+            4
+        } else if br.has_switch {
+            3
+        } else if br.editable {
+            2
+        } else {
+            1
+        }
+        if pri > best_pri {
+            best_pri = pri
+            best_sec = bi.to_i32()
+        }
+    }
+
+    (mask, best_sec)
+}
+
+// MNA 追加電流変数の列/行番号から対応ブランチ ID を逆引きする（見つからない場合は -1）
+priv fn find_branch_by_var_idx(
+    var_idx: [u32; 24],
+    role: [u32; 24],
+    m64: u64,
+    var_col: u32,
+) -> i32 {
+    for bi in 0..m64 {
+        let rl = role[bi]
+        if (rl == ROLE_ZERO_V_SRC || rl == ROLE_IDEAL_VSRC) && var_idx[bi] == var_col {
+            return bi.to_i32()
+        }
+    }
+    -1
+}
+
+// 汎用グラフの修正節点電位法（MNA）ソルバ
+pub fn solve_circuit(c: Circuit) -> CircuitSolution {
+    let n: u32 = if c.node_count > MAX_NODES { MAX_NODES } else { c.node_count }
+    let m: u32 = if c.branch_count > MAX_BRANCHES { MAX_BRANCHES } else { c.branch_count }
+    if n == 0 {
+        // 空盤面（ノード 0）は異常エラーではなく正常空状態として返す
+        return solution_empty(STATUS_OK)
+    }
+
+    let n64 = n.to_u64()
+    let m64 = m.to_u64()
+
+    // Step 1: 閉じた Ammeter（最優先）と Wire で等電位 Union-Find とスパニング辺役割を決定
+    let eq_uf: [u32; 16] = uf_init()
+    let role: [u32; 24] = [ROLE_OPEN; 24]
+
+    // パス 1: Ammeter を最優先で 0V スパニング辺にする（全電流計の電流を誤差 < 1e-12 で直算出）
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if br.closed && br.kind == KIND_AMMETER && br.node_a < n && br.node_b < n && br.node_a != br.node_b {
+            if uf_union(mut eq_uf, br.node_a, br.node_b) {
+                role[bi] = ROLE_ZERO_V_SRC
+            } else {
+                role[bi] = ROLE_TINY_RES
+            }
+        }
+    }
+
+    // パス 2: Wire を次に 0V スパニング辺にし、0Ω 閉路を閉じる余剰 Wire のみ 1e-6 Ω へ逃がす
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if br.closed && br.kind == KIND_WIRE && br.node_a < n && br.node_b < n && br.node_a != br.node_b {
+            if uf_union(mut eq_uf, br.node_a, br.node_b) {
+                role[bi] = ROLE_ZERO_V_SRC
+            } else {
+                role[bi] = ROLE_TINY_RES
+            }
+        }
+    }
+
+    // 等電位グループ ID を 0..eq_group_count - 1 の連番に正規化
+    let sol = solution_empty(STATUS_OK)
+    let root_to_group: [u32; 16] = [99; 16]
+    let next_group: u32 = 0
+    for ni in 0..n64 {
+        let r = uf_find(eq_uf, ni.to_u32())
+        let r64 = r.to_u64()
+        if root_to_group[r64] == 99 {
+            root_to_group[r64] = next_group
+            next_group += 1
+        }
+        sol.node_eq_group[ni] = root_to_group[r64]
+    }
+    sol.eq_group_count = next_group
+
+    // Step 2: 連結成分（全閉ブランチ）と浮遊ノードの算出
+    let conn_uf: [u32; 16] = uf_init()
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if br.closed && br.kind != KIND_OPEN && br.node_a < n && br.node_b < n && br.node_a != br.node_b {
+            let _ = uf_union(mut conn_uf, br.node_a, br.node_b)
+        }
+    }
+    let g_node: u32 = if c.ground_node < n { c.ground_node } else { 0 }
+    let g_root: u32 = uf_find(conn_uf, g_node)
+    for ni in 0..n64 {
+        let r = uf_find(conn_uf, ni.to_u32())
+        sol.node_floating[ni] = (r != g_root)
+    }
+
+    // Step 3: 残りのブランチ役割分類＋理想電圧源の短絡・0Ωループ事前検知
+    // eq_uf をコピーして理想電圧源辺を追加し、閉路が生じたら即 STATUS_SHORT_CIRCUIT
+    let vloop_uf: [u32; 16] = eq_uf
+    let short_detected: bool = false
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if !br.closed || br.kind == KIND_OPEN || br.node_a >= n || br.node_b >= n {
+            role[bi] = ROLE_OPEN
+        } else if br.kind == KIND_RESISTOR || br.kind == KIND_BULB {
+            if br.node_a != br.node_b {
+                role[bi] = ROLE_RESISTIVE
+            } else {
+                role[bi] = ROLE_OPEN
+            }
+        } else if br.kind == KIND_VSOURCE {
+            let r_int = effective_r_int(br)
+            if r_int <= R_INT_EPS {
+                // 理想電圧源：自己ループ、0Ω直結短絡、または他理想電圧源との0Ω閉路を即検知
+                if br.node_a == br.node_b {
+                    if !short_detected {
+                        short_detected = true
+                        sol.error_kind = ERR_SELF_SHORT
+                        sol.error_primary_branch = bi.to_i32()
+                        sol.error_secondary_branch = -1
+                        sol.error_branch_mask = branch_bit(bi.to_u32())
+                    }
+                } else if sol.node_eq_group[br.node_a.to_u64()] == sol.node_eq_group[br.node_b.to_u64()] {
+                    if !short_detected {
+                        short_detected = true
+                        let traced = trace_short_loop(c, role, n, m, br.node_a, br.node_b, bi.to_u32(), false)
+                        sol.error_kind = ERR_ZERO_OHM_SHORT
+                        sol.error_primary_branch = bi.to_i32()
+                        sol.error_secondary_branch = traced.1
+                        sol.error_branch_mask = traced.0
+                    }
+                } else if !uf_union(mut vloop_uf, br.node_a, br.node_b) {
+                    if !short_detected {
+                        short_detected = true
+                        let traced = trace_short_loop(c, role, n, m, br.node_a, br.node_b, bi.to_u32(), true)
+                        sol.error_kind = ERR_MULTI_VSRC_LOOP
+                        sol.error_primary_branch = bi.to_i32()
+                        sol.error_secondary_branch = traced.1
+                        sol.error_branch_mask = traced.0
+                    }
+                } else {
+                    role[bi] = ROLE_IDEAL_VSRC
+                }
+            } else {
+                if br.node_a == br.node_b {
+                    role[bi] = ROLE_SELF_NORTON
+                } else {
+                    role[bi] = ROLE_NORTON_VSRC
+                }
+            }
+        }
+    }
+
+    if short_detected {
+        sol.status = STATUS_SHORT_CIRCUIT
+        sol.eq_resistance_ohm = -1.0
+        return sol
+    }
+
+    // Step 4: 各連結成分の基準ノード（V = 0 固定）を決定
+    // アース連結成分は ground_node 自身、孤立連結成分は成分内最小ノード番号を仮基準にする
+    let is_ref: [bool; 16] = [false; 16]
+    let comp_has_ref: [bool; 16] = [false; 16]
+    is_ref[g_node.to_u64()] = true
+    comp_has_ref[g_root.to_u64()] = true
+    for ni in 0..n64 {
+        let r = uf_find(conn_uf, ni.to_u32()).to_u64()
+        if !comp_has_ref[r] {
+            is_ref[ni] = true
+            comp_has_ref[r] = true
+        }
+    }
+
+    // Step 5: 追加電流変数（0V スパニング辺・理想電圧源）のインデックス割り当て
+    let var_idx: [u32; 24] = [0; 24]
+    let dim: u32 = n
+    for bi in 0..m64 {
+        let rl = role[bi]
+        if rl == ROLE_ZERO_V_SRC || rl == ROLE_IDEAL_VSRC {
+            if dim >= MAX_MNA {
+                sol.status = STATUS_SINGULAR
+                sol.eq_resistance_ohm = -1.0
+                sol.error_kind = ERR_PIVOT_SINGULAR
+                sol.error_primary_branch = bi.to_i32()
+                sol.error_branch_mask = branch_bit(bi.to_u32())
+                return sol
+            }
+            var_idx[bi] = dim
+            dim += 1
+        }
+    }
+
+    // Step 6: MNA 線形方程式 A x = rhs を構築
+    let mat: [f64; 1600] = [0.0; 1600]
+    let rhs: [f64; 40] = [0.0; 40]
+
+    // 基準ノードの電位固定行: 1.0 * V[i] = 0.0
+    for ni in 0..n64 {
+        if is_ref[ni] {
+            mat[mat_idx(ni, ni)] = 1.0
+            rhs[ni] = 0.0
+        }
+    }
+
+    // 各ブランチを行列へスタンプ
+    for bi in 0..m64 {
+        let rl = role[bi]
+        if rl == ROLE_OPEN || rl == ROLE_SELF_NORTON {
+            continue
+        }
+        let br = c.branches[bi]
+        let a = br.node_a.to_u64()
+        let b = br.node_b.to_u64()
+
+        if rl == ROLE_RESISTIVE || rl == ROLE_TINY_RES {
+            let r_val = if rl == ROLE_RESISTIVE { effective_r_load(br) } else { TINY_WIRE_OHM }
+            let g = 1.0 / r_val
+            if !is_ref[a] {
+                mat[mat_idx(a, a)] = mat[mat_idx(a, a)] + g
+                mat[mat_idx(a, b)] = mat[mat_idx(a, b)] - g
+            }
+            if !is_ref[b] {
+                mat[mat_idx(b, a)] = mat[mat_idx(b, a)] - g
+                mat[mat_idx(b, b)] = mat[mat_idx(b, b)] + g
+            }
+        } else if rl == ROLE_NORTON_VSRC {
+            // V_a - V_b = E_eff + r_int * I_b  <=>  I_b = G * (V_a - V_b) - G * E_eff
+            let r_int = effective_r_int(br)
+            let g = 1.0 / r_int
+            let e_eff = effective_emf(br)
+            let i_norton = g * e_eff
+            if !is_ref[a] {
+                mat[mat_idx(a, a)] = mat[mat_idx(a, a)] + g
+                mat[mat_idx(a, b)] = mat[mat_idx(a, b)] - g
+                rhs[a] = rhs[a] + i_norton
+            }
+            if !is_ref[b] {
+                mat[mat_idx(b, a)] = mat[mat_idx(b, a)] - g
+                mat[mat_idx(b, b)] = mat[mat_idx(b, b)] + g
+                rhs[b] = rhs[b] - i_norton
+            }
+        } else if rl == ROLE_ZERO_V_SRC || rl == ROLE_IDEAL_VSRC {
+            let k = var_idx[bi].to_u64()
+            if !is_ref[a] {
+                mat[mat_idx(a, k)] = mat[mat_idx(a, k)] + 1.0
+            }
+            if !is_ref[b] {
+                mat[mat_idx(b, k)] = mat[mat_idx(b, k)] - 1.0
+            }
+            // 電圧拘束行: V_a - V_b = E_eff（0V スパニング辺は 0.0）
+            mat[mat_idx(k, a)] = mat[mat_idx(k, a)] + 1.0
+            mat[mat_idx(k, b)] = mat[mat_idx(k, b)] - 1.0
+            rhs[k] = if rl == ROLE_IDEAL_VSRC { effective_emf(br) } else { 0.0 }
+        }
+    }
+
+    // Step 7: 部分ピボット選択付きガウス消去法（f64）
+    let dim64 = dim.to_u64()
+    for col in 0..dim64 {
+        let piv_row = col
+        let max_abs = std.f64.abs(mat[mat_idx(col, col)])
+        for row in (col + 1)..dim64 {
+            let v = std.f64.abs(mat[mat_idx(row, col)])
+            if v > max_abs {
+                max_abs = v
+                piv_row = row
+            }
+        }
+        if !std.f64.is_finite(max_abs) || max_abs < PIVOT_EPS {
+            sol.status = STATUS_SHORT_CIRCUIT
+            sol.eq_resistance_ohm = -1.0
+            sol.error_kind = ERR_PIVOT_SINGULAR
+            let fb = find_branch_by_var_idx(var_idx, role, m64, col.to_u32())
+            if fb >= 0 {
+                sol.error_primary_branch = fb
+                sol.error_branch_mask = branch_bit(fb.to_u32())
+            }
+            return sol
+        }
+        if piv_row != col {
+            for c_idx in col..dim64 {
+                let tmp = mat[mat_idx(col, c_idx)]
+                mat[mat_idx(col, c_idx)] = mat[mat_idx(piv_row, c_idx)]
+                mat[mat_idx(piv_row, c_idx)] = tmp
+            }
+            let tmp_b = rhs[col]
+            rhs[col] = rhs[piv_row]
+            rhs[piv_row] = tmp_b
+        }
+        let piv = mat[mat_idx(col, col)]
+        for row in (col + 1)..dim64 {
+            let factor = mat[mat_idx(row, col)] / piv
+            if std.f64.abs(factor) > 0.0 {
+                mat[mat_idx(row, col)] = 0.0
+                for c_idx in (col + 1)..dim64 {
+                    mat[mat_idx(row, c_idx)] = mat[mat_idx(row, c_idx)] - factor * mat[mat_idx(col, c_idx)]
+                }
+                rhs[row] = rhs[row] - factor * rhs[col]
+            }
+        }
+    }
+
+    // 後退代入
+    let x: [f64; 40] = [0.0; 40]
+    for step in 0..dim64 {
+        let row = dim64 - 1 - step
+        let sum = rhs[row]
+        for c_idx in (row + 1)..dim64 {
+            sum = sum - mat[mat_idx(row, c_idx)] * x[c_idx]
+        }
+        let diag = mat[mat_idx(row, row)]
+        if !std.f64.is_finite(diag) || std.f64.abs(diag) < PIVOT_EPS {
+            sol.status = STATUS_SINGULAR
+            sol.eq_resistance_ohm = -1.0
+            sol.error_kind = ERR_PIVOT_SINGULAR
+            let fb = find_branch_by_var_idx(var_idx, role, m64, row.to_u32())
+            if fb >= 0 {
+                sol.error_primary_branch = fb
+                sol.error_branch_mask = branch_bit(fb.to_u32())
+            }
+            return sol
+        }
+        let val = sum / diag
+        if !std.f64.is_finite(val) {
+            sol.status = STATUS_SINGULAR
+            sol.eq_resistance_ohm = -1.0
+            sol.error_kind = ERR_PIVOT_SINGULAR
+            let fb = find_branch_by_var_idx(var_idx, role, m64, row.to_u32())
+            if fb >= 0 {
+                sol.error_primary_branch = fb
+                sol.error_branch_mask = branch_bit(fb.to_u32())
+            }
+            return sol
+        }
+        x[row] = val
+    }
+
+    // Step 8: ノード電位・枝電流・電力・等価抵抗・プローブ電圧の展開
+    for ni in 0..n64 {
+        sol.node_v[ni] = snap_zero(x[ni])
+    }
+
+    let total_supply: f64 = 0.0
+    let total_load: f64 = 0.0
+    let active_vsrc_count: u32 = 0
+    let first_vsrc_idx: u64 = 0
+    let sum_vsrc_abs_i: f64 = 0.0
+
+    for bi in 0..m64 {
+        let br = c.branches[bi]
+        if br.node_a >= n || br.node_b >= n {
+            continue
+        }
+        let a = br.node_a.to_u64()
+        let b = br.node_b.to_u64()
+        let dv = snap_zero(sol.node_v[a] - sol.node_v[b])
+        sol.branch_v[bi] = dv
+
+        let rl = role[bi]
+        if rl == ROLE_OPEN {
+            sol.branch_i[bi] = 0.0
+            sol.branch_p[bi] = 0.0
+        } else if rl == ROLE_RESISTIVE {
+            let r_val = effective_r_load(br)
+            let cur = snap_zero(dv / r_val)
+            let pwr = snap_zero(r_val * cur * cur)
+            sol.branch_i[bi] = cur
+            sol.branch_p[bi] = pwr
+            total_load = total_load + pwr
+        } else if rl == ROLE_TINY_RES {
+            let cur = snap_zero(dv / TINY_WIRE_OHM)
+            let tiny_pwr = TINY_WIRE_OHM * cur * cur
+            sol.branch_i[bi] = cur
+            sol.branch_p[bi] = 0.0
+            total_load = total_load + tiny_pwr
+        } else if rl == ROLE_ZERO_V_SRC {
+            let k = var_idx[bi].to_u64()
+            sol.branch_i[bi] = snap_zero(x[k])
+            sol.branch_p[bi] = 0.0
+        } else if rl == ROLE_IDEAL_VSRC {
+            let k = var_idx[bi].to_u64()
+            let cur = snap_zero(x[k])
+            let e_eff = effective_emf(br)
+            sol.branch_i[bi] = cur
+            sol.branch_p[bi] = 0.0
+            total_supply = total_supply + (-e_eff * cur)
+            if active_vsrc_count == 0 {
+                first_vsrc_idx = bi
+            }
+            active_vsrc_count += 1
+            sum_vsrc_abs_i = sum_vsrc_abs_i + std.f64.abs(cur)
+        } else if rl == ROLE_NORTON_VSRC {
+            let r_int = effective_r_int(br)
+            let e_eff = effective_emf(br)
+            let cur = snap_zero((dv - e_eff) / r_int)
+            let p_int = snap_zero(r_int * cur * cur)
+            sol.branch_i[bi] = cur
+            sol.branch_p[bi] = p_int
+            total_load = total_load + p_int
+            total_supply = total_supply + (-e_eff * cur)
+            if active_vsrc_count == 0 {
+                first_vsrc_idx = bi
+            }
+            active_vsrc_count += 1
+            sum_vsrc_abs_i = sum_vsrc_abs_i + std.f64.abs(cur)
+        } else if rl == ROLE_SELF_NORTON {
+            // 自己短絡した内部抵抗つき電池
+            let r_int = effective_r_int(br)
+            let e_eff = effective_emf(br)
+            let cur = snap_zero(-e_eff / r_int)
+            let p_int = snap_zero(r_int * cur * cur)
+            sol.branch_i[bi] = cur
+            sol.branch_p[bi] = p_int
+            total_load = total_load + p_int
+            total_supply = total_supply + (-e_eff * cur)
+            if active_vsrc_count == 0 {
+                first_vsrc_idx = bi
+            }
+            active_vsrc_count += 1
+            sum_vsrc_abs_i = sum_vsrc_abs_i + std.f64.abs(cur)
+        }
+    }
+
+    sol.total_supply_w = snap_zero(total_supply)
+    sol.total_load_w = snap_zero(total_load)
+
+    // 等価抵抗の算出（単一電源時は外部等価抵抗 |V_term| / |I|、多電源時は正味実効抵抗、開放時は -1.0）
+    if active_vsrc_count == 1 {
+        let i_src = std.f64.abs(sol.branch_i[first_vsrc_idx])
+        if i_src > 1.0e-12 {
+            let v_term = std.f64.abs(sol.branch_v[first_vsrc_idx])
+            sol.eq_resistance_ohm = snap_zero(v_term / i_src)
+        } else {
+            sol.eq_resistance_ohm = -1.0
+        }
+    } else if active_vsrc_count > 1 && sol.total_supply_w > 1.0e-12 && sum_vsrc_abs_i > 1.0e-12 {
+        sol.eq_resistance_ohm = snap_zero(sol.total_supply_w / (sum_vsrc_abs_i * sum_vsrc_abs_i))
+    } else {
+        sol.eq_resistance_ohm = -1.0
+    }
+
+    // 電圧計プローブ電位差
+    if c.probe_pos < n && c.probe_neg < n {
+        sol.probe_dv = snap_zero(sol.node_v[c.probe_pos.to_u64()] - sol.node_v[c.probe_neg.to_u64()])
+    } else {
+        sol.probe_dv = 0.0
+    }
+
+    // 最終有限値ガード（万一の NaN/Inf を完全遮断）
+    if !solution_all_finite(sol, n, m) {
+        let safe = solution_empty(STATUS_SINGULAR)
+        safe.eq_group_count = sol.eq_group_count
+        safe.node_eq_group = sol.node_eq_group
+        safe.node_floating = sol.node_floating
+        safe.error_kind = ERR_PIVOT_SINGULAR
+        for bi in 0..m64 {
+            if !std.f64.is_finite(sol.branch_i[bi])
+                || !std.f64.is_finite(sol.branch_v[bi])
+                || !std.f64.is_finite(sol.branch_p[bi])
+            {
+                if safe.error_primary_branch < 0 {
+                    safe.error_primary_branch = bi.to_i32()
+                }
+                safe.error_branch_mask = safe.error_branch_mask | branch_bit(bi.to_u32())
+            }
+        }
+        return safe
+    }
+
+    sol
+}
+
+// 解に含まれる全浮動小数点値が有限であることを検証する
+pub fn solution_all_finite(sol: CircuitSolution, node_count: u32, branch_count: u32) -> bool {
+    let n64 = if node_count > MAX_NODES { MAX_NODES.to_u64() } else { node_count.to_u64() }
+    let m64 = if branch_count > MAX_BRANCHES { MAX_BRANCHES.to_u64() } else { branch_count.to_u64() }
+    if !std.f64.is_finite(sol.total_supply_w)
+        || !std.f64.is_finite(sol.total_load_w)
+        || !std.f64.is_finite(sol.eq_resistance_ohm)
+        || !std.f64.is_finite(sol.probe_dv)
+    {
+        return false
+    }
+    for ni in 0..n64 {
+        if !std.f64.is_finite(sol.node_v[ni]) {
+            return false
+        }
+    }
+    for bi in 0..m64 {
+        if !std.f64.is_finite(sol.branch_i[bi])
+            || !std.f64.is_finite(sol.branch_v[bi])
+            || !std.f64.is_finite(sol.branch_p[bi])
+        {
+            return false
+        }
+    }
+    true
+}

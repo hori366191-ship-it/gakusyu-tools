@@ -1,0 +1,797 @@
+namespace app20.presets
+
+// 収録プリセット総数（中学 5 種: 0..4、高校 5 種: 5..9）
+pub const PRESET_COUNT: u32 = 10
+
+pub const PRESET_BASIC_LOOP: u32 = 0
+pub const PRESET_SERIES_2: u32 = 1
+pub const PRESET_PARALLEL_3: u32 = 2
+pub const PRESET_MIXED_SP: u32 = 3
+pub const PRESET_BULB_COMPARE: u32 = 4
+pub const PRESET_WHEATSTONE: u32 = 5
+pub const PRESET_INTERNAL_R: u32 = 6
+pub const PRESET_MULTI_SOURCE: u32 = 7
+pub const PRESET_ILLUSION_3PAR: u32 = 8
+pub const PRESET_SYMMETRIC: u32 = 9
+// 自由回路ビルダー用プリセット ID
+pub const PRESET_CUSTOM: u32 = 10
+
+// 自由回路 5x3 グリッド定数（計 15 点、MAX_NODES = 16 以内）
+pub const GRID_COLS: u32 = 5
+pub const GRID_ROWS: u32 = 3
+pub const GRID_COUNT: u32 = 15
+// 既存ノード再利用の距離閾値（0.18 -> 2乗距離 0.0324）
+pub const GRID_REUSE_DIST: f32 = 0.18
+pub const GRID_REUSE_DIST2: f32 = 0.0324
+// 盤面グリッドピックの吸着半径
+pub const GRID_PICK_MAX_DIST: f32 = 0.42
+
+// グリッド列 gx (0..4) の X 座標（-1.80, -0.90, 0.00, +0.90, +1.80）
+pub fn grid_x(gx: u32) -> f32 {
+    -1.80 + gx.to_f32() * 0.90
+}
+
+// グリッド行 gz (0..2) の Z 座標（-1.00, 0.00, +1.00）
+pub fn grid_z(gz: u32) -> f32 {
+    -1.00 + gz.to_f32() * 1.00
+}
+
+// グリッド ID gid (0..14、gid = gz * 5 + gx) のワールド (x, z) 座標
+pub fn grid_id_xz(gid: u32) -> (f32, f32) {
+    let gx = gid % GRID_COLS
+    let gz = gid / GRID_COLS
+    (grid_x(gx), grid_z(gz))
+}
+
+// 自由回路スターター（左側 (gx=0, gz=0) と (gx=0, gz=2) に 6.0V 電池 1 本を自然極性で配置）
+pub fn preset_custom_starter() -> app20.circuit.Circuit {
+    let c = app20.circuit.circuit_empty(PRESET_CUSTOM)
+    // 既存プリセットと同一極性規約: 手前側 (0,2) を負極=0V 基準、奥側 (0,0) を正極 (+6V)
+    let n_neg = app20.circuit.add_node(mut c, grid_x(0), grid_z(2))
+    let n_pos = app20.circuit.add_node(mut c, grid_x(0), grid_z(0))
+    let _ = app20.circuit.add_branch(
+        mut c,
+        app20.circuit.branch_new(n_pos, n_neg, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false),
+    )
+    c.ground_node = n_neg
+    c.probe_pos = n_pos
+    c.probe_neg = n_neg
+    c
+}
+
+// プリセット ID（0..=9）から回路グラフを生成する（範囲外は 0 にフォールバック）
+pub fn load_preset(preset_id: u32) -> app20.circuit.Circuit {
+    if preset_id == PRESET_SERIES_2 {
+        return preset_series_2()
+    }
+    if preset_id == PRESET_PARALLEL_3 {
+        return preset_parallel_3()
+    }
+    if preset_id == PRESET_MIXED_SP {
+        return preset_mixed_sp()
+    }
+    if preset_id == PRESET_BULB_COMPARE {
+        return preset_bulb_compare()
+    }
+    if preset_id == PRESET_WHEATSTONE {
+        return preset_wheatstone()
+    }
+    if preset_id == PRESET_INTERNAL_R {
+        return preset_internal_r()
+    }
+    if preset_id == PRESET_MULTI_SOURCE {
+        return preset_multi_source()
+    }
+    if preset_id == PRESET_ILLUSION_3PAR {
+        return preset_illusion_3par()
+    }
+    if preset_id == PRESET_SYMMETRIC {
+        return preset_symmetric()
+    }
+    preset_basic_loop()
+}
+
+// プリセット 0: 基本の 1 ループ回路（6V 電池・ナイフスイッチ・10Ω 抵抗・電流計）
+// 大型木台上の完全直交長方形レイアウト
+pub fn preset_basic_loop() -> app20.circuit.Circuit {
+    let c = app20.circuit.circuit_empty(PRESET_BASIC_LOOP)
+    let n0 = app20.circuit.add_node(mut c, -1.60, 0.86)
+    let n1 = app20.circuit.add_node(mut c, -1.60, -0.86)
+    let n2 = app20.circuit.add_node(mut c, 1.32, -0.86)
+    let n3 = app20.circuit.add_node(mut c, 1.32, 0.86)
+
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, true))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n3, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n0, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+
+    c.ground_node = n0
+    c.probe_pos = n2
+    c.probe_neg = n3
+    c
+}
+
+// プリセット 1: 直列 2 連回路（6V・スイッチ・R1=10Ω・R2=20Ω・電流計）
+// 踊り場ノード n3 の電位 4.0V（R1 降下 2.0V、R2 降下 4.0V）
+// 長方形ループ上に R10Ω（水平）・R20Ω（垂直）を正立配置（斜め 0 本）
+pub fn preset_series_2() -> app20.circuit.Circuit {
+    let c = app20.circuit.circuit_empty(PRESET_SERIES_2)
+    let n0 = app20.circuit.add_node(mut c, -1.62, 0.86)
+    let n1 = app20.circuit.add_node(mut c, -1.62, -0.86)
+    let n2 = app20.circuit.add_node(mut c, -0.30, -0.86)
+    let n3 = app20.circuit.add_node(mut c, 1.32, -0.86)
+    let n4 = app20.circuit.add_node(mut c, 1.32, 0.86)
+
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, true))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n3, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n4, app20.circuit.KIND_RESISTOR, 20.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n4, n0, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+
+    c.ground_node = n0
+    c.probe_pos = n3
+    c.probe_neg = n4
+    c
+}
+
+// プリセット 2: 並列 3 枝回路（6V・幹線電流計・枝1[10Ω+SW閉+A1]・枝2[20Ω+SW閉+A2]・枝3[30Ω+SW開+A3]）
+// ブランチ番号: 0=電源, 1=幹線A, 2=SW1, 3=R1(10), 4=A1, 5=SW2, 6=R2(20), 7=A2, 8=SW3(開), 9=R3(30), 10=A3, 11=帰還線
+// 左縦バス (-1.04) から水平 3 レーン（z = -0.96, -0.18, +0.60、均等間隔 0.78）を伸ばし右縦バス (+1.46) へ直交合流
+pub fn preset_parallel_3() -> app20.circuit.Circuit {
+    let c = app20.circuit.circuit_empty(PRESET_PARALLEL_3)
+    let n0 = app20.circuit.add_node(mut c, -1.78, 1.10)
+    let n1 = app20.circuit.add_node(mut c, -1.78, -0.96)
+    let n2 = app20.circuit.add_node(mut c, -1.04, -0.96)
+    let n3 = app20.circuit.add_node(mut c, 1.46, 1.10)
+    // 枝 1（上段レーン）
+    let n4 = app20.circuit.add_node(mut c, -0.22, -0.96)
+    let n5 = app20.circuit.add_node(mut c, 0.62, -0.96)
+    // 枝 2（中段レーン）
+    let n6 = app20.circuit.add_node(mut c, -0.22, -0.18)
+    let n7 = app20.circuit.add_node(mut c, 0.62, -0.18)
+    // 枝 3（下段レーン）
+    let n8 = app20.circuit.add_node(mut c, -0.22, 0.60)
+    let n9 = app20.circuit.add_node(mut c, 0.62, 0.60)
+
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    // 枝 1
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n4, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, true))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n4, n5, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n5, n3, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    // 枝 2
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n6, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, true))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n6, n7, app20.circuit.KIND_RESISTOR, 20.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n7, n3, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    // 枝 3（初期開）
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n8, app20.circuit.KIND_WIRE, 0.0, 0.0, false, false, true, true))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n8, n9, app20.circuit.KIND_RESISTOR, 30.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n9, n3, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    // 下階帰還線
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n0, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, false, false))
+
+    c.ground_node = n0
+    c.probe_pos = n4
+    c.probe_neg = n5
+    c
+}
+
+// プリセット 3: 直並列混合回路（6V・直列 R1=10Ω ＋ 並列 R2=20Ω // R3=20Ω）
+// 合成抵抗 20Ω、幹線 0.30A、各並列枝 0.15A、踊り場電位 3.0V
+// 直列区間（水平）→ 縦分岐バス → 平行 2 枝（抵抗＋電流計）→ 縦合流バスで完全直交
+pub fn preset_mixed_sp() -> app20.circuit.Circuit {
+    let c = app20.circuit.circuit_empty(PRESET_MIXED_SP)
+    let n0 = app20.circuit.add_node(mut c, -1.72, 0.92)
+    let n1 = app20.circuit.add_node(mut c, -1.72, -0.82)
+    let n2 = app20.circuit.add_node(mut c, -0.96, -0.82)
+    let n3 = app20.circuit.add_node(mut c, -0.06, -0.82)
+    let n4 = app20.circuit.add_node(mut c, 0.80, -0.82)
+    let n5 = app20.circuit.add_node(mut c, 0.80, 0.16)
+    let n6 = app20.circuit.add_node(mut c, 1.58, 0.92)
+
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n3, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n4, app20.circuit.KIND_RESISTOR, 20.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n4, n6, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n5, app20.circuit.KIND_RESISTOR, 20.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n5, n6, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n6, n0, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, false, false))
+
+    c.ground_node = n0
+    c.probe_pos = n3
+    c.probe_neg = n6
+    c
+}
+
+// プリセット 4: 豆電球 2 灯比較盤（6V・豆電球2個[各10Ω]＋切替スイッチ群で直列⇄並列切替）
+// ブランチ番号: 0=電源, 1=幹線A, 2=豆電球1(10Ω), 3=豆電球2(10Ω), 4=SW_SERIES(初期閉), 5=SW_PAR_TOP(初期開), 6=SW_PAR_BOT(初期開), 7=帰還線
+// 2 豆電球＋切替スイッチを長方形＋垂直切替枝の完全直交格子へ配置（斜め 0 本・交差 0 本）
+pub fn preset_bulb_compare() -> app20.circuit.Circuit {
+    let c = app20.circuit.circuit_empty(PRESET_BULB_COMPARE)
+    let n0 = app20.circuit.add_node(mut c, -1.72, 0.96)
+    let n1 = app20.circuit.add_node(mut c, -1.72, -0.88)
+    let n2 = app20.circuit.add_node(mut c, -0.84, -0.88)
+    let n3 = app20.circuit.add_node(mut c, 0.32, -0.88)
+    let n4 = app20.circuit.add_node(mut c, 0.32, 0.16)
+    let n5 = app20.circuit.add_node(mut c, 1.48, 0.16)
+
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n3, app20.circuit.KIND_BULB, 10.0, 10.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n4, n5, app20.circuit.KIND_BULB, 10.0, 10.0, true, false, true, false))
+    // 直列切替スイッチ（n3 - n4、垂直枝）
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n4, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, true))
+    // 並列上バイパススイッチ（n2 - n4、VH 直交 L 字）
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n4, app20.circuit.KIND_WIRE, 0.0, 0.0, false, false, true, true))
+    // 並列下バイパススイッチ（n3 - n5、HV 直交 L 字）
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n5, app20.circuit.KIND_WIRE, 0.0, 0.0, false, false, true, true))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n5, n0, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, false, false))
+
+    c.ground_node = n0
+    c.probe_pos = n2
+    c.probe_neg = n3
+    c
+}
+
+// 豆電球 2 灯比較盤（プリセット 4）の直列モード⇄並列モードを安全にワンタッチ切替する
+pub fn set_bulb_compare_parallel(mut c: app20.circuit.Circuit, parallel: bool) -> bool {
+    if c.preset_id != PRESET_BULB_COMPARE || c.branch_count < 7 {
+        return false
+    }
+    let _ = app20.circuit.set_branch_closed(mut c, 4, !parallel)
+    let _ = app20.circuit.set_branch_closed(mut c, 5, parallel)
+    let _ = app20.circuit.set_branch_closed(mut c, 6, parallel)
+    true
+}
+
+// プリセット 5: ホイートストンブリッジ（6V・R1=10Ω, R2=20Ω, R3=15Ω, R4=30Ω＋中央検流計＆中央スイッチ）
+// ブランチ番号: 0=電源, 1=幹線A, 2=R1(10), 3=R2(20), 4=R3(15), 5=R4(30), 6=中央SW, 7=中央検流計G, 8=帰還線
+// 教科書標準の H 型 2 列直交ブリッジ（上段 R1/R3、下段 R2/R4、中央垂直に SW＋検流計 G、十分な縦クリアランス）
+pub fn preset_wheatstone() -> app20.circuit.Circuit {
+    let c = app20.circuit.circuit_empty(PRESET_WHEATSTONE)
+    let n0 = app20.circuit.add_node(mut c, -1.78, 1.08)
+    let n1 = app20.circuit.add_node(mut c, -1.78, -0.94)
+    let n2 = app20.circuit.add_node(mut c, -0.98, -0.94)
+    let n3 = app20.circuit.add_node(mut c, 0.26, -0.94)
+    let n4 = app20.circuit.add_node(mut c, 0.26, 0.64)
+    let n5 = app20.circuit.add_node(mut c, 1.50, 0.64)
+    let n6 = app20.circuit.add_node(mut c, 0.26, -0.22)
+
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n3, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n4, app20.circuit.KIND_RESISTOR, 20.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n5, app20.circuit.KIND_RESISTOR, 15.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n4, n5, app20.circuit.KIND_RESISTOR, 30.0, 0.0, true, false, true, false))
+    // 中央スイッチと中央検流計（n3 -> n6 -> n4、垂直橋渡し）
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n6, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, true))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n6, n4, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n5, n0, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, false, false))
+
+    c.ground_node = n0
+    c.probe_pos = n3
+    c.probe_neg = n4
+    c
+}
+
+// プリセット 6: 内部抵抗つき電池＆可変負荷（E=6V, r=2Ω・負荷抵抗 10Ω・電流計）
+// I = 0.5A, 端子電圧 V = 6 - 2*0.5 = 5.0V
+pub fn preset_internal_r() -> app20.circuit.Circuit {
+    let c = app20.circuit.circuit_empty(PRESET_INTERNAL_R)
+    let n0 = app20.circuit.add_node(mut c, -1.60, 0.86)
+    let n1 = app20.circuit.add_node(mut c, -1.60, -0.86)
+    let n2 = app20.circuit.add_node(mut c, 1.32, -0.86)
+    let n3 = app20.circuit.add_node(mut c, 1.32, 0.86)
+
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 2.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, true))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n3, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n0, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+
+    c.ground_node = n0
+    c.probe_pos = n1
+    c.probe_neg = n0
+    c
+}
+
+// プリセット 7: 多電源 2 ループ回路（E1=6V, E2=3V, R1=10Ω, R2=10Ω, R3=20Ω）
+// 中央上ノード V2 = 3.6V, I_R1 = +0.24A, I_R3 = +0.18A, I_R2(3->2) = -0.06A（E2へ逆流充電）
+// ブランチ番号: 0=E1(6V), 1=R1(10Ω), 2=R3(20Ω), 3=R2(10Ω), 4=E2(3V), 5=左A1, 6=右A2
+pub fn preset_multi_source() -> app20.circuit.Circuit {
+    let c = app20.circuit.circuit_empty(PRESET_MULTI_SOURCE)
+    let n0 = app20.circuit.add_node(mut c, -0.10, 0.88)
+    let n1 = app20.circuit.add_node(mut c, -1.66, -0.86)
+    let n2 = app20.circuit.add_node(mut c, -0.10, -0.86)
+    let n3 = app20.circuit.add_node(mut c, 1.46, -0.86)
+    let n4 = app20.circuit.add_node(mut c, -1.66, 0.88)
+    let n5 = app20.circuit.add_node(mut c, 1.46, 0.88)
+
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n4, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n0, app20.circuit.KIND_RESISTOR, 20.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n2, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n5, app20.circuit.KIND_VSOURCE, 3.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n4, n0, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n5, n0, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+
+    c.ground_node = n0
+    c.probe_pos = n2
+    c.probe_neg = n0
+    c
+}
+
+// プリセット 8: 見た目だまし回路（直列配置の R1=12Ω, R2=12Ω, R3=12Ω ＋ 2本のバイパス導線）
+// 等電位色分けすると実は 3 並列（等電位グループ数 2、R_eq = 4.0Ω、各抵抗 0.5A、幹線 1.5A）
+// ブランチ番号: 0=電源, 1=幹線A, 2=R1(12), 3=R2(12), 4=R3(12), 5=上バイパス(n2-n4), 6=下バイパス(n3-n5), 7=帰還線
+// 中央水平レーンに 3 抵抗を並べ、b5 を上コの字・b6 を下コの字で独立迂回（重畳 0・斜め 0）
+pub fn preset_illusion_3par() -> app20.circuit.Circuit {
+    let c = app20.circuit.circuit_empty(PRESET_ILLUSION_3PAR)
+    let n0 = app20.circuit.add_node(mut c, -1.78, 0.98)
+    let n1 = app20.circuit.add_node(mut c, -1.78, 0.00)
+    let n2 = app20.circuit.add_node(mut c, -0.96, 0.00)
+    let n3 = app20.circuit.add_node(mut c, -0.14, 0.00)
+    let n4 = app20.circuit.add_node(mut c, 0.68, 0.00)
+    let n5 = app20.circuit.add_node(mut c, 1.50, 0.00)
+
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n3, app20.circuit.KIND_RESISTOR, 12.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n4, app20.circuit.KIND_RESISTOR, 12.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n4, n5, app20.circuit.KIND_RESISTOR, 12.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n4, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, true))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n5, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, true, true))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n5, n0, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, false, false))
+
+    c.ground_node = n0
+    c.probe_pos = n2
+    c.probe_neg = n3
+    c
+}
+
+// プリセット 9: 対称ブリッジ／ラダー回路（4辺すべて 10Ω、中央等電位枝 branch 6）
+// branch 6 を Open / Resistor / Wire のどれに変えても他枝電流 0.30A・幹線 0.60A・R_eq = 10.0Ω が完全不変
+// 教科書標準の H 型 2 列直交ブリッジ（上段 R1/R3、下段 R2/R4、中央垂直等電位枝）
+pub fn preset_symmetric() -> app20.circuit.Circuit {
+    let c = app20.circuit.circuit_empty(PRESET_SYMMETRIC)
+    let n0 = app20.circuit.add_node(mut c, -1.78, 1.08)
+    let n1 = app20.circuit.add_node(mut c, -1.78, -0.94)
+    let n2 = app20.circuit.add_node(mut c, -0.98, -0.94)
+    let n3 = app20.circuit.add_node(mut c, 0.26, -0.94)
+    let n4 = app20.circuit.add_node(mut c, 0.26, 0.64)
+    let n5 = app20.circuit.add_node(mut c, 1.50, 0.64)
+
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n0, app20.circuit.KIND_VSOURCE, 6.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n1, n2, app20.circuit.KIND_AMMETER, 0.0, 0.0, true, false, false, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n3, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n2, n4, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n5, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n4, n5, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, false))
+    // 対称中央等電位枝（n3 - n4、垂直橋渡し）
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n3, n4, app20.circuit.KIND_RESISTOR, 10.0, 0.0, true, false, true, true))
+    let _ = app20.circuit.add_branch(mut c, app20.circuit.branch_new(n5, n0, app20.circuit.KIND_WIRE, 0.0, 0.0, true, false, false, false))
+
+    c.ground_node = n0
+    c.probe_pos = n3
+    c.probe_neg = n4
+    c
+}
+
+// --- 共通直交ポリライン・ルーター（導線・部品・電位リフター・光粒・ヒット判定の単一正本） ---
+
+priv const ROUTE_AUTO: u32 = 0
+priv const ROUTE_HV: u32 = 1
+priv const ROUTE_VH: u32 = 2
+priv const ROUTE_U_TOP: u32 = 3
+priv const ROUTE_U_BOT: u32 = 4
+priv const ROUTE_P8_RET: u32 = 5
+
+// ブランチ 1 本の完全直交ポリラインと部品正立姿勢（完全 Copy・フレーム内ゼロアロケーション）
+@derive(Copy)
+pub struct BranchRoute {
+    pub pt_count: u32
+    pub px: [f32; 4]
+    pub pz: [f32; 4]
+    pub part_seg: u32
+    pub part_x: f32
+    pub part_z: f32
+    pub part_yaw: f32
+    pub dir_x: f32
+    pub dir_z: f32
+    pub part_seg_len: f32
+    pub total_len: f32
+}
+
+// プリセット別の明示的直交ルート種別（斜め・交差・重畳をゼロにする）
+priv fn route_mode_for(preset_id: u32, bi: u32) -> u32 {
+    if preset_id == PRESET_PARALLEL_3 {
+        if bi == 4 || bi == 7 || bi == 10 { return ROUTE_HV }
+        if bi == 5 || bi == 8 { return ROUTE_VH }
+    } else if preset_id == PRESET_MIXED_SP {
+        if bi == 4 || bi == 6 { return ROUTE_HV }
+        if bi == 5 { return ROUTE_VH }
+    } else if preset_id == PRESET_BULB_COMPARE {
+        if bi == 6 { return ROUTE_HV }
+        if bi == 5 || bi == 7 { return ROUTE_VH }
+    } else if preset_id == PRESET_WHEATSTONE {
+        if bi == 4 { return ROUTE_HV }
+        if bi == 3 || bi == 8 { return ROUTE_VH }
+    } else if preset_id == PRESET_ILLUSION_3PAR {
+        if bi == 5 { return ROUTE_U_TOP }
+        if bi == 6 { return ROUTE_U_BOT }
+        if bi == 7 { return ROUTE_P8_RET }
+    } else if preset_id == PRESET_SYMMETRIC {
+        if bi == 4 { return ROUTE_HV }
+        if bi == 3 || bi == 7 { return ROUTE_VH }
+    }
+    ROUTE_AUTO
+}
+
+// 軸平行方向から直交姿勢角 (0, PI, +HALF_PI, -HALF_PI) を厳密決定する
+priv fn ortho_yaw_from_delta(dx: f32, dz: f32) -> (f32, f32, f32) {
+    if std.f32.abs(dx) >= std.f32.abs(dz) {
+        if dx >= 0.0 {
+            (0.0, 1.0, 0.0)
+        } else {
+            (std.f32.PI, -1.0, 0.0)
+        }
+    } else if dz < 0.0 {
+        (std.f32.HALF_PI, 0.0, -1.0)
+    } else {
+        (-std.f32.HALF_PI, 0.0, 1.0)
+    }
+}
+
+// ブランチ bi の直交ポリライン（直線 / L 字 / コの字）および部品正立位置・姿勢を返す
+pub fn branch_route(c: app20.circuit.Circuit, bi: u32) -> BranchRoute {
+    let px: [f32; 4] = [0.0; 4]
+    let pz: [f32; 4] = [0.0; 4]
+    if bi >= c.branch_count || bi >= app20.circuit.MAX_BRANCHES {
+        return BranchRoute {
+            pt_count: 2,
+            px: px,
+            pz: pz,
+            part_seg: 0,
+            part_x: 0.0,
+            part_z: 0.0,
+            part_yaw: 0.0,
+            dir_x: 1.0,
+            dir_z: 0.0,
+            part_seg_len: 0.0,
+            total_len: 0.0,
+        }
+    }
+    let br = c.branches[bi.to_u64()]
+    if br.node_a >= c.node_count || br.node_b >= c.node_count {
+        return BranchRoute {
+            pt_count: 2,
+            px: px,
+            pz: pz,
+            part_seg: 0,
+            part_x: 0.0,
+            part_z: 0.0,
+            part_yaw: 0.0,
+            dir_x: 1.0,
+            dir_z: 0.0,
+            part_seg_len: 0.0,
+            total_len: 0.0,
+        }
+    }
+
+    let na = c.nodes[br.node_a.to_u64()]
+    let nb = c.nodes[br.node_b.to_u64()]
+    let dx = nb.x - na.x
+    let dz = nb.z - na.z
+    let mode = route_mode_for(c.preset_id, bi)
+
+    // 同一無向ノードペア {min(a,b), max(a,b)} を共有する多重並列ブランチの本数と順序を検出
+    let par_lo: u32 = if br.node_a < br.node_b { br.node_a } else { br.node_b }
+    let par_hi: u32 = if br.node_a < br.node_b { br.node_b } else { br.node_a }
+    let par_count: u32 = 0
+    let par_rank: u32 = 0
+    if mode == ROUTE_AUTO && br.node_a != br.node_b {
+        let m64 = if c.branch_count > app20.circuit.MAX_BRANCHES {
+            app20.circuit.MAX_BRANCHES.to_u64()
+        } else {
+            c.branch_count.to_u64()
+        }
+        for other in 0..m64 {
+            let ob = c.branches[other]
+            let o_lo = if ob.node_a < ob.node_b { ob.node_a } else { ob.node_b }
+            let o_hi = if ob.node_a < ob.node_b { ob.node_b } else { ob.node_a }
+            if o_lo == par_lo && o_hi == par_hi {
+                if other.to_u32() < bi {
+                    par_rank += 1
+                }
+                par_count += 1
+            }
+        }
+    }
+
+    let pt_count: u32 = 2
+    let part_seg: u32 = 0
+
+    if mode == ROUTE_U_TOP {
+        pt_count = 4
+        part_seg = 1
+        px[0] = na.x
+        pz[0] = na.z
+        px[1] = na.x
+        pz[1] = -0.82
+        px[2] = nb.x
+        pz[2] = -0.82
+        px[3] = nb.x
+        pz[3] = nb.z
+    } else if mode == ROUTE_U_BOT {
+        pt_count = 4
+        part_seg = 1
+        px[0] = na.x
+        pz[0] = na.z
+        px[1] = na.x
+        pz[1] = 0.66
+        px[2] = nb.x
+        pz[2] = 0.66
+        px[3] = nb.x
+        pz[3] = nb.z
+    } else if mode == ROUTE_P8_RET {
+        pt_count = 4
+        part_seg = 2
+        px[0] = na.x
+        pz[0] = na.z
+        px[1] = 1.78
+        pz[1] = na.z
+        px[2] = 1.78
+        pz[2] = nb.z
+        px[3] = nb.x
+        pz[3] = nb.z
+    } else if mode == ROUTE_AUTO && par_count >= 2 {
+        // 多重並列枝の自動直交迂回ルーティング（部品本体・導線・ラベル・ヒット判定の重なりを完全防止）
+        let n_lo = c.nodes[par_lo.to_u64()]
+        let n_hi = c.nodes[par_hi.to_u64()]
+        let rdx = n_hi.x - n_lo.x
+        let rdz = n_hi.z - n_lo.z
+
+        // 本数 count と順位 k から対称オフセット量を決定（2本: ±0.38、3本: -0.50/0.0/+0.50、4本以上: 等間隔）
+        let off: f32 = if par_count == 2 {
+            if par_rank == 0 { -0.38 } else { 0.38 }
+        } else if par_count == 3 {
+            if par_rank == 0 { -0.50 } else if par_rank == 1 { 0.0 } else { 0.50 }
+        } else {
+            let span = std.f32.min(0.78, 0.50 + (par_count - 3).to_f32() * 0.14)
+            let step = (2.0 * span) / (par_count - 1).to_f32()
+            -span + par_rank.to_f32() * step
+        }
+
+        if std.f32.abs(rdz) < 1.0e-3 {
+            // 水平ペア: Z 方向へコの字迂回
+            if std.f32.abs(off) < 1.0e-3 {
+                pt_count = 2
+                part_seg = 0
+                px[0] = na.x
+                pz[0] = na.z
+                px[1] = nb.x
+                pz[1] = nb.z
+            } else {
+                let z_lane = std.f32.clamp(na.z + off, -1.36, 1.36)
+                pt_count = 4
+                part_seg = 1
+                px[0] = na.x
+                pz[0] = na.z
+                px[1] = na.x
+                pz[1] = z_lane
+                px[2] = nb.x
+                pz[2] = z_lane
+                px[3] = nb.x
+                pz[3] = nb.z
+            }
+        } else if std.f32.abs(rdx) < 1.0e-3 {
+            // 垂直ペア: X 方向へコの字迂回
+            if std.f32.abs(off) < 1.0e-3 {
+                pt_count = 2
+                part_seg = 0
+                px[0] = na.x
+                pz[0] = na.z
+                px[1] = nb.x
+                pz[1] = nb.z
+            } else {
+                let x_lane = std.f32.clamp(na.x + off, -2.14, 2.14)
+                pt_count = 4
+                part_seg = 1
+                px[0] = na.x
+                pz[0] = na.z
+                px[1] = x_lane
+                pz[1] = na.z
+                px[2] = x_lane
+                pz[2] = nb.z
+                px[3] = nb.x
+                pz[3] = nb.z
+            }
+        } else if par_rank == 0 || par_rank == 1 {
+            // 斜めペアの 1 本目・2 本目: 長方形の 2 つの角 (n_hi.x, n_lo.z) と (n_lo.x, n_hi.z) へ分離
+            let corner_x = if par_rank == 0 { n_hi.x } else { n_lo.x }
+            let corner_z = if par_rank == 0 { n_lo.z } else { n_hi.z }
+            pt_count = 3
+            px[0] = na.x
+            pz[0] = na.z
+            px[1] = corner_x
+            pz[1] = corner_z
+            px[2] = nb.x
+            pz[2] = nb.z
+            let l0 = std.f32.abs(px[1] - px[0]) + std.f32.abs(pz[1] - pz[0])
+            let l1 = std.f32.abs(px[2] - px[1]) + std.f32.abs(pz[2] - pz[1])
+            part_seg = if l0 >= l1 { 0 } else { 1 }
+        } else {
+            // 斜めペアの 3 本目以降: 主軸に直交する中間レーン経由の 4 点直交ルート
+            pt_count = 4
+            part_seg = 1
+            if std.f32.abs(rdx) >= std.f32.abs(rdz) {
+                let z_lane = std.f32.clamp((na.z + nb.z) * 0.5 + off * 0.55, -1.36, 1.36)
+                px[0] = na.x
+                pz[0] = na.z
+                px[1] = na.x
+                pz[1] = z_lane
+                px[2] = nb.x
+                pz[2] = z_lane
+                px[3] = nb.x
+                pz[3] = nb.z
+            } else {
+                let x_lane = std.f32.clamp((na.x + nb.x) * 0.5 + off * 0.55, -2.14, 2.14)
+                px[0] = na.x
+                pz[0] = na.z
+                px[1] = x_lane
+                pz[1] = na.z
+                px[2] = x_lane
+                pz[2] = nb.z
+                px[3] = nb.x
+                pz[3] = nb.z
+            }
+        }
+    } else if std.f32.abs(dx) < 1.0e-3 || std.f32.abs(dz) < 1.0e-3 {
+        pt_count = 2
+        part_seg = 0
+        px[0] = na.x
+        pz[0] = na.z
+        px[1] = nb.x
+        pz[1] = nb.z
+    } else {
+        let use_hv = if mode == ROUTE_HV {
+            true
+        } else if mode == ROUTE_VH {
+            false
+        } else {
+            std.f32.abs(dx) >= std.f32.abs(dz)
+        }
+        pt_count = 3
+        px[0] = na.x
+        pz[0] = na.z
+        if use_hv {
+            px[1] = nb.x
+            pz[1] = na.z
+            part_seg = 0
+        } else {
+            px[1] = na.x
+            pz[1] = nb.z
+            part_seg = 1
+        }
+        px[2] = nb.x
+        pz[2] = nb.z
+    }
+
+    let total_len: f32 = 0.0
+    let seg_count = (pt_count - 1).to_u64()
+    for si in 0..seg_count {
+        let sdx = px[si + 1] - px[si]
+        let sdz = pz[si + 1] - pz[si]
+        total_len = total_len + std.f32.sqrt(sdx * sdx + sdz * sdz)
+    }
+
+    let ps = part_seg.to_u64()
+    let sx0 = px[ps]
+    let sz0 = pz[ps]
+    let sx1 = px[ps + 1]
+    let sz1 = pz[ps + 1]
+    let pdx = sx1 - sx0
+    let pdz = sz1 - sz0
+    let plen = std.f32.sqrt(pdx * pdx + pdz * pdz)
+    let orient = ortho_yaw_from_delta(pdx, pdz)
+
+    BranchRoute {
+        pt_count: pt_count,
+        px: px,
+        pz: pz,
+        part_seg: part_seg,
+        part_x: (sx0 + sx1) * 0.5,
+        part_z: (sz0 + sz1) * 0.5,
+        part_yaw: orient.0,
+        dir_x: orient.1,
+        dir_z: orient.2,
+        part_seg_len: plen,
+        total_len: total_len,
+    }
+}
+
+// ポリライン全長に対する位置パラメータ t ∈ [0, 1] から (x, z) を厳密補間する
+pub fn sample_route_xz(route: BranchRoute, t_raw: f32) -> (f32, f32) {
+    let t = std.f32.clamp(t_raw, 0.0, 1.0)
+    if route.pt_count < 2 || route.total_len <= 1.0e-5 {
+        return (route.px[0], route.pz[0])
+    }
+    let target = t * route.total_len
+    let acc: f32 = 0.0
+    let seg_count = (route.pt_count - 1).to_u64()
+    for si in 0..seg_count {
+        let x0 = route.px[si]
+        let z0 = route.pz[si]
+        let x1 = route.px[si + 1]
+        let z1 = route.pz[si + 1]
+        let sdx = x1 - x0
+        let sdz = z1 - z0
+        let slen = std.f32.sqrt(sdx * sdx + sdz * sdz)
+        if acc + slen >= target || si + 1 == seg_count {
+            let local_t = if slen > 1.0e-5 {
+                std.f32.clamp((target - acc) / slen, 0.0, 1.0)
+            } else {
+                0.0
+            }
+            return (x0 + sdx * local_t, z0 + sdz * local_t)
+        }
+        acc = acc + slen
+    }
+    let last = (route.pt_count - 1).to_u64()
+    (route.px[last], route.pz[last])
+}
+
+// 部品主セグメントがポリライン全長に占める区間 [t_start, t_end] を返す（電位スロープ位置同期用）
+pub fn route_part_t_bounds(route: BranchRoute) -> (f32, f32) {
+    if route.pt_count < 2 || route.total_len <= 1.0e-5 {
+        return (0.0, 1.0)
+    }
+    let acc: f32 = 0.0
+    let seg_count = (route.pt_count - 1).to_u64()
+    let ps = route.part_seg.to_u64()
+    for si in 0..seg_count {
+        let sdx = route.px[si + 1] - route.px[si]
+        let sdz = route.pz[si + 1] - route.pz[si]
+        let slen = std.f32.sqrt(sdx * sdx + sdz * sdz)
+        if si == ps {
+            return (acc / route.total_len, (acc + slen) / route.total_len)
+        }
+        acc = acc + slen
+    }
+    (0.0, 1.0)
+}
+
+// 部品差し替え・値変更・開閉の共通ヘルパー（極性は既存設定を維持）
+pub fn update_slot(
+    mut c: app20.circuit.Circuit,
+    branch_id: u32,
+    kind: u32,
+    value_a: f64,
+    value_b: f64,
+    closed: bool,
+) -> bool {
+    if branch_id >= c.branch_count || branch_id >= app20.circuit.MAX_BRANCHES {
+        return false
+    }
+    let rev = c.branches[branch_id.to_u64()].reversed
+    app20.circuit.set_branch_params(mut c, branch_id, kind, value_a, value_b, closed, rev)
+}
+
+// スイッチ開閉トグルヘルパー
+pub fn toggle_switch(mut c: app20.circuit.Circuit, branch_id: u32) -> bool {
+    if branch_id >= c.branch_count || branch_id >= app20.circuit.MAX_BRANCHES {
+        return false
+    }
+    let cur = c.branches[branch_id.to_u64()].closed
+    app20.circuit.set_branch_closed(mut c, branch_id, !cur)
+}
+
+// アース移動ヘルパー
+pub fn move_ground(mut c: app20.circuit.Circuit, node_id: u32) -> bool {
+    app20.circuit.set_ground_node(mut c, node_id)
+}
+
+// 電圧計プローブ移動ヘルパー
+pub fn move_probes(mut c: app20.circuit.Circuit, pos_node: u32, neg_node: u32) -> bool {
+    app20.circuit.set_probes(mut c, pos_node, neg_node)
+}

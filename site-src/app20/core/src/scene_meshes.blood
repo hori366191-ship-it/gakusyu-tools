@@ -1,0 +1,2542 @@
+namespace app20.scene_meshes
+
+// 共通端子ピッチおよび主要パーツの幾何アンカー定数（renderer.blood との共有契約）
+pub const SLOT_PITCH: f32 = 0.44
+pub const SLOT_HALF_PITCH: f32 = 0.22
+
+// ウォールナット木台寸法（上面 y = 0.0、厚み 0.20、有効面積約 2.0 倍の大型実験台）
+pub const BOARD_WIDTH: f32 = 4.80
+pub const BOARD_DEPTH: f32 = 3.20
+pub const BOARD_THICKNESS: f32 = 0.20
+
+// 部品種別ごとのローカル実端子座標定数（renderer.blood の隙間ゼロ結線と共有）
+pub const SWITCH_TERM_Y: f32 = 0.090
+pub const RESISTOR_TERM_Y: f32 = 0.090
+pub const BULB_TERM_Y: f32 = 0.085
+pub const BATTERY_TERM_X: f32 = 0.275
+pub const BATTERY_TERM_Y: f32 = 0.125
+pub const METER_POST_X: f32 = 0.135
+pub const METER_POST_Y: f32 = 0.108
+pub const METER_POST_Z: f32 = 0.168
+
+// ナイフスイッチのヒンジ中心座標（build_knife_switch_blade をここへ配置して Z 軸回転する）
+pub const KNIFE_HINGE_X: f32 = -0.145
+pub const KNIFE_HINGE_Y: f32 = 0.142
+pub const KNIFE_HINGE_Z: f32 = 0.0
+
+// 抵抗カラー帯の配置アンカー（build_resistor_band_ring を配置する位置・ドッグボーン平坦胴部 ±0.066 内に全 4 本完全露出）
+pub const RESISTOR_BODY_Y: f32 = 0.128
+pub const RESISTOR_BAND_X0: f32 = -0.056
+pub const RESISTOR_BAND_X1: f32 = -0.019
+pub const RESISTOR_BAND_X2: f32 = 0.019
+pub const RESISTOR_BAND_X3: f32 = 0.056
+
+// テストプローブ後端のリード線接続アンカー（renderer.blood のリード線終端と厳密同期）
+pub const PROBE_TAIL_Y: f32 = 0.354
+
+// アナログ計器種別および傾斜・ピボット定数（ウェッジ斜面角と厳密一致する 45° = PI/4）
+pub const METER_KIND_AMMETER: u32 = 0
+pub const METER_KIND_VOLTMETER: u32 = 1
+pub const METER_KIND_GALVO: u32 = 2
+pub const METER_FACE_TILT_RAD: f32 = 0.78539816
+pub const METER_FACE_CENTER_Y: f32 = 0.233
+pub const METER_FACE_CENTER_Z: f32 = -0.027
+pub const METER_PIVOT_LOCAL_Z: f32 = 0.062
+
+// --- 共通質感スタイル定義 ---
+
+priv fn style_walnut() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.46, 0.42, 0.38, 0.36, 0.0, app20.math_geo.MAT_WOOD)
+}
+
+priv fn style_walnut_mid() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.38, 0.34, 0.30, 0.40, 0.0, app20.math_geo.MAT_WOOD)
+}
+
+priv fn style_walnut_cavity() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.15, 0.13, 0.11, 0.62, 0.0, app20.math_geo.MAT_WOOD)
+}
+
+priv fn style_desk_wood() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.42, 0.38, 0.34, 0.48, 0.0, app20.math_geo.MAT_WOOD)
+}
+
+priv fn style_desk_apron() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.24, 0.21, 0.18, 0.58, 0.0, app20.math_geo.MAT_WOOD)
+}
+
+priv fn style_walnut_handle() -> app20.math_geo.MaterialStyle {
+    // 艶ありダークウォールナット挽き物ハンドル（rough < 0.22 でクリアコート艶を強化）
+    app20.math_geo.style_new(0.24, 0.15, 0.10, 0.17, 0.0, app20.math_geo.MAT_WOOD)
+}
+
+priv fn style_brass() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.86, 0.63, 0.25, 0.23, 0.96, app20.math_geo.MAT_BRASS)
+}
+
+priv fn style_brass_aged() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.68, 0.48, 0.18, 0.30, 0.93, app20.math_geo.MAT_BRASS)
+}
+
+priv fn style_brass_cavity() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.22, 0.15, 0.06, 0.58, 0.72, app20.math_geo.MAT_BRASS)
+}
+
+priv fn style_copper_blade() -> app20.math_geo.MaterialStyle {
+    // 赤銅色の厚肉ブレード（真鍮と明瞭にコントラストする温かな赤銅）
+    app20.math_geo.style_new(0.88, 0.37, 0.16, 0.18, 0.97, app20.math_geo.MAT_BRASS)
+}
+
+priv fn style_steel() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.78, 0.80, 0.82, 0.22, 0.94, app20.math_geo.MAT_BRASS)
+}
+
+priv fn style_steel_dark() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.24, 0.25, 0.27, 0.36, 0.86, app20.math_geo.MAT_BRASS)
+}
+
+priv fn style_bakelite() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.042, 0.019, 0.011, 0.17, 0.02, app20.math_geo.MAT_BAKELITE)
+}
+
+priv fn style_bakelite_cavity() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.014, 0.007, 0.004, 0.42, 0.0, app20.math_geo.MAT_BAKELITE)
+}
+
+priv fn style_ceramic() -> app20.math_geo.MaterialStyle {
+    // 象牙色（ヴィンテージクリーム）釉薬陶器（白飛びを防ぎ温かみと艶を両立）
+    app20.math_geo.style_new(0.62, 0.52, 0.36, 0.24, 0.0, app20.math_geo.MAT_CERAMIC)
+}
+
+priv fn style_band_white() -> app20.math_geo.MaterialStyle {
+    // 陶器曲面上の艶付きエナメルカラー帯ベース
+    app20.math_geo.style_new(1.0, 1.0, 1.0, 0.22, 0.0, app20.math_geo.MAT_CERAMIC)
+}
+
+priv fn style_dial() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.95, 0.92, 0.84, 0.28, 0.0, app20.math_geo.MAT_DIAL)
+}
+
+priv fn style_needle_red() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.92, 0.08, 0.06, 0.30, 0.04, app20.math_geo.MAT_CERAMIC)
+}
+
+priv fn style_battery_paper() -> app20.math_geo.MaterialStyle {
+    // ヴィンテージクリーム色の厚紙ラベル
+    app20.math_geo.style_new(0.56, 0.43, 0.26, 0.78, 0.0, app20.math_geo.MAT_BATTERY)
+}
+
+priv fn style_battery_black() -> app20.math_geo.MaterialStyle {
+    // 艶のある黒ピッチ（アスファルト）封口帯
+    app20.math_geo.style_new(0.011, 0.011, 0.013, 0.28, 0.05, app20.math_geo.MAT_BATTERY)
+}
+
+priv fn style_battery_accent() -> app20.math_geo.MaterialStyle {
+    // 紙ラベル境界の臙脂アクセント細帯
+    app20.math_geo.style_new(0.20, 0.024, 0.020, 0.56, 0.0, app20.math_geo.MAT_BATTERY)
+}
+
+priv fn style_battery_cap() -> app20.math_geo.MaterialStyle {
+    // 鈍く光る亜鉛／ニッケル金属リム＆キャップ
+    app20.math_geo.style_new(0.58, 0.59, 0.57, 0.28, 0.93, app20.math_geo.MAT_BATTERY)
+}
+
+priv fn style_fabric_white() -> app20.math_geo.MaterialStyle {
+    // 布編み被覆導線ベース（rough >= 0.55 で綾織りクロスブレイド＋ファジー光沢）
+    app20.math_geo.style_new(0.95, 0.95, 0.95, 0.74, 0.0, app20.math_geo.MAT_FABRIC)
+}
+
+priv fn style_probe_resin_white() -> app20.math_geo.MaterialStyle {
+    // プローブ硬質マット樹脂ベース（rough < 0.50 で布織りを抑制し硬質サテン樹脂へ分岐）
+    app20.math_geo.style_new(0.96, 0.96, 0.96, 0.36, 0.0, app20.math_geo.MAT_FABRIC)
+}
+
+priv fn style_filament() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(1.0, 0.86, 0.54, 0.20, 0.0, app20.math_geo.MAT_FILAMENT)
+}
+
+priv fn style_glass() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(0.95, 0.98, 1.0, 0.06, 0.0, app20.math_geo.MAT_GLASS)
+}
+
+priv fn style_overlay() -> app20.math_geo.MaterialStyle {
+    app20.math_geo.style_new(1.0, 1.0, 1.0, 0.14, 0.0, app20.math_geo.MAT_OVERLAY)
+}
+
+// IEC 60062 抵抗カラーコード（リニア空間で鮮明かつ上品に発色するエナメル調：0..9=黒茶赤橙黄緑青紫灰白、10=金、11=銀）
+pub fn iec_band_color(digit: u32) -> app20.math_geo.Vec3 {
+    if digit == 0 {
+        return app20.math_geo.v3(0.014, 0.014, 0.016)
+    }
+    if digit == 1 {
+        return app20.math_geo.v3(0.28, 0.062, 0.016)
+    }
+    if digit == 2 {
+        return app20.math_geo.v3(0.62, 0.024, 0.020)
+    }
+    if digit == 3 {
+        return app20.math_geo.v3(0.84, 0.18, 0.012)
+    }
+    if digit == 4 {
+        return app20.math_geo.v3(0.88, 0.64, 0.024)
+    }
+    if digit == 5 {
+        return app20.math_geo.v3(0.026, 0.32, 0.048)
+    }
+    if digit == 6 {
+        return app20.math_geo.v3(0.028, 0.12, 0.64)
+    }
+    if digit == 7 {
+        return app20.math_geo.v3(0.24, 0.036, 0.44)
+    }
+    if digit == 8 {
+        return app20.math_geo.v3(0.22, 0.23, 0.25)
+    }
+    if digit == 9 {
+        return app20.math_geo.v3(0.86, 0.84, 0.78)
+    }
+    if digit == 10 {
+        return app20.math_geo.v3(0.76, 0.48, 0.07)
+    }
+    app20.math_geo.v3(0.58, 0.60, 0.63)
+}
+
+// アナログ計器正面パネルの変換行列（ローカル +Y = パネル外向き法線、ローカル -Z = 12時方向）
+pub fn meter_face_xform() -> app20.math_geo.Mat4 {
+    app20.math_geo.mul(
+        app20.math_geo.translate(0.0, METER_FACE_CENTER_Y, METER_FACE_CENTER_Z),
+        app20.math_geo.rot_x(METER_FACE_TILT_RAD),
+    )
+}
+
+// アナログ計器の針回転ピボット中心座標（筐体ローカル座標系・文字盤前面 ly=0.0165 に密着）
+pub fn meter_pivot_pos() -> app20.math_geo.Vec3 {
+    app20.math_geo.transform_point(
+        meter_face_xform(),
+        app20.math_geo.v3(0.0, 0.0165, METER_PIVOT_LOCAL_Z),
+    )
+}
+
+// 谷暗化付き高精細縦ローレット円柱（山と谷にコントラストを付け、接写でも旋盤ローレット溝がクッキリ立つ）
+priv fn add_deep_knurl(
+    mut mb: app20.math_geo.MeshBuilder,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    radius: f32,
+    height: f32,
+    flutes: u32,
+    depth: f32,
+    peak_style: app20.math_geo.MaterialStyle,
+    valley_style: app20.math_geo.MaterialStyle,
+) {
+    if flutes < 8 || height <= 1.0e-5 || radius <= 1.0e-5 {
+        return
+    }
+    let d = std.f32.clamp(depth, 0.0, radius * 0.22)
+    let bev_h = std.f32.min(height * 0.14, radius * 0.16)
+    let y1 = cy + bev_h
+    let y2 = cy + height - bev_h
+    let r_rim = radius - d * 0.55
+    let r_cap = std.f32.max(radius - d * 1.15 - bev_h * 0.72, radius * 0.62)
+
+    // 上下のシャープな面取りリム
+    app20.math_geo.add_cylinder(mut mb, cx, cy, cz, r_cap, r_rim, bev_h, flutes, app20.math_geo.CAP_BOTTOM, peak_style)
+    app20.math_geo.add_cylinder(mut mb, cx, y2, cz, r_rim, r_cap, bev_h, flutes, app20.math_geo.CAP_NONE, peak_style)
+
+    // 36 溝縦ローレット側面（山側と谷側で明暗コントラストを焼き込み、立体的な溝陰影を生成）
+    let total_steps = (flutes * 2).to_u64()
+    for s in 0..total_steps {
+        let th0 = (s.to_f32() / total_steps.to_f32()) * std.f32.TAU
+        let th1 = ((s + 1).to_f32() / total_steps.to_f32()) * std.f32.TAU
+        let is_falling = (s % 2) == 0
+        let r0 = if is_falling { radius } else { radius - d }
+        let r1 = if is_falling { radius - d } else { radius }
+        let p00 = app20.math_geo.v3(cx + std.f32.cos(th0) * r0, y1, cz + std.f32.sin(th0) * r0)
+        let p10 = app20.math_geo.v3(cx + std.f32.cos(th1) * r1, y1, cz + std.f32.sin(th1) * r1)
+        let p11 = app20.math_geo.v3(cx + std.f32.cos(th1) * r1, y2, cz + std.f32.sin(th1) * r1)
+        let p01 = app20.math_geo.v3(cx + std.f32.cos(th0) * r0, y2, cz + std.f32.sin(th0) * r0)
+        let n = app20.math_geo.norm_safe(
+            app20.math_geo.cross(app20.math_geo.sub(p01, p00), app20.math_geo.sub(p10, p00)),
+            app20.math_geo.v3(std.f32.cos(th0), 0.0, std.f32.sin(th0)),
+        )
+        let st_p = if is_falling { peak_style } else { valley_style }
+        let st_q = if is_falling { valley_style } else { peak_style }
+        let i0 = app20.math_geo.push_vertex(mut mb, p00, n, 0.0, 0.0, st_p)
+        let i1 = app20.math_geo.push_vertex(mut mb, p01, n, 0.0, 1.0, st_p)
+        let i2 = app20.math_geo.push_vertex(mut mb, p11, n, 1.0, 1.0, st_q)
+        let i3 = app20.math_geo.push_vertex(mut mb, p10, n, 1.0, 0.0, st_q)
+        app20.math_geo.push_quad(mut mb, i0, i1, i2, i3)
+    }
+}
+
+// バインディングポストの共通造形ヘルパー（模範画像 3 左上準拠: 36 溝ローレット＋上面同心円くぼみ＋面取り六角ナット＋銀平ワッシャー）
+priv fn add_binding_post_at(
+    mut mb: app20.math_geo.MeshBuilder,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    scale_f: f32,
+    with_double_nut: bool,
+) {
+    let brass = style_brass()
+    let aged = style_brass_aged()
+    let cav = style_brass_cavity()
+    let steel = style_steel()
+    let s = scale_f
+    let y = cy
+
+    // 接地キャビティ影リング＋下段真鍮ベースカラー＆ネジ首
+    app20.math_geo.add_cylinder(mut mb, cx, y, cz, 0.048 * s, 0.045 * s, 0.0024 * s, 24, app20.math_geo.CAP_TOP, cav)
+    app20.math_geo.add_cylinder(mut mb, cx, y + 0.0015 * s, cz, 0.043 * s, 0.039 * s, 0.0095 * s, 24, app20.math_geo.CAP_BOTH, aged)
+    y += 0.011 * s
+
+    if with_double_nut {
+        // 下段真鍮カラー＋銀色平ワッシャー＋面取り六角ナット（模範画像 3 の明快な金銀コントラスト）
+        app20.math_geo.add_cylinder(mut mb, cx, y, cz, 0.036 * s, 0.036 * s, 0.015 * s, 24, app20.math_geo.CAP_BOTH, aged)
+        y += 0.015 * s
+        app20.math_geo.add_cylinder(mut mb, cx, y, cz, 0.048 * s, 0.048 * s, 0.0075 * s, 28, app20.math_geo.CAP_BOTH, steel)
+        y += 0.0075 * s
+        app20.math_geo.add_cylinder(mut mb, cx, y, cz, 0.042 * s, 0.040 * s, 0.0015 * s, 24, app20.math_geo.CAP_TOP, cav)
+        app20.math_geo.add_hex_prism(mut mb, cx, y, cz, 0.038 * s, 0.0235 * s, 0.0045 * s, brass)
+        y += 0.0235 * s
+    } else {
+        // 部品内蔵ポスト: 銀色平ワッシャー＋面取り六角ナット
+        app20.math_geo.add_cylinder(mut mb, cx, y, cz, 0.044 * s, 0.044 * s, 0.006 * s, 24, app20.math_geo.CAP_BOTH, steel)
+        y += 0.006 * s
+        app20.math_geo.add_hex_prism(mut mb, cx, y, cz, 0.036 * s, 0.017 * s, 0.0038 * s, brass)
+        y += 0.017 * s
+    }
+
+    // くびれ首（導線／リード線を挟み込むギャップ部・谷部キャビティ暗化＋中間リング）
+    let shaft_h = 0.024 * s
+    app20.math_geo.add_cylinder(mut mb, cx, y, cz, 0.021 * s, 0.021 * s, shaft_h, 18, app20.math_geo.CAP_NONE, cav)
+    app20.math_geo.add_cylinder(mut mb, cx, y + shaft_h * 0.40, cz, 0.031 * s, 0.031 * s, 0.0055 * s, 22, app20.math_geo.CAP_BOTH, brass)
+    y += shaft_h
+
+    // シャープな 36 溝縦ローレットツマミ＋上下の面取りリム（谷暗化付き）
+    let knob_h = 0.039 * s
+    let flutes: u32 = if with_double_nut { 36 } else { 32 }
+    add_deep_knurl(mut mb, cx, y, cz, 0.0425 * s, knob_h, flutes, 0.0036 * s, brass, aged)
+    y += knob_h
+
+    // 旋盤削り出し上面（面取り外輪 -> 浅い同心円溝 -> 平坦肩 -> 中央の浅いくぼみ）
+    let top_prof = Vec.new<app20.math_geo.LathePoint>()
+    top_prof.push(app20.math_geo.LathePoint { radius: 0.0365 * s, y: 0.0, v: 0.00 })
+    top_prof.push(app20.math_geo.LathePoint { radius: 0.0335 * s, y: 0.0055 * s, v: 0.18 })
+    top_prof.push(app20.math_geo.LathePoint { radius: 0.0265 * s, y: 0.0062 * s, v: 0.34 })
+    top_prof.push(app20.math_geo.LathePoint { radius: 0.0245 * s, y: 0.0036 * s, v: 0.44 })
+    top_prof.push(app20.math_geo.LathePoint { radius: 0.0220 * s, y: 0.0065 * s, v: 0.54 })
+    top_prof.push(app20.math_geo.LathePoint { radius: 0.0125 * s, y: 0.0068 * s, v: 0.72 })
+    top_prof.push(app20.math_geo.LathePoint { radius: 0.0105 * s, y: 0.0020 * s, v: 0.86 })
+    top_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.0018 * s, v: 1.00 })
+    app20.math_geo.add_lathe(mut mb, cx, y, cz, top_prof, 28, brass)
+    // 中央くぼみ底の微細キャビティ暗化ディスク
+    app20.math_geo.add_cylinder(mut mb, cx, y + 0.0015 * s, cz, 0.0102 * s, 0.0102 * s, 0.0010 * s, 18, app20.math_geo.CAP_TOP, cav)
+}
+
+// 座ぐりリング＆くっきりマイナス溝付き丸皿真鍮ネジ頭（約 136 頂点へ適正化・y = cy に着座）
+priv fn add_countersunk_screw(
+    mut mb: app20.math_geo.MeshBuilder,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    radius: f32,
+    height: f32,
+    angle_rad: f32,
+) {
+    let sub = app20.math_geo.mesh_with_capacity(144, 300)
+    let brass = style_brass()
+    let cav = style_brass_cavity()
+
+    // 座ぐりリング（10 分割・34 頂点でプレートとの境界に陰影縁を作る）
+    app20.math_geo.add_cylinder(mut sub, 0.0, 0.0, 0.0, radius * 1.28, radius * 1.20, 0.0014, 10, app20.math_geo.CAP_TOP, cav)
+    // 滑らかな丸皿ドーム本体（12 分割 3 バンド Lathe・78 頂点）
+    let prof = Vec.new<app20.math_geo.LathePoint>()
+    prof.push(app20.math_geo.LathePoint { radius: radius * 1.04, y: 0.0012, v: 0.0 })
+    prof.push(app20.math_geo.LathePoint { radius: radius * 0.96, y: 0.0012 + height * 0.58, v: 0.45 })
+    prof.push(app20.math_geo.LathePoint { radius: radius * 0.64, y: 0.0012 + height * 0.95, v: 0.88 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.0012 + height, v: 1.0 })
+    app20.math_geo.add_lathe(mut sub, 0.0, 0.0, 0.0, prof, 12, brass)
+
+    // マイナス溝（面取り無し 6 面ボックス・24 頂点でクッキリ暗色スリットを維持）
+    let slot_y = 0.0012 + height * 0.92
+    app20.math_geo.add_beveled_box(
+        mut sub,
+        0.0,
+        slot_y + height * 0.09,
+        0.0,
+        radius * 1.72,
+        height * 0.24,
+        radius * 0.24,
+        0.0,
+        cav,
+    )
+
+    let xf = app20.math_geo.mul(app20.math_geo.translate(cx, cy, cz), app20.math_geo.rot_y(angle_rad))
+    app20.math_geo.append_transformed(mut mb, sub, xf)
+}
+
+// 内角フィレット＋外周面取り＋3 点座ぐり皿ネジを備えた一体造形 L 字真鍮金具（ローカル外角 (0,0)、腕は -X/-Z）
+priv fn add_corner_brass_bracket(
+    mut mb: app20.math_geo.MeshBuilder,
+    corner_x: f32,
+    corner_z: f32,
+    rot_rad: f32,
+    screw_ang_seed: f32,
+) {
+    let sub = app20.math_geo.mesh_with_capacity(560, 1200)
+    let brass = style_brass()
+    let aged = style_brass_aged()
+
+    let arm_len: f32 = 0.355
+    let arm_w: f32 = 0.088
+    let fillet_r: f32 = 0.082
+    let plate_h: f32 = 0.0125
+    let bev: f32 = 0.0034
+    let tip_chamfer: f32 = 0.016
+
+    // 上から見て反時計回り（CCW）の 2D 輪郭点列（外周と上天板インセットを対で定義）
+    // 外角(0,0) -> Z腕外先端 -> Z腕内先端 -> 内角フィレット円弧(7点) -> X腕内先端 -> X腕外先端
+    let ox = Vec.with_capacity<f32>(16)
+    let oz = Vec.with_capacity<f32>(16)
+    let ix = Vec.with_capacity<f32>(16)
+    let iz = Vec.with_capacity<f32>(16)
+
+    // 0: 外角 (0,0)
+    ox.push(0.0); oz.push(0.0)
+    ix.push(-bev); iz.push(-bev)
+
+    // 1..2: Z 腕先端（僅かな角面取り）
+    ox.push(0.0); oz.push(-(arm_len - tip_chamfer))
+    ix.push(-bev); iz.push(-(arm_len - tip_chamfer - bev * 0.5))
+
+    ox.push(-tip_chamfer); oz.push(-arm_len)
+    ix.push(-(tip_chamfer + bev * 0.5)); iz.push(-(arm_len - bev))
+
+    ox.push(-(arm_w - tip_chamfer)); oz.push(-arm_len)
+    ix.push(-(arm_w - tip_chamfer - bev * 0.5)); iz.push(-(arm_len - bev))
+
+    ox.push(-arm_w); oz.push(-(arm_len - tip_chamfer))
+    ix.push(-(arm_w - bev)); iz.push(-(arm_len - tip_chamfer - bev * 0.5))
+
+    // 5..11: 内角の滑らかな凹フィレット円弧（中心 (-arm_w - fillet_r, -arm_w - fillet_r)）
+    let fcx = -(arm_w + fillet_r)
+    let fcz = -(arm_w + fillet_r)
+    let arc_steps: u64 = 6
+    for ai in 0..=arc_steps {
+        let th = (ai.to_f32() / arc_steps.to_f32()) * std.f32.HALF_PI
+        let cs = std.f32.cos(th)
+        let sn = std.f32.sin(th)
+        // 外側輪郭（円弧半径 fillet_r）
+        ox.push(fcx + cs * fillet_r)
+        oz.push(fcz + sn * fillet_r)
+        // 上面インセット（金具本体側 = 円弧中心からさらに +bev 離す）
+        ix.push(fcx + cs * (fillet_r + bev))
+        iz.push(fcz + sn * (fillet_r + bev))
+    }
+
+    // 12..15: X 腕先端（僅かな角面取り）
+    ox.push(-(arm_len - tip_chamfer)); oz.push(-arm_w)
+    ix.push(-(arm_len - tip_chamfer - bev * 0.5)); iz.push(-(arm_w - bev))
+
+    ox.push(-arm_len); oz.push(-(arm_w - tip_chamfer))
+    ix.push(-(arm_len - bev)); iz.push(-(arm_w - tip_chamfer - bev * 0.5))
+
+    ox.push(-arm_len); oz.push(-tip_chamfer)
+    ix.push(-(arm_len - bev)); iz.push(-(tip_chamfer + bev * 0.5))
+
+    ox.push(-(arm_len - tip_chamfer)); oz.push(0.0)
+    ix.push(-(arm_len - tip_chamfer - bev * 0.5)); iz.push(-bev)
+
+    let cnt = ox.len()
+    let up_n = app20.math_geo.v3(0.0, 1.0, 0.0)
+
+    // 1. 上面フラットポリゴン（外角寄り星型可視中心 (-0.045, -0.045) からの三角形ファン）
+    let top_c = app20.math_geo.push_vertex(
+        mut sub,
+        app20.math_geo.v3(-0.045, plate_h, -0.045),
+        up_n,
+        0.15,
+        0.15,
+        brass,
+    )
+    let top_ring = (sub.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+    for i in 0..cnt {
+        let _ = app20.math_geo.push_vertex(
+            mut sub,
+            app20.math_geo.v3(ix[i], plate_h, iz[i]),
+            up_n,
+            -ix[i] / arm_len,
+            -iz[i] / arm_len,
+            brass,
+        )
+    }
+    for i in 0..cnt {
+        let next = (i + 1) % cnt
+        app20.math_geo.push_tri(mut sub, top_c, top_ring + i.to_u32(), top_ring + next.to_u32())
+    }
+
+    // 2. 外周 45° 面取りベベル帯 + 垂直側面（エッジ単位でシャープな法線を与え、斜光ハイライトをくっきり出す）
+    let y_bev = plate_h - bev
+    for i in 0..cnt {
+        let next = (i + 1) % cnt
+        let ex = ox[next] - ox[i]
+        let ez = oz[next] - oz[i]
+        let elen = std.f32.sqrt(ex * ex + ez * ez)
+        if elen <= 1.0e-6 {
+            continue
+        }
+        // CCW 辺ベクトル (ex, ez) に対する外向き水平法線は (-ez, ex) / elen
+        let nx = -ez / elen
+        let nz = ex / elen
+        let n_side = app20.math_geo.v3(nx, 0.0, nz)
+        let n_bev = app20.math_geo.norm_safe(app20.math_geo.v3(nx, 0.88, nz), up_n)
+
+        // 45° 面取り帯
+        let b0 = app20.math_geo.push_vertex(mut sub, app20.math_geo.v3(ox[i], y_bev, oz[i]), n_bev, 0.0, 0.0, brass)
+        let b1 = app20.math_geo.push_vertex(mut sub, app20.math_geo.v3(ox[next], y_bev, oz[next]), n_bev, 1.0, 0.0, brass)
+        let b2 = app20.math_geo.push_vertex(mut sub, app20.math_geo.v3(ix[next], plate_h, iz[next]), n_bev, 1.0, 1.0, brass)
+        let b3 = app20.math_geo.push_vertex(mut sub, app20.math_geo.v3(ix[i], plate_h, iz[i]), n_bev, 0.0, 1.0, brass)
+        app20.math_geo.push_quad(mut sub, b0, b1, b2, b3)
+
+        // 側面（下端はやや古美トーンで木台との接地感を強調）
+        let s0 = app20.math_geo.push_vertex(mut sub, app20.math_geo.v3(ox[i], 0.0, oz[i]), n_side, 0.0, 0.0, aged)
+        let s1 = app20.math_geo.push_vertex(mut sub, app20.math_geo.v3(ox[next], 0.0, oz[next]), n_side, 1.0, 0.0, aged)
+        let s2 = app20.math_geo.push_vertex(mut sub, app20.math_geo.v3(ox[next], y_bev, oz[next]), n_side, 1.0, 1.0, brass)
+        let s3 = app20.math_geo.push_vertex(mut sub, app20.math_geo.v3(ox[i], y_bev, oz[i]), n_side, 0.0, 1.0, brass)
+        app20.math_geo.push_quad(mut sub, s0, s1, s2, s3)
+    }
+
+    // 3. 模範画像 1 準拠の 3 本の座ぐりマイナス皿ネジ（外角 + X腕先端 + Z腕先端）
+    add_countersunk_screw(mut sub, -0.052, plate_h, -0.052, 0.020, 0.0085, screw_ang_seed)
+    add_countersunk_screw(mut sub, -(arm_len - 0.058), plate_h, -(arm_w * 0.5), 0.0185, 0.0080, screw_ang_seed + 1.05)
+    add_countersunk_screw(mut sub, -(arm_w * 0.5), plate_h, -(arm_len - 0.058), 0.0185, 0.0080, screw_ang_seed + 2.15)
+
+    let xf = app20.math_geo.mul(
+        app20.math_geo.translate(corner_x, 0.0, corner_z),
+        app20.math_geo.rot_y(rot_rad),
+    )
+    app20.math_geo.append_transformed(mut mb, sub, xf)
+}
+
+// 0. 使い込まれた木製実験机天板＋厚い幕板（上面厳密 y = -BOARD_THICKNESS = -0.20）
+//    望遠 FOVY やモバイル引きカメラでも天板端が不自然に途切れないよう x ∈ [-11.5, +11.5], z ∈ [-7.5, +7.5] へ拡張
+pub fn build_lab_desk() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(320, 420)
+    let top_style = style_desk_wood()
+    let cavity = style_walnut_cavity()
+    let apron = style_desk_apron()
+
+    // 広大な理科実験室木製天板（幅 23.0, 奥行 15.0, x ∈ [-11.5, +11.5], z ∈ [-7.5, +7.5], 上面厳密 y = -0.200, 厚み 0.140）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, -0.270, 0.0, 23.00, 0.140, 15.00, 0.022, top_style)
+    // 天板直下の影段差インセット（y = -0.365 .. -0.335）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, -0.350, 0.0, 22.70, 0.030, 14.70, 0.006, cavity)
+    // 下段の重厚な木製幕板エプロン（y = -0.620 .. -0.360）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, -0.490, 0.0, 22.52, 0.260, 14.52, 0.014, apron)
+    mb
+}
+
+// 1. 大型ウォールナット木製実験台ボード（幅 4.80, 奥行 3.20, 厚み 0.20, 上面 y = 0.0）
+//    3 段モールド縁取り＋段差谷キャビティ AO＋四隅一体造形 L 字真鍮金具（内角フィレット＆3 点座ぐり皿ネジ）
+pub fn build_workbench_board() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(3840, 7900)
+    let wood_top = style_walnut()
+    let wood_mid = style_walnut_mid()
+    let wood_bot = app20.math_geo.style_new(0.28, 0.25, 0.22, 0.48, 0.0, app20.math_geo.MAT_WOOD)
+    let wood_cav = style_walnut_cavity()
+
+    // 下段ベーススカート（y = -0.200 .. -0.128）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, -0.164, 0.0, 4.80, 0.072, 3.20, 0.014, wood_bot)
+    // 下段〜中段の段差谷キャビティ AO 溝（y = -0.130 .. -0.112）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, -0.121, 0.0, 4.65, 0.018, 3.05, 0.004, wood_cav)
+    // 中段モールディング額縁リブ（y = -0.114 .. -0.066）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, -0.090, 0.0, 4.71, 0.048, 3.11, 0.013, wood_mid)
+    // 中段〜上段の段差谷キャビティ AO 溝（y = -0.068 .. -0.055）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, -0.0615, 0.0, 4.53, 0.013, 2.93, 0.003, wood_cav)
+    // 上段メイン天板（y = -0.057 .. 0.000、上面厳密に y = 0.0）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, -0.0285, 0.0, 4.56, 0.057, 2.96, 0.015, wood_top)
+
+    // 四隅の一体造形 L 字真鍮コーナープレート（外角 (±2.18, ±1.38)、全 4 隅とも腕がボード内側を向く厳密回転）
+    // ローカル腕 (-X, -Z) に対し rot_y(rad) は x' = c*x + s*z, z' = -s*x + c*z
+    let cx: f32 = 2.18
+    let cz: f32 = 1.38
+    add_corner_brass_bracket(mut mb, cx, cz, 0.0, 0.35)
+    add_corner_brass_bracket(mut mb, -cx, cz, -std.f32.HALF_PI, 1.05)
+    add_corner_brass_bracket(mut mb, -cx, -cz, std.f32.PI, 1.85)
+    add_corner_brass_bracket(mut mb, cx, -cz, std.f32.HALF_PI, 2.55)
+
+    // 前面中央手前縁の極小アンティーク真鍮銘板プレート（面取り＋周囲暗枠＋両端 2 リベット）
+    let plate_z: f32 = 1.345
+    let brass = style_brass()
+    let aged = style_brass_aged()
+    let cav = style_brass_cavity()
+    // 接地キャビティ暗枠
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.0012, plate_z, 0.368, 0.0024, 0.076, 0.001, cav)
+    // 面取り付き真鍮銘板本体
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.0048, plate_z, 0.358, 0.0076, 0.068, 0.0024, brass)
+    // 内側の繊細な刻印額縁ライン（古美真鍮の極薄内枠）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.0086, plate_z - 0.023, 0.312, 0.0012, 0.0038, 0.0005, aged)
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.0086, plate_z + 0.023, 0.312, 0.0012, 0.0038, 0.0005, aged)
+    app20.math_geo.add_beveled_box(mut mb, -0.156, 0.0086, plate_z, 0.0038, 0.0012, 0.048, 0.0005, aged)
+    app20.math_geo.add_beveled_box(mut mb, 0.156, 0.0086, plate_z, 0.0038, 0.0012, 0.048, 0.0005, aged)
+    // 銘板中央の控えめな刻印バー表現（2 段）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.0087, plate_z - 0.006, 0.168, 0.0010, 0.0065, 0.0004, cav)
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.0087, plate_z + 0.008, 0.104, 0.0010, 0.0045, 0.0004, cav)
+    // 両端 2 本の極小真鍮丸リベット（座ぐり付き）
+    for ri in 0..2 {
+        let rx: f32 = if ri == 0 { -0.136 } else { 0.136 }
+        app20.math_geo.add_cylinder(mut mb, rx, 0.0084, plate_z, 0.0095, 0.0090, 0.0010, 14, app20.math_geo.CAP_TOP, cav)
+        app20.math_geo.add_sphere(mut mb, rx, 0.0092, plate_z, 0.0068, 12, 6, brass)
+    }
+
+    mb
+}
+
+// 2. 真鍮バインディングポスト（全ノード共通端子・接地 y = 0.0）
+pub fn build_binding_post() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(1720, 4300)
+    add_binding_post_at(mut mb, 0.0, 0.0, 0.0, 1.0, true)
+    mb
+}
+
+// 3a. ナイフスイッチ本体台座（模範画像 3 上段中央準拠: 重厚ベークライト台座＋丸頭ヒンジブラケット＋二枚板バネクリップ＋座ぐり皿ネジ、接地 y = 0.0）
+pub fn build_knife_switch_base() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(6400, 13900)
+    let bakelite = style_bakelite()
+    let bak_cav = style_bakelite_cavity()
+    let brass = style_brass()
+    let aged = style_brass_aged()
+    let cav = style_brass_cavity()
+
+    // 1. 底面接地キャビティ AO スカート＋濃焦げ茶ベークライト重厚台座（y = 0.0 .. 0.064）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.0025, 0.0, 0.576, 0.005, 0.316, 0.002, bak_cav)
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.033, 0.0, 0.572, 0.062, 0.312, 0.013, bakelite)
+
+    // 2. 左側ヒンジ受け U 字真鍮ブラケット（厚肉アンティーク真鍮ベース＋接地キャビティ＋座ぐりマイナス皿ネジ 2 本）
+    app20.math_geo.add_beveled_box(mut mb, -0.156, 0.065, 0.0, 0.168, 0.003, 0.168, 0.001, bak_cav)
+    app20.math_geo.add_beveled_box(mut mb, -0.156, 0.0715, 0.0, 0.162, 0.013, 0.162, 0.003, aged)
+    // ヒンジ側立ち上がり耳板 2 枚（上部を半円柱ボスで丸く仕上げて精密加工感を出す）
+    for side in 0..2 {
+        let sz: f32 = if side == 0 { 0.0215 } else { -0.0215 }
+        app20.math_geo.add_beveled_box(mut mb, KNIFE_HINGE_X, 0.110, sz, 0.056, 0.068, 0.013, 0.0024, brass)
+        app20.math_geo.add_cylinder_between(
+            mut mb,
+            app20.math_geo.v3(KNIFE_HINGE_X, KNIFE_HINGE_Y, sz - 0.0065),
+            app20.math_geo.v3(KNIFE_HINGE_X, KNIFE_HINGE_Y, sz + 0.0065),
+            0.027,
+            0.027,
+            20,
+            true,
+            brass,
+        )
+    }
+    // ヒンジ耳板の間のキャビティ影＆横貫通真鍮ピボットピン＋両端銀鋼平座金＋極小真鍮蝶ナット／ロックナット
+    let steel = style_steel()
+    app20.math_geo.add_beveled_box(mut mb, KNIFE_HINGE_X, 0.080, 0.0, 0.048, 0.006, 0.028, 0.001, cav)
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(KNIFE_HINGE_X, KNIFE_HINGE_Y, -0.042),
+        app20.math_geo.v3(KNIFE_HINGE_X, KNIFE_HINGE_Y, 0.044),
+        0.0110,
+        0.0110,
+        18,
+        true,
+        aged,
+    )
+    // 両端の銀鋼平座金（ワッシャー）
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(KNIFE_HINGE_X, KNIFE_HINGE_Y, 0.028),
+        app20.math_geo.v3(KNIFE_HINGE_X, KNIFE_HINGE_Y, 0.0325),
+        0.0195,
+        0.0195,
+        18,
+        true,
+        steel,
+    )
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(KNIFE_HINGE_X, KNIFE_HINGE_Y, -0.0325),
+        app20.math_geo.v3(KNIFE_HINGE_X, KNIFE_HINGE_Y, -0.028),
+        0.0195,
+        0.0195,
+        18,
+        true,
+        steel,
+    )
+    // 手前側 (+Z) 極小真鍮蝶ナット（ハブカラー＋優雅に斜めへ開く 2 枚の丸み羽根）
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(KNIFE_HINGE_X, KNIFE_HINGE_Y, 0.0325),
+        app20.math_geo.v3(KNIFE_HINGE_X, KNIFE_HINGE_Y, 0.0425),
+        0.0155,
+        0.0140,
+        18,
+        true,
+        brass,
+    )
+    for wi in 0..2 {
+        let wsgn: f32 = if wi == 0 { 1.0 } else { -1.0 }
+        let wing_sub = app20.math_geo.mesh_with_capacity(200, 480)
+        app20.math_geo.add_beveled_box(mut wing_sub, wsgn * 0.016, 0.0, 0.004, 0.022, 0.013, 0.0062, 0.0020, brass)
+        app20.math_geo.add_sphere(mut wing_sub, wsgn * 0.025, 0.0, 0.005, 0.0062, 10, 6, brass)
+        let wxf = app20.math_geo.mul(
+            app20.math_geo.translate(KNIFE_HINGE_X, KNIFE_HINGE_Y, 0.038),
+            app20.math_geo.mul(
+                app20.math_geo.rot_z(0.32),
+                app20.math_geo.rot_y(-wsgn * 0.30),
+            ),
+        )
+        app20.math_geo.append_transformed(mut mb, wing_sub, wxf)
+    }
+    // 奥側 (-Z) 真鍮六角ロックナット＋丸頭
+    let lock_nut = app20.math_geo.mesh_with_capacity(128, 256)
+    app20.math_geo.add_hex_prism(mut lock_nut, 0.0, 0.0, 0.0, 0.0155, 0.010, 0.0022, brass)
+    app20.math_geo.append_transformed(
+        mut mb,
+        lock_nut,
+        app20.math_geo.mul(
+            app20.math_geo.translate(KNIFE_HINGE_X, KNIFE_HINGE_Y, -0.0325),
+            app20.math_geo.rot_x(-std.f32.HALF_PI),
+        ),
+    )
+    app20.math_geo.add_sphere(mut mb, KNIFE_HINGE_X, KNIFE_HINGE_Y, -0.043, 0.0082, 10, 6, aged)
+    // ヒンジ側座ぐりマイナス皿ネジ 2 本
+    add_countersunk_screw(mut mb, -0.194, 0.078, 0.050, 0.017, 0.0075, 0.42)
+    add_countersunk_screw(mut mb, -0.194, 0.078, -0.050, 0.017, 0.0075, 1.38)
+
+    // 3. 右側二枚板バネクリップ受け金具（アンティーク真鍮ベース＋接地 AO＋明確なスリット厚みと V フレア段差を持つ左右 2 枚バネ板）
+    app20.math_geo.add_beveled_box(mut mb, 0.156, 0.065, 0.0, 0.168, 0.003, 0.168, 0.001, bak_cav)
+    app20.math_geo.add_beveled_box(mut mb, 0.156, 0.0715, 0.0, 0.162, 0.013, 0.162, 0.003, aged)
+    // クリップ下端の U 字折り返しプレス段差基部＆中央暗スリット溝（刃を挟むスリット厚みを際立たせる）
+    app20.math_geo.add_beveled_box(mut mb, 0.148, 0.083, 0.0, 0.054, 0.014, 0.048, 0.0028, aged)
+    app20.math_geo.add_beveled_box(mut mb, 0.148, 0.091, 0.0, 0.048, 0.005, 0.015, 0.0008, cav)
+    app20.math_geo.add_beveled_box(mut mb, 0.148, 0.124, 0.0, 0.044, 0.058, 0.0085, 0.0008, cav)
+    // 前後 2 枚の板バネクリップ（下段プレス折り返しリブ＋中段厚肉挟み込み接点＋上端 V 字外反りフレア）
+    for side in 0..2 {
+        let sgn: f32 = if side == 0 { 1.0 } else { -1.0 }
+        // 下段立ち上がり脚＋外側プレス補強ビード
+        app20.math_geo.add_beveled_box(mut mb, 0.148, 0.108, sgn * 0.0168, 0.049, 0.038, 0.0082, 0.0018, brass)
+        app20.math_geo.add_beveled_box(mut mb, 0.148, 0.094, sgn * 0.0222, 0.044, 0.010, 0.0042, 0.0012, aged)
+        // 中段挟み込み接点（刃の両面をピタリと挟むスリット断面）
+        app20.math_geo.add_beveled_box(mut mb, 0.148, 0.140, sgn * 0.0138, 0.049, 0.034, 0.0078, 0.0018, brass)
+        // 上端 V 字迎え入れフレア（傾きボックスで表現）
+        let flare = app20.math_geo.mesh_with_capacity(112, 160)
+        app20.math_geo.add_beveled_box(mut flare, 0.0, 0.014, 0.0, 0.048, 0.028, 0.0074, 0.0016, brass)
+        let fxf = app20.math_geo.mul(
+            app20.math_geo.translate(0.148, 0.156, sgn * 0.0148),
+            app20.math_geo.rot_x(sgn * 0.42),
+        )
+        app20.math_geo.append_transformed(mut mb, flare, fxf)
+    }
+    // 刃受け側座ぐりマイナス皿ネジ 2 本
+    add_countersunk_screw(mut mb, 0.194, 0.078, 0.050, 0.017, 0.0075, 0.85)
+    add_countersunk_screw(mut mb, 0.194, 0.078, -0.050, 0.017, 0.0075, 2.15)
+
+    // 4. 左右共通端子ピッチ（x = ±0.22）の精密ローレット接続ポスト
+    add_binding_post_at(mut mb, -SLOT_HALF_PITCH, 0.064, 0.0, 0.64, false)
+    add_binding_post_at(mut mb, SLOT_HALF_PITCH, 0.064, 0.0, 0.64, false)
+
+    mb
+}
+
+// 3b. ナイフスイッチ可動ブレード + 真鍮連結金具＆リベット + 艶ありダークウォールナット挽き物ハンドル（ヒンジ原点 (0,0,0) 基準）
+pub fn build_knife_switch_blade() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(2400, 6700)
+    let blade_col = style_copper_blade()
+    let brass = style_brass()
+    let aged = style_brass_aged()
+    let cav = style_brass_cavity()
+    let handle_wood = style_walnut_handle()
+
+    // 1. ヒンジ真鍮ブッシュ
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(0.0, 0.0, -0.013),
+        app20.math_geo.v3(0.0, 0.0, 0.013),
+        0.023,
+        0.023,
+        20,
+        true,
+        aged,
+    )
+    // 2. 赤銅色の厚肉面取りブレード本体（x = 0.0 .. +0.322、二枚バネクリップの隙間 ±0.010 へ綺麗に噛み合う幅 0.0135）
+    app20.math_geo.add_beveled_box(mut mb, 0.161, 0.0, 0.0, 0.322, 0.036, 0.0135, 0.0028, blade_col)
+    // ブレード先端の斜め面取り舌片
+    app20.math_geo.add_beveled_box(mut mb, 0.320, 0.002, 0.0, 0.026, 0.028, 0.0115, 0.0024, blade_col)
+
+    // 3. ブレード先端〜ハンドル基部を挟み込む真鍮連結ストラップ＋両側丸リベット 3 対（銅刃先の固定リベット強化）
+    app20.math_geo.add_beveled_box(mut mb, 0.278, 0.002, 0.0092, 0.094, 0.028, 0.0048, 0.0012, brass)
+    app20.math_geo.add_beveled_box(mut mb, 0.278, 0.002, -0.0092, 0.094, 0.028, 0.0048, 0.0012, brass)
+    let rxs: [f32; 3] = [0.244, 0.276, 0.306]
+    for ri in 0..3 {
+        let rx = rxs[ri]
+        app20.math_geo.add_cylinder_between(
+            mut mb,
+            app20.math_geo.v3(rx, 0.002, -0.0128),
+            app20.math_geo.v3(rx, 0.002, 0.0128),
+            0.0056,
+            0.0056,
+            10,
+            true,
+            aged,
+        )
+        app20.math_geo.add_sphere(mut mb, rx, 0.002, 0.0132, 0.0058, 10, 6, brass)
+        app20.math_geo.add_sphere(mut mb, rx, 0.002, -0.0132, 0.0058, 10, 6, brass)
+    }
+
+    // 4. 段付き真鍮フェルール（口金リング・2 条装飾リング溝付き）＋ふっくら涙滴シルエットの艶ありダークウォールナット挽き物ハンドル
+    let handle_sub = app20.math_geo.mesh_with_capacity(840, 2400)
+    // 段付き真鍮フェルール（旋盤 2 条装飾リング溝＋キャビティ陰影付き）
+    let ferrule_prof = Vec.new<app20.math_geo.LathePoint>()
+    ferrule_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.0, v: 0.00 })
+    ferrule_prof.push(app20.math_geo.LathePoint { radius: 0.0195, y: 0.0, v: 0.04 })
+    ferrule_prof.push(app20.math_geo.LathePoint { radius: 0.0245, y: 0.008, v: 0.09 })
+    ferrule_prof.push(app20.math_geo.LathePoint { radius: 0.0245, y: 0.019, v: 0.16 })
+    ferrule_prof.push(app20.math_geo.LathePoint { radius: 0.0205, y: 0.023, v: 0.20 })
+    ferrule_prof.push(app20.math_geo.LathePoint { radius: 0.0235, y: 0.028, v: 0.24 })
+    ferrule_prof.push(app20.math_geo.LathePoint { radius: 0.0235, y: 0.036, v: 0.29 })
+    ferrule_prof.push(app20.math_geo.LathePoint { radius: 0.0190, y: 0.042, v: 0.34 })
+    ferrule_prof.push(app20.math_geo.LathePoint { radius: 0.0212, y: 0.048, v: 0.38 })
+    ferrule_prof.push(app20.math_geo.LathePoint { radius: 0.0182, y: 0.052, v: 0.41 })
+    app20.math_geo.add_lathe(mut handle_sub, 0.0, 0.0, 0.0, ferrule_prof, 26, brass)
+    app20.math_geo.add_cylinder(mut handle_sub, 0.0, 0.021, 0.0, 0.0208, 0.0208, 0.0026, 22, app20.math_geo.CAP_NONE, cav)
+    app20.math_geo.add_cylinder(mut handle_sub, 0.0, 0.049, 0.0, 0.0188, 0.0188, 0.0032, 22, app20.math_geo.CAP_NONE, cav)
+
+    // 涙滴／洋梨シルエットのダークウォールナット挽き物ハンドル（28 分割滑らか曲面）
+    let wood_prof = Vec.new<app20.math_geo.LathePoint>()
+    wood_prof.push(app20.math_geo.LathePoint { radius: 0.0182, y: 0.052, v: 0.20 })
+    wood_prof.push(app20.math_geo.LathePoint { radius: 0.0160, y: 0.072, v: 0.30 })
+    wood_prof.push(app20.math_geo.LathePoint { radius: 0.0178, y: 0.092, v: 0.39 })
+    wood_prof.push(app20.math_geo.LathePoint { radius: 0.0248, y: 0.118, v: 0.51 })
+    wood_prof.push(app20.math_geo.LathePoint { radius: 0.0338, y: 0.146, v: 0.64 })
+    wood_prof.push(app20.math_geo.LathePoint { radius: 0.0392, y: 0.175, v: 0.77 })
+    wood_prof.push(app20.math_geo.LathePoint { radius: 0.0394, y: 0.197, v: 0.86 })
+    wood_prof.push(app20.math_geo.LathePoint { radius: 0.0345, y: 0.215, v: 0.92 })
+    wood_prof.push(app20.math_geo.LathePoint { radius: 0.0245, y: 0.229, v: 0.96 })
+    wood_prof.push(app20.math_geo.LathePoint { radius: 0.0115, y: 0.237, v: 0.99 })
+    wood_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.240, v: 1.00 })
+    app20.math_geo.add_lathe(mut handle_sub, 0.0, 0.0, 0.0, wood_prof, 28, handle_wood)
+    // ハンドル頂端の極小真鍮エンド鋲
+    app20.math_geo.add_sphere(mut handle_sub, 0.0, 0.239, 0.0, 0.0055, 10, 6, aged)
+
+    // ブレード先端から優雅な角度で斜め上へ傾けて合成（開・閉どちらでも台座・クリップと非干渉）
+    let h_xform = app20.math_geo.mul(
+        app20.math_geo.translate(0.312, 0.008, 0.0),
+        app20.math_geo.rot_z(-1.08),
+    )
+    app20.math_geo.append_transformed(mut mb, handle_sub, h_xform)
+
+    mb
+}
+
+// 谷キャビティ AO 付き多段螺旋（山谷リング交互着色）真鍮エジソン口金バレル
+priv fn add_threaded_edison_barrel(
+    mut mb: app20.math_geo.MeshBuilder,
+    y_start: f32,
+    threads: u32,
+    pitch: f32,
+    r_valley: f32,
+    r_peak: f32,
+    segs: u32,
+) {
+    let brass = style_brass()
+    let aged = style_brass_aged()
+    let cav = style_brass_cavity()
+    let seg_count = segs.to_u64()
+    let stride = (seg_count + 1).to_u32()
+
+    // 1 ピッチを 4 サブリング（谷底 -> 上昇斜面 -> 丸山 -> 下降斜面 -> 次谷底）で構成し、谷に濃い AO 陰影を焼き込む
+    let total_rings = (threads * 4).to_u64()
+    let base_v = (mb.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+
+    for ri in 0..=total_rings {
+        let sub = ri % 4
+        let turn_f = ri.to_f32() / 4.0
+        let yy = y_start + turn_f * pitch
+        let rr = if sub == 0 {
+            r_valley
+        } else if sub == 2 {
+            r_peak
+        } else {
+            (r_valley + r_peak) * 0.52
+        }
+        // 山は高光沢真鍮、斜面は古美真鍮、谷底は濃いキャビティ AO
+        let st = if sub == 0 {
+            cav
+        } else if sub == 2 {
+            brass
+        } else {
+            aged
+        }
+        let ny = if sub == 1 {
+            -0.58
+        } else if sub == 3 {
+            0.58
+        } else {
+            0.0
+        }
+        let nr = std.f32.sqrt(1.0 - ny * ny)
+        let vv = ri.to_f32() / total_rings.to_f32()
+
+        for s in 0..=seg_count {
+            let u = s.to_f32() / seg_count.to_f32()
+            let th = u * std.f32.TAU
+            // 僅かな螺旋リード（u に応じて半ピッチ分傾ける、最上下端は水平に収束）
+            let env = if ri == 0 || ri == total_rings { 0.0 } else { 0.45 }
+            let y_hel = yy + u * pitch * env
+            let cs = std.f32.cos(th)
+            let sn = std.f32.sin(th)
+            let _ = app20.math_geo.push_vertex(
+                mut mb,
+                app20.math_geo.v3(cs * rr, y_hel, sn * rr),
+                app20.math_geo.v3(cs * nr, ny, sn * nr),
+                u,
+                vv,
+                st,
+            )
+        }
+    }
+
+    for ri in 0..total_rings {
+        let r_u = ri.to_u32()
+        for s in 0..seg_count {
+            let su = s.to_u32()
+            let a = base_v + r_u * stride + su
+            let b = base_v + r_u * stride + su + 1
+            let c = base_v + (r_u + 1) * stride + su + 1
+            let d = base_v + (r_u + 1) * stride + su
+            app20.math_geo.push_quad(mut mb, a, d, c, b)
+        }
+    }
+}
+
+// 4a. 豆電球ユニット本体（厚肉ベークライト丸台座＋左右真鍮端子一体造形＋深溝真鍮エジソン口金＋内部支持リード、接地 y = 0.0）
+pub fn build_bulb_base() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(7900, 24000)
+    let bakelite = style_bakelite()
+    let bak_cav = style_bakelite_cavity()
+    let brass = style_brass()
+    let aged = style_brass_aged()
+    let cav = style_brass_cavity()
+    let steel = style_steel()
+    let insulator = app20.math_geo.style_new(0.055, 0.048, 0.046, 0.52, 0.0, app20.math_geo.MAT_BAKELITE)
+
+    // 1. 模範画像 1・3 準拠の大径・厚肉ダークベークライト丸台座（r = 0.205, y = 0.0 .. 0.068、底面接地キャビティ付き）
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.0, 0.0, 0.208, 0.204, 0.005, 44, app20.math_geo.CAP_BOTTOM, bak_cav)
+    let base_prof = Vec.new<app20.math_geo.LathePoint>()
+    base_prof.push(app20.math_geo.LathePoint { radius: 0.204, y: 0.004, v: 0.04 })
+    base_prof.push(app20.math_geo.LathePoint { radius: 0.206, y: 0.014, v: 0.18 })
+    base_prof.push(app20.math_geo.LathePoint { radius: 0.206, y: 0.048, v: 0.62 })
+    base_prof.push(app20.math_geo.LathePoint { radius: 0.199, y: 0.058, v: 0.76 })
+    base_prof.push(app20.math_geo.LathePoint { radius: 0.188, y: 0.065, v: 0.88 })
+    base_prof.push(app20.math_geo.LathePoint { radius: 0.176, y: 0.068, v: 0.94 })
+    base_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.068, v: 1.00 })
+    app20.math_geo.add_lathe(mut mb, 0.0, 0.0, 0.0, base_prof, 44, bakelite)
+
+    // 2. 左右端子ラグ一体耳台（x = ±SLOT_HALF_PITCH = ±0.22 に導線隙間ゼロを保ちつつ、丸台座の美しさを損なわない丸耳ボス）
+    for side in 0..2 {
+        let sx: f32 = if side == 0 { -SLOT_HALF_PITCH } else { SLOT_HALF_PITCH }
+        let lug_prof = Vec.new<app20.math_geo.LathePoint>()
+        lug_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.0, v: 0.0 })
+        lug_prof.push(app20.math_geo.LathePoint { radius: 0.058, y: 0.0, v: 0.10 })
+        lug_prof.push(app20.math_geo.LathePoint { radius: 0.059, y: 0.044, v: 0.74 })
+        lug_prof.push(app20.math_geo.LathePoint { radius: 0.051, y: 0.054, v: 0.90 })
+        lug_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.054, v: 1.00 })
+        app20.math_geo.add_lathe(mut mb, sx, 0.0, 0.0, lug_prof, 24, bakelite)
+    }
+
+    // 左右真鍮バインディングポスト（x = ±0.22）＋連絡真鍮バスバープレート＋固定真鍮リベット
+    add_binding_post_at(mut mb, -SLOT_HALF_PITCH, 0.054, 0.0, 0.76, false)
+    add_binding_post_at(mut mb, SLOT_HALF_PITCH, 0.054, 0.0, 0.76, false)
+    app20.math_geo.add_beveled_box(mut mb, -0.160, 0.064, 0.0, 0.120, 0.010, 0.036, 0.0025, brass)
+    app20.math_geo.add_beveled_box(mut mb, 0.160, 0.064, 0.0, 0.120, 0.010, 0.036, 0.0025, brass)
+    app20.math_geo.add_sphere(mut mb, -0.142, 0.070, 0.0, 0.0068, 10, 6, aged)
+    app20.math_geo.add_sphere(mut mb, 0.142, 0.070, 0.0, 0.0068, 10, 6, aged)
+
+    // 3. 丸台座上面の固定座ぐりマイナス皿ネジ 2 本＋極薄真鍮座金リング（模範画像 3 の象徴的な 2 点ネジ止め）
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.068, -0.150, 0.028, 0.027, 0.0016, 20, app20.math_geo.CAP_TOP, aged)
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.068, 0.150, 0.028, 0.027, 0.0016, 20, app20.math_geo.CAP_TOP, aged)
+    add_countersunk_screw(mut mb, 0.0, 0.0694, -0.150, 0.020, 0.0085, 0.32)
+    add_countersunk_screw(mut mb, 0.0, 0.0694, 0.150, 0.020, 0.0085, 1.85)
+
+    // 4. 深い螺旋ねじ山の真鍮エジソン口金ソケット（y = 0.068 .. 0.194）
+    // 4a. 台座との接地キャビティ影リング＋口金底部の艶あり黒ガラス絶縁リング
+    let black_glass = style_battery_black()
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.068, 0.0, 0.122, 0.116, 0.004, 36, app20.math_geo.CAP_TOP, cav)
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.0715, 0.0, 0.116, 0.114, 0.0055, 36, app20.math_geo.CAP_TOP, black_glass)
+    // 4b. 下部広幅フランジ段差＋32 溝ローレットカラー
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.076, 0.0, 0.113, 0.110, 0.008, 36, app20.math_geo.CAP_BOTH, aged)
+    app20.math_geo.add_knurled_cylinder(mut mb, 0.0, 0.084, 0.0, 0.107, 0.015, 32, 0.0036, brass)
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.099, 0.0, 0.097, 0.090, 0.005, 36, app20.math_geo.CAP_TOP, cav)
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.102, 0.0, 0.092, 0.086, 0.006, 36, app20.math_geo.CAP_TOP, brass)
+
+    // 4c. 深い 6 段螺旋ねじ山バレル（y = 0.108 .. 0.180、谷キャビティ AO 焼き込み）
+    add_threaded_edison_barrel(mut mb, 0.108, 6, 0.012, 0.068, 0.082, 36)
+
+    // 4d. 上縁ロールリップ（ガラス球の首元を優美に受け止める）
+    let lip_prof = Vec.new<app20.math_geo.LathePoint>()
+    lip_prof.push(app20.math_geo.LathePoint { radius: 0.072, y: 0.178, v: 0.0 })
+    lip_prof.push(app20.math_geo.LathePoint { radius: 0.081, y: 0.184, v: 0.35 })
+    lip_prof.push(app20.math_geo.LathePoint { radius: 0.081, y: 0.191, v: 0.65 })
+    lip_prof.push(app20.math_geo.LathePoint { radius: 0.073, y: 0.195, v: 0.85 })
+    lip_prof.push(app20.math_geo.LathePoint { radius: 0.063, y: 0.191, v: 1.0 })
+    app20.math_geo.add_lathe(mut mb, 0.0, 0.0, 0.0, lip_prof, 36, brass)
+
+    // 5. 口金内部の黒ガラス絶縁リング＆真鍮ハンダ接点＋細身 2 本金属支持リード線＋中央アンカー
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.182, 0.0, 0.063, 0.062, 0.007, 28, app20.math_geo.CAP_TOP, black_glass)
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.188, 0.0, 0.044, 0.042, 0.003, 24, app20.math_geo.CAP_TOP, insulator)
+    // 中央の真鍮ハンダ接点ボタン＆左右導入ハンダ玉
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.190, 0.0, 0.014, 0.011, 0.0055, 18, app20.math_geo.CAP_TOP, brass)
+    app20.math_geo.add_sphere(mut mb, -0.010, 0.191, 0.0, 0.0046, 10, 6, brass)
+    app20.math_geo.add_sphere(mut mb, 0.010, 0.191, 0.0, 0.0046, 10, 6, brass)
+    // 中央ピンチシール上の小支持ビーズ＆細い中央アンカー線（M 字フィラメントの中央を支える）
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(0.0, 0.250, 0.0),
+        app20.math_geo.v3(0.0, 0.332, 0.0),
+        0.0018,
+        0.0015,
+        8,
+        true,
+        steel,
+    )
+    app20.math_geo.add_sphere(mut mb, 0.0, 0.258, 0.0, 0.0080, 10, 8, brass)
+    app20.math_geo.add_sphere(mut mb, 0.0, 0.332, 0.0, 0.0036, 8, 6, steel)
+
+    // 左右の細身金属支持リード線（ピンチ部から優雅に 2 段カーブでフィラメント両端の保持フックへ）
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(-0.010, 0.190, 0.0),
+        app20.math_geo.v3(-0.018, 0.258, 0.0),
+        0.0028,
+        0.0023,
+        8,
+        true,
+        steel,
+    )
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(-0.018, 0.258, 0.0),
+        app20.math_geo.v3(-0.044, 0.304, 0.0),
+        0.0023,
+        0.0019,
+        8,
+        true,
+        steel,
+    )
+    app20.math_geo.add_sphere(mut mb, -0.044, 0.304, 0.0, 0.0036, 8, 6, brass)
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(0.010, 0.190, 0.0),
+        app20.math_geo.v3(0.018, 0.258, 0.0),
+        0.0028,
+        0.0023,
+        8,
+        true,
+        steel,
+    )
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(0.018, 0.258, 0.0),
+        app20.math_geo.v3(0.044, 0.304, 0.0),
+        0.0023,
+        0.0019,
+        8,
+        true,
+        steel,
+    )
+    app20.math_geo.add_sphere(mut mb, 0.044, 0.304, 0.0, 0.0036, 8, 6, brass)
+
+    mb
+}
+
+// 4b. 豆電球のヴィンテージ M 字アーチ二重螺旋タングステンフィラメント（別メッシュ・MAT_FILAMENT HDR 発光）
+pub fn build_bulb_filament() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(840, 4160)
+    let fil = style_filament()
+
+    // 模範画像 1・3 準拠: 左右リード先端 (±0.044, 0.304) から 2 つの優美な山を描き中央アンカー (0, 0.332) で支える二重螺旋（24 巻き）
+    let steps: u64 = 112
+    let rcount: u64 = 6
+    let stride = (rcount + 1).to_u32()
+    let pts = Vec.with_capacity<app20.math_geo.Vec3>(steps + 1)
+
+    for i in 0..=steps {
+        let s = i.to_f32() / steps.to_f32()
+        // 左右端 s=0 -> -0.044, 中央 s=0.5 -> 0.0, 右端 s=1 -> +0.044
+        let bx = (s - 0.5) * 0.088
+        // M 字の 2 山シルエット（中央アンカー 0.332、左右ピーク 0.372、両端リード 0.304）
+        let arch_main = std.f32.sin(s * std.f32.PI)
+        let arch_m = std.f32.abs(std.f32.sin(s * std.f32.TAU))
+        let by = 0.304 + arch_main * 0.032 + arch_m * 0.040
+        // 僅かな前後アーチ奥行き＋緻密な 24 巻き二重螺旋コイル
+        let bz = std.f32.sin(s * std.f32.PI) * 0.004
+        let env = std.f32.sin(s * std.f32.PI)
+        let ang = s * 24.0 * std.f32.TAU
+        let coil_r: f32 = 0.0058 * env
+        let py = by + std.f32.cos(ang) * coil_r
+        let pz = bz + std.f32.sin(ang) * coil_r
+        pts.push(app20.math_geo.v3(bx, py, pz))
+    }
+
+    let base_v = (mb.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+    let prev_n = app20.math_geo.v3(0.0, 0.0, 1.0)
+    let wire_r: f32 = 0.0031
+    for i in 0..=steps {
+        let tan = if i == 0 {
+            app20.math_geo.norm_safe(app20.math_geo.sub(pts[1], pts[0]), app20.math_geo.v3(1.0, 0.0, 0.0))
+        } else if i == steps {
+            app20.math_geo.norm_safe(app20.math_geo.sub(pts[steps], pts[steps - 1]), app20.math_geo.v3(1.0, 0.0, 0.0))
+        } else {
+            app20.math_geo.norm_safe(app20.math_geo.sub(pts[i + 1], pts[i - 1]), app20.math_geo.v3(1.0, 0.0, 0.0))
+        }
+        let proj = app20.math_geo.sub(prev_n, app20.math_geo.scale(tan, app20.math_geo.dot(prev_n, tan)))
+        let n_vec = if app20.math_geo.len_sq(proj) <= 1.0e-8 {
+            let ref_v = if std.f32.abs(tan.y) < 0.9 { app20.math_geo.v3(0.0, 1.0, 0.0) } else { app20.math_geo.v3(1.0, 0.0, 0.0) }
+            app20.math_geo.norm_safe(app20.math_geo.cross(ref_v, tan), app20.math_geo.v3(0.0, 0.0, 1.0))
+        } else {
+            app20.math_geo.norm_safe(proj, app20.math_geo.v3(0.0, 0.0, 1.0))
+        }
+        let b_vec = app20.math_geo.cross(tan, n_vec)
+        prev_n = n_vec
+        let vc = i.to_f32() / steps.to_f32()
+
+        for j in 0..=rcount {
+            let u = j.to_f32() / rcount.to_f32()
+            let th = u * std.f32.TAU
+            let rad_dir = app20.math_geo.add(
+                app20.math_geo.scale(n_vec, std.f32.cos(th)),
+                app20.math_geo.scale(b_vec, std.f32.sin(th)),
+            )
+            let vp = app20.math_geo.add(pts[i], app20.math_geo.scale(rad_dir, wire_r))
+            let _ = app20.math_geo.push_vertex(mut mb, vp, rad_dir, u, vc, fil)
+        }
+    }
+    for i in 0..steps {
+        let iu = i.to_u32()
+        for j in 0..rcount {
+            let ju = j.to_u32()
+            let a = base_v + iu * stride + ju
+            let b = base_v + iu * stride + ju + 1
+            let c = base_v + (iu + 1) * stride + ju + 1
+            let d = base_v + (iu + 1) * stride + ju
+            app20.math_geo.push_quad(mut mb, a, b, c, d)
+        }
+    }
+    mb
+}
+
+// 4c. 豆電球のふっくらヴィンテージクリアガラス球＋内部ガラスステム（ピンチシール）（別メッシュ・MAT_GLASS 透過パス用）
+pub fn build_bulb_glass() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(1360, 3800)
+    let glass = style_glass()
+
+    // 内部の半透明ガラスステム（口金内からラッパ状フレアで立ち上がり扁平ピンチシールで絞る）
+    let stem_prof = Vec.new<app20.math_geo.LathePoint>()
+    stem_prof.push(app20.math_geo.LathePoint { radius: 0.042, y: 0.184, v: 0.00 })
+    stem_prof.push(app20.math_geo.LathePoint { radius: 0.030, y: 0.194, v: 0.16 })
+    stem_prof.push(app20.math_geo.LathePoint { radius: 0.020, y: 0.208, v: 0.34 })
+    stem_prof.push(app20.math_geo.LathePoint { radius: 0.012, y: 0.226, v: 0.58 })
+    stem_prof.push(app20.math_geo.LathePoint { radius: 0.014, y: 0.244, v: 0.80 })
+    stem_prof.push(app20.math_geo.LathePoint { radius: 0.010, y: 0.258, v: 0.94 })
+    stem_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.260, v: 1.00 })
+    app20.math_geo.add_lathe(mut mb, 0.0, 0.0, 0.0, stem_prof, 20, glass)
+    // 上部の扁平ガラスピンチシール（リード線を封じ込める平打ちガラス部）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.250, 0.0, 0.038, 0.018, 0.010, 0.003, glass)
+
+    // 外殻ガラス球（口金内側 y=0.168 からくびれネックを経て、上部がふっくら丸いヴィンテージ洋梨シルエット）
+    let prof = Vec.new<app20.math_geo.LathePoint>()
+    prof.push(app20.math_geo.LathePoint { radius: 0.062, y: 0.168, v: 0.00 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.062, y: 0.194, v: 0.08 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.060, y: 0.214, v: 0.14 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.068, y: 0.238, v: 0.22 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.086, y: 0.266, v: 0.31 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.107, y: 0.296, v: 0.40 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.123, y: 0.328, v: 0.50 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.132, y: 0.362, v: 0.61 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.131, y: 0.394, v: 0.71 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.121, y: 0.422, v: 0.80 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.102, y: 0.447, v: 0.88 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.075, y: 0.467, v: 0.94 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.042, y: 0.480, v: 0.98 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.486, v: 1.00 })
+    app20.math_geo.add_lathe(mut mb, 0.0, 0.0, 0.0, prof, 36, glass)
+    mb
+}
+
+// 5a. セラミック抵抗ユニット（模範画像 3 上段右準拠: 濃焦げ茶ベークライト台座＋象牙釉薬ドッグボーン陶器＋90° 優雅曲げ錫めっきリード線＋左右精密端子ポスト、接地 y = 0.0）
+pub fn build_resistor_base() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(5000, 14400)
+    let bakelite = style_bakelite()
+    let bak_cav = style_bakelite_cavity()
+    let ceramic = style_ceramic()
+    let steel = style_steel()
+
+    // 1. 接地キャビティ AO スカート＋濃焦げ茶ベークライト長方形台座（y = 0.0 .. 0.056）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.0025, 0.0, 0.562, 0.005, 0.214, 0.002, bak_cav)
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.029, 0.0, 0.556, 0.054, 0.208, 0.011, bakelite)
+
+    // 2. 左右共通端子ピッチ（x = -0.22, +0.22）の精密 32 溝ローレット真鍮端子ポスト
+    add_binding_post_at(mut mb, -SLOT_HALF_PITCH, 0.056, 0.0, 0.82, false)
+    add_binding_post_at(mut mb, SLOT_HALF_PITCH, 0.056, 0.0, 0.82, false)
+
+    // 3. 両端金属エンドキャップから水平に出て 90° 優雅カーブで下向きに曲がり、左右端子ポストクランプ部へ確実に挟み込まれる銀色錫めっきリード線
+    // 端子クランプ隙間中心高さ: 0.056 + (0.011 + 0.006 + 0.017 + 0.012) * 0.82 ≈ 0.094
+    let clamp_y: f32 = 0.094
+    for side in 0..2 {
+        let sgn: f32 = if side == 0 { -1.0 } else { 1.0 }
+        let p_cap = app20.math_geo.v3(sgn * 0.112, RESISTOR_BODY_Y, 0.0)
+        let p_bend_start = app20.math_geo.v3(sgn * 0.148, RESISTOR_BODY_Y, 0.0)
+        let p_bend_end = app20.math_geo.v3(sgn * 0.184, clamp_y + 0.004, 0.0)
+        let p_post = app20.math_geo.v3(sgn * SLOT_HALF_PITCH, clamp_y, 0.0)
+
+        // 陶器端から水平に伸びるリード線
+        app20.math_geo.add_cylinder_between(mut mb, p_cap, p_bend_start, 0.0082, 0.0082, 14, true, steel)
+        // 優雅な S 字／90° カーブ曲げ区間（エルミートチューブ）
+        app20.math_geo.add_tube_segment(
+            mut mb,
+            p_bend_start,
+            p_bend_end,
+            app20.math_geo.v3(sgn * 0.058, 0.0, 0.0),
+            app20.math_geo.v3(sgn * 0.022, -0.044, 0.0),
+            0.0082,
+            10,
+            12,
+            steel,
+        )
+        // クランプ部へ水平に差し込む導入部＋端子軸を挟み込む銀色クランプ巻きカラー
+        app20.math_geo.add_cylinder_between(mut mb, p_bend_end, p_post, 0.0082, 0.0078, 12, true, steel)
+        app20.math_geo.add_torus(mut mb, sgn * SLOT_HALF_PITCH, clamp_y, 0.0, 0.022, 0.0055, 18, 8, steel)
+    }
+
+    // 4. 象牙色釉薬陶器ドッグボーン本体（両端がふっくら丸く膨らんだクラシックダンベル輪郭、中央 ±0.068 平坦部で 4 帯完全露出）
+    let body_sub = app20.math_geo.mesh_with_capacity(680, 2800)
+    let prof = Vec.new<app20.math_geo.LathePoint>()
+    prof.push(app20.math_geo.LathePoint { radius: 0.0, y: -0.118, v: 0.00 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.034, y: -0.117, v: 0.04 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.048, y: -0.109, v: 0.10 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0525, y: -0.098, v: 0.17 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0525, y: -0.084, v: 0.25 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0470, y: -0.075, v: 0.31 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0425, y: -0.068, v: 0.36 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0425, y: 0.068, v: 0.64 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0470, y: 0.075, v: 0.69 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0525, y: 0.084, v: 0.75 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0525, y: 0.098, v: 0.83 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.048, y: 0.109, v: 0.90 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.034, y: 0.117, v: 0.96 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.118, v: 1.00 })
+    app20.math_geo.add_lathe(mut body_sub, 0.0, 0.0, 0.0, prof, 32, ceramic)
+
+    // 両端の銀色錫めっき金属エンドキャップ（リード線との結合部を引き締める）
+    let cap_l = Vec.new<app20.math_geo.LathePoint>()
+    cap_l.push(app20.math_geo.LathePoint { radius: 0.0, y: -0.121, v: 0.0 })
+    cap_l.push(app20.math_geo.LathePoint { radius: 0.018, y: -0.121, v: 0.4 })
+    cap_l.push(app20.math_geo.LathePoint { radius: 0.025, y: -0.115, v: 1.0 })
+    app20.math_geo.add_lathe(mut body_sub, 0.0, 0.0, 0.0, cap_l, 20, steel)
+
+    let cap_r = Vec.new<app20.math_geo.LathePoint>()
+    cap_r.push(app20.math_geo.LathePoint { radius: 0.025, y: 0.115, v: 0.0 })
+    cap_r.push(app20.math_geo.LathePoint { radius: 0.018, y: 0.121, v: 0.6 })
+    cap_r.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.121, v: 1.0 })
+    app20.math_geo.add_lathe(mut body_sub, 0.0, 0.0, 0.0, cap_r, 20, steel)
+
+    let xform = app20.math_geo.mul(
+        app20.math_geo.translate(0.0, RESISTOR_BODY_Y, 0.0),
+        app20.math_geo.rot_z(-std.f32.HALF_PI),
+    )
+    app20.math_geo.append_transformed(mut mb, body_sub, xform)
+
+    mb
+}
+
+// 5b. 抵抗カラーコード帯リング（原点中心・X 軸周り・陶器ボディ半径 0.0425 に密着するエナメル帯、テスト制約 min_y ∈ [-0.050, -0.040] 準拠）
+pub fn build_resistor_band_ring() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(220, 600)
+    let white_band = style_band_white()
+    let sub_mb = app20.math_geo.mesh_with_capacity(220, 600)
+    let prof = Vec.new<app20.math_geo.LathePoint>()
+    prof.push(app20.math_geo.LathePoint { radius: 0.0422, y: -0.0115, v: 0.00 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0445, y: -0.0095, v: 0.14 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0445, y: 0.0095, v: 0.86 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0422, y: 0.0115, v: 1.00 })
+    app20.math_geo.add_lathe(mut sub_mb, 0.0, 0.0, 0.0, prof, 32, white_band)
+    app20.math_geo.append_transformed(mut mb, sub_mb, app20.math_geo.rot_z(-std.f32.HALF_PI))
+    mb
+}
+
+// 電池円筒を左右側面から抱え込む厚み付き曲面真鍮スプリング抱え帯（完全水密シェル・外反りリップ付き）
+priv fn add_curved_brass_clip(
+    mut mb: app20.math_geo.MeshBuilder,
+    x_center: f32,
+    width: f32,
+    cell_y: f32,
+    r_inner: f32,
+    thickness: f32,
+    z_sign: f32,
+    style_outer: app20.math_geo.MaterialStyle,
+    style_inner: app20.math_geo.MaterialStyle,
+) {
+    let x0 = x_center - width * 0.5
+    let x1 = x_center + width * 0.5
+    let steps: u64 = 12
+    let a_start: f32 = -0.78
+    let a_end: f32 = 0.60
+
+    let oy = Vec.with_capacity<f32>(steps + 1)
+    let oz = Vec.with_capacity<f32>(steps + 1)
+    let iy = Vec.with_capacity<f32>(steps + 1)
+    let iz = Vec.with_capacity<f32>(steps + 1)
+    let ny_arr = Vec.with_capacity<f32>(steps + 1)
+    let nz_arr = Vec.with_capacity<f32>(steps + 1)
+
+    for i in 0..=steps {
+        let t = i.to_f32() / steps.to_f32()
+        let th = a_start + (a_end - a_start) * t
+        let ct = std.f32.cos(th)
+        let st = std.f32.sin(th)
+        // 上端 20% で僅かに外へ反るスプリングクリップのリップ形状
+        let flare = if t > 0.78 {
+            let ft = (t - 0.78) / 0.22
+            ft * ft * 0.0085
+        } else {
+            0.0
+        }
+        let ri = r_inner + flare
+        let ro = ri + thickness
+        iy.push(cell_y + st * ri)
+        iz.push(z_sign * ct * ri)
+        oy.push(cell_y + st * ro)
+        oz.push(z_sign * ct * ro)
+        ny_arr.push(st)
+        nz_arr.push(z_sign * ct)
+    }
+
+    // 1. 外曲面・内曲面・左右端面（x0, x1）を張る
+    for i in 0..steps {
+        let n_out0 = app20.math_geo.v3(0.0, ny_arr[i], nz_arr[i])
+        let n_out1 = app20.math_geo.v3(0.0, ny_arr[i + 1], nz_arr[i + 1])
+        let n_in0 = app20.math_geo.v3(0.0, -ny_arr[i], -nz_arr[i])
+        let n_in1 = app20.math_geo.v3(0.0, -ny_arr[i + 1], -nz_arr[i + 1])
+        let v0 = i.to_f32() / steps.to_f32()
+        let v1 = (i + 1).to_f32() / steps.to_f32()
+
+        let o00 = app20.math_geo.v3(x0, oy[i], oz[i])
+        let o10 = app20.math_geo.v3(x1, oy[i], oz[i])
+        let o11 = app20.math_geo.v3(x1, oy[i + 1], oz[i + 1])
+        let o01 = app20.math_geo.v3(x0, oy[i + 1], oz[i + 1])
+
+        let i00 = app20.math_geo.v3(x0, iy[i], iz[i])
+        let i10 = app20.math_geo.v3(x1, iy[i], iz[i])
+        let i11 = app20.math_geo.v3(x1, iy[i + 1], iz[i + 1])
+        let i01 = app20.math_geo.v3(x0, iy[i + 1], iz[i + 1])
+
+        if z_sign > 0.0 {
+            // +Z 側外面（外向き CCW: x0->x1->x1_up->x0_up）
+            let a = app20.math_geo.push_vertex(mut mb, o00, n_out0, 0.0, v0, style_outer)
+            let b = app20.math_geo.push_vertex(mut mb, o10, n_out0, 1.0, v0, style_outer)
+            let c = app20.math_geo.push_vertex(mut mb, o11, n_out1, 1.0, v1, style_outer)
+            let d = app20.math_geo.push_vertex(mut mb, o01, n_out1, 0.0, v1, style_outer)
+            app20.math_geo.push_quad(mut mb, a, b, c, d)
+
+            // +Z 側内面
+            let ia = app20.math_geo.push_vertex(mut mb, i00, n_in0, 0.0, v0, style_inner)
+            let ib = app20.math_geo.push_vertex(mut mb, i01, n_in1, 0.0, v1, style_inner)
+            let ic = app20.math_geo.push_vertex(mut mb, i11, n_in1, 1.0, v1, style_inner)
+            let id = app20.math_geo.push_vertex(mut mb, i10, n_in0, 1.0, v0, style_inner)
+            app20.math_geo.push_quad(mut mb, ia, ib, ic, id)
+
+            // -X 側面 (法線 -X)
+            let nl = app20.math_geo.v3(-1.0, 0.0, 0.0)
+            let la = app20.math_geo.push_vertex(mut mb, i00, nl, 0.0, v0, style_outer)
+            let lb = app20.math_geo.push_vertex(mut mb, o00, nl, 1.0, v0, style_outer)
+            let lc = app20.math_geo.push_vertex(mut mb, o01, nl, 1.0, v1, style_outer)
+            let ld = app20.math_geo.push_vertex(mut mb, i01, nl, 0.0, v1, style_outer)
+            app20.math_geo.push_quad(mut mb, la, lb, lc, ld)
+
+            // +X 側面 (法線 +X)
+            let nr = app20.math_geo.v3(1.0, 0.0, 0.0)
+            let ra = app20.math_geo.push_vertex(mut mb, o10, nr, 0.0, v0, style_outer)
+            let rb = app20.math_geo.push_vertex(mut mb, i10, nr, 1.0, v0, style_outer)
+            let rc = app20.math_geo.push_vertex(mut mb, i11, nr, 1.0, v1, style_outer)
+            let rd = app20.math_geo.push_vertex(mut mb, o11, nr, 0.0, v1, style_outer)
+            app20.math_geo.push_quad(mut mb, ra, rb, rc, rd)
+        } else {
+            // -Z 側外面（-Z から見て外向き CCW: x1->x0->x0_up->x1_up）
+            let a = app20.math_geo.push_vertex(mut mb, o10, n_out0, 0.0, v0, style_outer)
+            let b = app20.math_geo.push_vertex(mut mb, o00, n_out0, 1.0, v0, style_outer)
+            let c = app20.math_geo.push_vertex(mut mb, o01, n_out1, 1.0, v1, style_outer)
+            let d = app20.math_geo.push_vertex(mut mb, o11, n_out1, 0.0, v1, style_outer)
+            app20.math_geo.push_quad(mut mb, a, b, c, d)
+
+            // -Z 側内面
+            let ia = app20.math_geo.push_vertex(mut mb, i10, n_in0, 0.0, v0, style_inner)
+            let ib = app20.math_geo.push_vertex(mut mb, i11, n_in1, 0.0, v1, style_inner)
+            let ic = app20.math_geo.push_vertex(mut mb, i01, n_in1, 1.0, v1, style_inner)
+            let id = app20.math_geo.push_vertex(mut mb, i00, n_in0, 1.0, v0, style_inner)
+            app20.math_geo.push_quad(mut mb, ia, ib, ic, id)
+
+            // -X 側面 (法線 -X)
+            let nl = app20.math_geo.v3(-1.0, 0.0, 0.0)
+            let la = app20.math_geo.push_vertex(mut mb, o00, nl, 0.0, v0, style_outer)
+            let lb = app20.math_geo.push_vertex(mut mb, i00, nl, 1.0, v0, style_outer)
+            let lc = app20.math_geo.push_vertex(mut mb, i01, nl, 1.0, v1, style_outer)
+            let ld = app20.math_geo.push_vertex(mut mb, o01, nl, 0.0, v1, style_outer)
+            app20.math_geo.push_quad(mut mb, la, lb, lc, ld)
+
+            // +X 側面 (法線 +X)
+            let nr = app20.math_geo.v3(1.0, 0.0, 0.0)
+            let ra = app20.math_geo.push_vertex(mut mb, i10, nr, 0.0, v0, style_outer)
+            let rb = app20.math_geo.push_vertex(mut mb, o10, nr, 1.0, v0, style_outer)
+            let rc = app20.math_geo.push_vertex(mut mb, o11, nr, 1.0, v1, style_outer)
+            let rd = app20.math_geo.push_vertex(mut mb, i11, nr, 0.0, v1, style_outer)
+            app20.math_geo.push_quad(mut mb, ra, rb, rc, rd)
+        }
+    }
+
+    // 2. 上端リップ蓋（i = steps）
+    let n_top = app20.math_geo.norm_safe(app20.math_geo.v3(0.0, 0.78, -z_sign * 0.62), app20.math_geo.v3(0.0, 1.0, 0.0))
+    let ti = steps
+    let t0 = app20.math_geo.v3(x0, oy[ti], oz[ti])
+    let t1 = app20.math_geo.v3(x1, oy[ti], oz[ti])
+    let t2 = app20.math_geo.v3(x1, iy[ti], iz[ti])
+    let t3 = app20.math_geo.v3(x0, iy[ti], iz[ti])
+    if z_sign > 0.0 {
+        let a = app20.math_geo.push_vertex(mut mb, t0, n_top, 0.0, 0.0, style_outer)
+        let b = app20.math_geo.push_vertex(mut mb, t1, n_top, 1.0, 0.0, style_outer)
+        let c = app20.math_geo.push_vertex(mut mb, t2, n_top, 1.0, 1.0, style_outer)
+        let d = app20.math_geo.push_vertex(mut mb, t3, n_top, 0.0, 1.0, style_outer)
+        app20.math_geo.push_quad(mut mb, a, b, c, d)
+    } else {
+        let a = app20.math_geo.push_vertex(mut mb, t1, n_top, 0.0, 0.0, style_outer)
+        let b = app20.math_geo.push_vertex(mut mb, t0, n_top, 1.0, 0.0, style_outer)
+        let c = app20.math_geo.push_vertex(mut mb, t3, n_top, 1.0, 1.0, style_outer)
+        let d = app20.math_geo.push_vertex(mut mb, t2, n_top, 0.0, 1.0, style_outer)
+        app20.math_geo.push_quad(mut mb, a, b, c, d)
+    }
+}
+
+// 6. ヴィンテージ乾電池 + 濃焦げ茶ベークライト U 字ホルダ + 曲面真鍮スプリング抱え帯（模範画像 3 左下準拠・接地 y = 0.0）
+pub fn build_battery_holder() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(7500, 17400)
+    let bakelite = style_bakelite()
+    let bak_cav = style_bakelite_cavity()
+    let brass = style_brass()
+    let aged = style_brass_aged()
+    let cav = style_brass_cavity()
+    let paper = style_battery_paper()
+    let black = style_battery_black()
+    let accent = style_battery_accent()
+    let cap = style_battery_cap()
+
+    // 1. 底面接地キャビティ AO スカート＋濃焦げ茶ベークライト製重厚 U 字フレーム（全面面取り）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.0025, 0.0, 0.560, 0.005, 0.284, 0.002, bak_cav)
+    // 底板（y = 0.002 .. 0.042）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.022, 0.0, 0.556, 0.040, 0.278, 0.010, bakelite)
+    // 底板内側の低い前後クレードル縁（電池底面を支えつつ、上部の曲面真鍮クリップとヴィンテージ紙ラベルを美しく露出）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.056, 0.122, 0.468, 0.042, 0.032, 0.007, bakelite)
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.056, -0.122, 0.468, 0.042, 0.032, 0.007, bakelite)
+    // クレードル内側の暗い接地影床
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.043, 0.0, 0.456, 0.004, 0.206, 0.001, bak_cav)
+
+    // 左右の重厚なベークライト端板（x = -0.252 負極側、x = +0.252 正極側、全面丸面取り＋補強段差＋真鍮固定リベット）
+    app20.math_geo.add_beveled_box(mut mb, -0.252, 0.112, 0.0, 0.046, 0.218, 0.278, 0.011, bakelite)
+    app20.math_geo.add_beveled_box(mut mb, 0.252, 0.112, 0.0, 0.046, 0.218, 0.278, 0.011, bakelite)
+    // 端板前後エッジの真鍮固定リベット（底板・端板結合ピン）
+    for ei in 0..2 {
+        let ex: f32 = if ei == 0 { -0.252 } else { 0.252 }
+        for zi in 0..2 {
+            let ez: f32 = if zi == 0 { 0.141 } else { -0.141 }
+            app20.math_geo.add_sphere(mut mb, ex, 0.036, ez, 0.0062, 10, 6, aged)
+            app20.math_geo.add_sphere(mut mb, ex, 0.188, ez, 0.0056, 10, 6, brass)
+        }
+    }
+
+    // 2. 電池円筒を左右側面から抱え込む幅広の曲面真鍮スプリング抱え帯（プレス折り曲げライン＆固定リベット付き）
+    //    中央ラベルを大きく見せつつ、左右寄り（x = ±0.132）で電池円筒にピタリと沿う 2 対（計 4 枚）の曲面帯
+    let cell_y: f32 = 0.148
+    let cell_r: f32 = 0.104
+    add_curved_brass_clip(mut mb, -0.134, 0.098, cell_y, cell_r + 0.0015, 0.0095, 1.0, brass, aged)
+    add_curved_brass_clip(mut mb, 0.134, 0.098, cell_y, cell_r + 0.0015, 0.0095, 1.0, brass, aged)
+    add_curved_brass_clip(mut mb, -0.134, 0.098, cell_y, cell_r + 0.0015, 0.0095, -1.0, brass, aged)
+    add_curved_brass_clip(mut mb, 0.134, 0.098, cell_y, cell_r + 0.0015, 0.0095, -1.0, brass, aged)
+    // 真鍮スプリング帯のプレス折り曲げベースフランジ＆折り曲げライン＆固定小リベット（前後各 2 対）
+    for ci in 0..2 {
+        let cx_clip: f32 = if ci == 0 { -0.134 } else { 0.134 }
+        for sz_i in 0..2 {
+            let sgn: f32 = if sz_i == 0 { 1.0 } else { -1.0 }
+            // プレス折り曲げライン（クレードル側面に噛み合う真鍮折り返し帯）
+            app20.math_geo.add_beveled_box(mut mb, cx_clip, 0.062, sgn * 0.136, 0.096, 0.016, 0.0075, 0.0020, aged)
+            app20.math_geo.add_beveled_box(mut mb, cx_clip, 0.072, sgn * 0.126, 0.098, 0.0055, 0.018, 0.0015, brass)
+            // 折り曲げフランジ左右の真鍮固定丸リベット
+            app20.math_geo.add_sphere(mut mb, cx_clip - 0.032, 0.062, sgn * 0.141, 0.0052, 8, 6, brass)
+            app20.math_geo.add_sphere(mut mb, cx_clip + 0.032, 0.062, sgn * 0.141, 0.0052, 8, 6, brass)
+        }
+    }
+
+    // 3. 端板内側の真鍮接点圧接プレート＆接点スプリング（電池両極と密着・空中隙間ゼロ）
+    // 正極側 (+X) 内側圧接真鍮板＋接触ボス
+    app20.math_geo.add_beveled_box(mut mb, 0.226, 0.132, 0.0, 0.010, 0.150, 0.072, 0.002, brass)
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(0.220, cell_y, 0.0),
+        app20.math_geo.v3(0.230, cell_y, 0.0),
+        0.044,
+        0.044,
+        18,
+        true,
+        aged,
+    )
+    // 負極側 (-X) 内側受け真鍮板＋押し付け接点スプリングリング 2 段
+    app20.math_geo.add_beveled_box(mut mb, -0.226, 0.132, 0.0, 0.010, 0.150, 0.072, 0.002, brass)
+    let spr_l = app20.math_geo.mesh_with_capacity(440, 2200)
+    app20.math_geo.add_torus(mut spr_l, 0.0, 0.0, 0.0, 0.042, 0.0055, 20, 8, brass)
+    app20.math_geo.add_torus(mut spr_l, 0.0, 0.012, 0.0, 0.028, 0.0050, 18, 8, brass)
+    app20.math_geo.append_transformed(
+        mut mb,
+        spr_l,
+        app20.math_geo.mul(app20.math_geo.translate(-0.224, cell_y, 0.0), app20.math_geo.rot_z(-std.f32.HALF_PI)),
+    )
+
+    // 4. 両端板外側の縦長真鍮端子金具＋大きめ座ぐりマイナス皿ネジ＋彫り込み `+` / `-` 金刻印
+    // 外側溝キャビティ枠＋縦長真鍮端子受け金具
+    app20.math_geo.add_beveled_box(mut mb, -0.274, 0.118, 0.0, 0.006, 0.158, 0.070, 0.0015, bak_cav)
+    app20.math_geo.add_beveled_box(mut mb, 0.274, 0.118, 0.0, 0.006, 0.158, 0.070, 0.0015, bak_cav)
+    app20.math_geo.add_beveled_box(mut mb, -0.277, 0.118, 0.0, 0.012, 0.148, 0.060, 0.0025, brass)
+    app20.math_geo.add_beveled_box(mut mb, 0.277, 0.118, 0.0, 0.012, 0.148, 0.060, 0.0025, brass)
+
+    // 正極側 (+X 端板外面) `+` 彫り込み暗座＋金刻印（前後両脇 z = ±0.088 でどの角度からも明瞭に視認）
+    for sgn_i in 0..2 {
+        let sz: f32 = if sgn_i == 0 { 0.088 } else { -0.088 }
+        app20.math_geo.add_beveled_box(mut mb, 0.274, 0.142, sz, 0.004, 0.050, 0.050, 0.001, bak_cav)
+        app20.math_geo.add_beveled_box(mut mb, 0.277, 0.142, sz, 0.006, 0.040, 0.009, 0.001, brass)
+        app20.math_geo.add_beveled_box(mut mb, 0.277, 0.142, sz, 0.006, 0.009, 0.040, 0.001, brass)
+        // 負極側 (-X 端板外面) `-` 彫り込み暗座＋金刻印
+        app20.math_geo.add_beveled_box(mut mb, -0.274, 0.142, sz, 0.004, 0.022, 0.050, 0.001, bak_cav)
+        app20.math_geo.add_beveled_box(mut mb, -0.277, 0.142, sz, 0.006, 0.009, 0.040, 0.001, brass)
+    }
+
+    // 外側中央の大きめ座ぐり真鍮マイナス皿ネジ（両端・横向きに回転合成）
+    let screw_l = app20.math_geo.mesh_with_capacity(200, 380)
+    add_countersunk_screw(mut screw_l, 0.0, 0.0, 0.0, 0.023, 0.011, 0.55)
+    app20.math_geo.append_transformed(
+        mut mb,
+        screw_l,
+        app20.math_geo.mul(app20.math_geo.translate(-0.283, 0.125, 0.0), app20.math_geo.rot_z(std.f32.HALF_PI)),
+    )
+    let screw_r = app20.math_geo.mesh_with_capacity(200, 380)
+    add_countersunk_screw(mut screw_r, 0.0, 0.0, 0.0, 0.023, 0.011, 1.15)
+    app20.math_geo.append_transformed(
+        mut mb,
+        screw_r,
+        app20.math_geo.mul(app20.math_geo.translate(0.283, 0.125, 0.0), app20.math_geo.rot_z(-std.f32.HALF_PI)),
+    )
+
+    // 5. ヴィンテージ乾電池本体（X 軸沿い、中心 y = 0.148, r = 0.104、32 分割滑らか円筒）
+    // 5a. 負極側亜鉛カシメ金属リム（Lathe で丸め込み縁を表現）
+    let zcap_sub = app20.math_geo.mesh_with_capacity(960, 3400)
+    let neg_prof = Vec.new<app20.math_geo.LathePoint>()
+    neg_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: -0.211, v: 0.00 })
+    neg_prof.push(app20.math_geo.LathePoint { radius: 0.088, y: -0.211, v: 0.20 })
+    neg_prof.push(app20.math_geo.LathePoint { radius: 0.095, y: -0.215, v: 0.35 })
+    neg_prof.push(app20.math_geo.LathePoint { radius: 0.103, y: -0.212, v: 0.55 })
+    neg_prof.push(app20.math_geo.LathePoint { radius: cell_r, y: -0.202, v: 0.80 })
+    neg_prof.push(app20.math_geo.LathePoint { radius: cell_r, y: -0.194, v: 1.00 })
+    app20.math_geo.add_lathe(mut zcap_sub, 0.0, 0.0, 0.0, neg_prof, 32, cap)
+
+    // 正極側亜鉛カシメ金属リム＋段付き絶縁暗リング＋中央＋極金属キャップ突起
+    let pos_prof = Vec.new<app20.math_geo.LathePoint>()
+    pos_prof.push(app20.math_geo.LathePoint { radius: cell_r, y: 0.194, v: 0.00 })
+    pos_prof.push(app20.math_geo.LathePoint { radius: cell_r, y: 0.202, v: 0.18 })
+    pos_prof.push(app20.math_geo.LathePoint { radius: 0.103, y: 0.212, v: 0.38 })
+    pos_prof.push(app20.math_geo.LathePoint { radius: 0.094, y: 0.215, v: 0.52 })
+    pos_prof.push(app20.math_geo.LathePoint { radius: 0.084, y: 0.209, v: 0.66 })
+    pos_prof.push(app20.math_geo.LathePoint { radius: 0.044, y: 0.209, v: 0.80 })
+    pos_prof.push(app20.math_geo.LathePoint { radius: 0.038, y: 0.213, v: 0.88 })
+    pos_prof.push(app20.math_geo.LathePoint { radius: 0.036, y: 0.226, v: 0.96 })
+    pos_prof.push(app20.math_geo.LathePoint { radius: 0.028, y: 0.229, v: 0.99 })
+    pos_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.229, v: 1.00 })
+    app20.math_geo.add_lathe(mut zcap_sub, 0.0, 0.0, 0.0, pos_prof, 32, cap)
+
+    // 正極端面の黒絶縁ガスケットリング（亜鉛リムと中央突起の境目）＋段付き真鍮＋極接点キャップ
+    app20.math_geo.add_cylinder(mut zcap_sub, 0.0, 0.2085, 0.0, 0.084, 0.084, 0.0030, 28, app20.math_geo.CAP_TOP, black)
+    app20.math_geo.add_cylinder(mut zcap_sub, 0.0, 0.224, 0.0, 0.036, 0.030, 0.0065, 24, app20.math_geo.CAP_TOP, brass)
+    // 両端金属キャップと黒ピッチ封口リング境界のロールカシメ暗溝リング（段差を明瞭化）
+    app20.math_geo.add_cylinder(mut zcap_sub, 0.0, -0.196, 0.0, cell_r + 0.0016, cell_r + 0.0016, 0.0032, 32, app20.math_geo.CAP_NONE, cav)
+    app20.math_geo.add_cylinder(mut zcap_sub, 0.0, 0.1928, 0.0, cell_r + 0.0016, cell_r + 0.0016, 0.0032, 32, app20.math_geo.CAP_NONE, cav)
+
+    let cell_xf = app20.math_geo.mul(
+        app20.math_geo.translate(0.0, cell_y, 0.0),
+        app20.math_geo.rot_z(-std.f32.HALF_PI),
+    )
+    app20.math_geo.append_transformed(mut mb, zcap_sub, cell_xf)
+
+    // 5b. 左黒ピッチ（アスファルト）封口帯（幅広・艶のある漆黒）
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(-0.194, cell_y, 0.0),
+        app20.math_geo.v3(-0.126, cell_y, 0.0),
+        cell_r + 0.0006,
+        cell_r + 0.0006,
+        32,
+        false,
+        black,
+    )
+    // 左境界の臙脂アクセント細帯
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(-0.126, cell_y, 0.0),
+        app20.math_geo.v3(-0.118, cell_y, 0.0),
+        cell_r + 0.0010,
+        cell_r + 0.0010,
+        32,
+        false,
+        accent,
+    )
+    // 5c. 中央ヴィンテージクリーム厚紙ラベル（512x256 テクスチャで活版文字・二重枠・紙繊維を高精細描画）
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(-0.118, cell_y, 0.0),
+        app20.math_geo.v3(0.118, cell_y, 0.0),
+        cell_r + 0.0004,
+        cell_r + 0.0004,
+        32,
+        false,
+        paper,
+    )
+    // 右境界の臙脂アクセント細帯
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(0.118, cell_y, 0.0),
+        app20.math_geo.v3(0.126, cell_y, 0.0),
+        cell_r + 0.0010,
+        cell_r + 0.0010,
+        32,
+        false,
+        accent,
+    )
+    // 5d. 右黒ピッチ（アスファルト）封口帯
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(0.126, cell_y, 0.0),
+        app20.math_geo.v3(0.194, cell_y, 0.0),
+        cell_r + 0.0006,
+        cell_r + 0.0006,
+        32,
+        false,
+        black,
+    )
+
+    // クリップ根元の微小接地影（クレードル接合部）
+    app20.math_geo.add_beveled_box(mut mb, -0.126, 0.068, 0.114, 0.092, 0.008, 0.006, 0.001, cav)
+    app20.math_geo.add_beveled_box(mut mb, 0.126, 0.068, 0.114, 0.092, 0.008, 0.006, 0.001, cav)
+
+    mb
+}
+
+// 全面ベベル付き暗茶ベークライト傾斜筐体の上部ウェッジ本体を追加するヘルパー
+// 正面斜面は厳密に 45°（dy = 0.290, dz = -0.290）、中心 (0, 0.233, -0.027) で meter_face_xform と完全一致
+// 5 つの側面輪郭・左右エッジ・上面/背面/斜面の全稜線に滑らかな面取りベベルを施す
+priv fn add_meter_wedge_body(mut mb: app20.math_geo.MeshBuilder, style: app20.math_geo.MaterialStyle) {
+    let hw: f32 = 0.235
+    let b: f32 = 0.014
+    let hx = hw - b
+
+    // YZ 断面（時計回り外周・面取り隅を 2 点ずつに展開した 8 頂点凸多角形）
+    // 0: 底前面 (y=0.068, z=0.118)
+    // 1: 前面立ち上がり上端 (y=0.088, z=0.118) -> 45°斜面と滑らかに接続
+    // 2: 斜面開始 (y=0.096, z=0.110) ※厳密に y + z = 0.206（中心 0.233 + (-0.027) = 0.206 と一致！）
+    // 3: 斜面上端 (y=0.369, z=-0.163) ※y + z = 0.206
+    // 4: 上面前縁 (y=0.378, z=-0.174)
+    // 5: 上面後縁 (y=0.378, z=-0.207)
+    // 6: 背面最上 (y=0.365, z=-0.220)
+    // 7: 背面底 (y=0.068, z=-0.220)
+    let py: [f32; 8] = [0.068, 0.088, 0.096, 0.369, 0.378, 0.378, 0.365, 0.068]
+    let pz: [f32; 8] = [0.118, 0.118, 0.110, -0.163, -0.174, -0.207, -0.220, -0.220]
+
+    // 左右側面（X = ±hw）は YZ 内側へ b だけインセットした 8 頂点多角形にし、周囲 8 本の斜めベベル帯で外周と完全水密接続する
+    // 各辺の外向き 2D 法線 (ny, nz) と各頂点の平均外向き法線を求めてインセット点を算出
+    let c_y: f32 = 0.210
+    let c_z: f32 = -0.085
+    let iy: [f32; 8] = [0.0; 8]
+    let iz: [f32; 8] = [0.0; 8]
+    let eny: [f32; 8] = [0.0; 8]
+    let enz: [f32; 8] = [0.0; 8]
+
+    for i in 0..8 {
+        let nxt = (i + 1) % 8
+        let dy = py[nxt] - py[i]
+        let dz = pz[nxt] - pz[i]
+        let el = std.f32.sqrt(dy * dy + dz * dz)
+        // 外周進行 (dy, dz) に対し (0->1 は +Y で外は +Z、2->3 は +Y,-Z で外は +Y,+Z) -> 外向き法線は (-dz, +dy) / el
+        if el > 1.0e-6 {
+            eny[i] = -dz / el
+            enz[i] = dy / el
+        } else {
+            eny[i] = 0.0
+            enz[i] = 1.0
+        }
+    }
+    for i in 0..8 {
+        let prv = (i + 7) % 8
+        let any = eny[prv] + eny[i]
+        let anz = enz[prv] + enz[i]
+        let al = std.f32.sqrt(any * any + anz * anz)
+        let uy = if al > 1.0e-6 { any / al } else { eny[i] }
+        let uz = if al > 1.0e-6 { anz / al } else { enz[i] }
+        // 底面角 (0, 7) は y=0.068 を保ったまま z のみ内側へ寄せる
+        if i == 0 {
+            iy[i] = py[i]
+            iz[i] = pz[i] - b
+        } else if i == 7 {
+            iy[i] = py[i]
+            iz[i] = pz[i] + b
+        } else {
+            iy[i] = py[i] - uy * b
+            iz[i] = pz[i] - uz * b
+        }
+    }
+
+    // 1. 外周 8 面帯（X = -hx .. +hx、斜面・上面・背面・各面取りエッジ）
+    for i in 0..8 {
+        let nxt = (i + 1) % 8
+        if i == 7 {
+            // 底面（台座内側に接するため不要）
+            continue
+        }
+        let n = app20.math_geo.norm_safe(app20.math_geo.v3(0.0, eny[i], enz[i]), app20.math_geo.v3(0.0, 1.0, 0.0))
+        let p0 = app20.math_geo.v3(-hx, py[i], pz[i])
+        let p1 = app20.math_geo.v3(hx, py[i], pz[i])
+        let p2 = app20.math_geo.v3(hx, py[nxt], pz[nxt])
+        let p3 = app20.math_geo.v3(-hx, py[nxt], pz[nxt])
+        let v0 = app20.math_geo.push_vertex(mut mb, p0, n, 0.0, 0.0, style)
+        let v1 = app20.math_geo.push_vertex(mut mb, p1, n, 1.0, 0.0, style)
+        let v2 = app20.math_geo.push_vertex(mut mb, p2, n, 1.0, 1.0, style)
+        let v3 = app20.math_geo.push_vertex(mut mb, p3, n, 0.0, 1.0, style)
+        app20.math_geo.push_quad(mut mb, v0, v1, v2, v3)
+    }
+
+    // 2. 右側面フラット (+X = +hw) ＆ 右側 8 本の 45° 面取りベベル帯
+    let nr = app20.math_geo.v3(1.0, 0.0, 0.0)
+    let rc = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(hw, c_y, c_z), nr, 0.5, 0.5, style)
+    let r_ring = (mb.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+    for i in 0..8 {
+        let _ = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(hw, iy[i], iz[i]), nr, 0.5, 0.5, style)
+    }
+    for i in 0..8 {
+        let nxt = (i + 1) % 8
+        app20.math_geo.push_tri(mut mb, rc, r_ring + nxt.to_u32(), r_ring + i.to_u32())
+
+        if i == 7 { continue }
+        let nb = app20.math_geo.norm_safe(app20.math_geo.v3(0.75, eny[i] * 0.75, enz[i] * 0.75), nr)
+        let q0 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(hx, py[i], pz[i]), nb, 0.0, 0.0, style)
+        let q1 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(hw, iy[i], iz[i]), nb, 1.0, 0.0, style)
+        let q2 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(hw, iy[nxt], iz[nxt]), nb, 1.0, 1.0, style)
+        let q3 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(hx, py[nxt], pz[nxt]), nb, 0.0, 1.0, style)
+        app20.math_geo.push_quad(mut mb, q0, q1, q2, q3)
+    }
+
+    // 3. 左側面フラット (-X = -hw) ＆ 左側 8 本の 45° 面取りベベル帯
+    let nl = app20.math_geo.v3(-1.0, 0.0, 0.0)
+    let lc = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hw, c_y, c_z), nl, 0.5, 0.5, style)
+    let l_ring = (mb.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+    for i in 0..8 {
+        let _ = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hw, iy[i], iz[i]), nl, 0.5, 0.5, style)
+    }
+    for i in 0..8 {
+        let nxt = (i + 1) % 8
+        app20.math_geo.push_tri(mut mb, lc, l_ring + i.to_u32(), l_ring + nxt.to_u32())
+
+        if i == 7 { continue }
+        let nb = app20.math_geo.norm_safe(app20.math_geo.v3(-0.75, eny[i] * 0.75, enz[i] * 0.75), nl)
+        let q0 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hw, iy[i], iz[i]), nb, 0.0, 0.0, style)
+        let q1 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, py[i], pz[i]), nb, 1.0, 0.0, style)
+        let q2 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, py[nxt], pz[nxt]), nb, 1.0, 1.0, style)
+        let q3 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hw, iy[nxt], iz[nxt]), nb, 0.0, 1.0, style)
+        app20.math_geo.push_quad(mut mb, q0, q1, q2, q3)
+    }
+}
+
+// 7a. アナログ計器筐体 + 3 段旋盤削り出し真鍮ベゼル + 白琺瑯文字盤 + 3D 内部ムーブメント（kind: 0=A, 1=V, 2=G、接地 y = 0.0）
+pub fn build_meter_housing(kind: u32) -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(8000, 20600)
+    let bakelite = style_bakelite()
+    let bak_cav = style_bakelite_cavity()
+    let brass = style_brass()
+    let aged = style_brass_aged()
+    let cav = style_brass_cavity()
+    let copper = style_copper_blade()
+    let steel_dark = style_steel_dark()
+    let dial = style_dial()
+
+    // 1. 底面接地キャビティ影スカート＋手前端子棚を含む精密二重面取り暗色ベークライト底台（y = 0.0 .. 0.072）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.003, 0.015, 0.474, 0.006, 0.474, 0.002, bak_cav)
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.014, 0.015, 0.474, 0.020, 0.474, 0.006, bakelite)
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.039, 0.015, 0.468, 0.066, 0.468, 0.014, bakelite)
+    // 段差棚とウェッジ立ち上がり接合部の微細キャビティ AO 溝
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.073, 0.118, 0.456, 0.005, 0.012, 0.0015, bak_cav)
+    // 全面ベベル付き傾斜上部ウェッジ筐体（厳密 45° 斜面）
+    add_meter_wedge_body(mut mb, bakelite)
+
+    // 2. 手前段差棚の左右精密ローレット真鍮端子ポスト＋真鍮極性マーク (+ / -)
+    add_binding_post_at(mut mb, -METER_POST_X, 0.072, METER_POST_Z, 0.80, false)
+    add_binding_post_at(mut mb, METER_POST_X, 0.072, METER_POST_Z, 0.80, false)
+
+    // 左端子脇: '+' 刻印座＋真鍮十字極性マーク
+    app20.math_geo.add_beveled_box(mut mb, -0.072, 0.0725, METER_POST_Z, 0.042, 0.0025, 0.042, 0.0008, bak_cav)
+    app20.math_geo.add_beveled_box(mut mb, -0.072, 0.0748, METER_POST_Z, 0.028, 0.0040, 0.007, 0.0008, brass)
+    app20.math_geo.add_beveled_box(mut mb, -0.072, 0.0748, METER_POST_Z, 0.007, 0.0040, 0.028, 0.0008, brass)
+    // 右端子脇: '-' 刻印座＋真鍮横バー極性マーク
+    app20.math_geo.add_beveled_box(mut mb, 0.072, 0.0725, METER_POST_Z, 0.042, 0.0025, 0.042, 0.0008, bak_cav)
+    app20.math_geo.add_beveled_box(mut mb, 0.072, 0.0748, METER_POST_Z, 0.028, 0.0040, 0.007, 0.0008, brass)
+
+    // 3. 傾斜正面パネル上の 3 段旋盤削り出し真鍮ベゼル・文字盤・4 本丸皿ネジ・3D 内部ムーブメント
+    //    ローカル y = 0.0 がウェッジ斜面そのもの、+y が正面外向き法線
+    let face_sub = app20.math_geo.mesh_with_capacity(4200, 11000)
+
+    // 3a. 外周接地 AO キャビティリング（ベークライト斜面との境目を深く引き締める）
+    let rim_ao = Vec.new<app20.math_geo.LathePoint>()
+    rim_ao.push(app20.math_geo.LathePoint { radius: 0.193, y: -0.001, v: 0.0 })
+    rim_ao.push(app20.math_geo.LathePoint { radius: 0.190, y: 0.003, v: 1.0 })
+    app20.math_geo.add_lathe(mut face_sub, 0.0, 0.0, 0.0, rim_ao, 56, cav)
+
+    // 3b. 第 1 段：厚肉外周フランジ（ネジ座面）
+    let flange_prof = Vec.new<app20.math_geo.LathePoint>()
+    flange_prof.push(app20.math_geo.LathePoint { radius: 0.190, y: 0.002, v: 0.00 })
+    flange_prof.push(app20.math_geo.LathePoint { radius: 0.190, y: 0.0115, v: 0.30 })
+    flange_prof.push(app20.math_geo.LathePoint { radius: 0.186, y: 0.0145, v: 0.45 })
+    flange_prof.push(app20.math_geo.LathePoint { radius: 0.166, y: 0.0145, v: 0.90 })
+    flange_prof.push(app20.math_geo.LathePoint { radius: 0.164, y: 0.0132, v: 1.00 })
+    app20.math_geo.add_lathe(mut face_sub, 0.0, 0.0, 0.0, flange_prof, 56, aged)
+
+    // 第 1〜2 段の谷キャビティ影リング
+    let step_cav = Vec.new<app20.math_geo.LathePoint>()
+    step_cav.push(app20.math_geo.LathePoint { radius: 0.166, y: 0.0140, v: 0.0 })
+    step_cav.push(app20.math_geo.LathePoint { radius: 0.163, y: 0.0148, v: 1.0 })
+    app20.math_geo.add_lathe(mut face_sub, 0.0, 0.0, 0.0, step_cav, 56, cav)
+
+    // 3c. 第 2 段：丸みある厚肉立ち上がり旋盤リム（模範画像 3 の象徴的な重厚ゴールドリング）
+    let rim_prof = Vec.new<app20.math_geo.LathePoint>()
+    rim_prof.push(app20.math_geo.LathePoint { radius: 0.164, y: 0.0135, v: 0.00 })
+    rim_prof.push(app20.math_geo.LathePoint { radius: 0.164, y: 0.0235, v: 0.22 })
+    rim_prof.push(app20.math_geo.LathePoint { radius: 0.160, y: 0.0305, v: 0.42 })
+    rim_prof.push(app20.math_geo.LathePoint { radius: 0.153, y: 0.0338, v: 0.56 })
+    rim_prof.push(app20.math_geo.LathePoint { radius: 0.146, y: 0.0322, v: 0.70 })
+    rim_prof.push(app20.math_geo.LathePoint { radius: 0.142, y: 0.0272, v: 0.86 })
+    rim_prof.push(app20.math_geo.LathePoint { radius: 0.140, y: 0.0245, v: 1.00 })
+    app20.math_geo.add_lathe(mut face_sub, 0.0, 0.0, 0.0, rim_prof, 56, brass)
+
+    // 3d. 第 3 段：内側ガラス受け段差＆文字盤周囲の奥行きキャビティ内壁（谷部頂点 AO 暗化）
+    let inner_step = Vec.new<app20.math_geo.LathePoint>()
+    inner_step.push(app20.math_geo.LathePoint { radius: 0.141, y: 0.0248, v: 0.0 })
+    inner_step.push(app20.math_geo.LathePoint { radius: 0.138, y: 0.0238, v: 0.4 })
+    inner_step.push(app20.math_geo.LathePoint { radius: 0.138, y: 0.0175, v: 1.0 })
+    app20.math_geo.add_lathe(mut face_sub, 0.0, 0.0, 0.0, inner_step, 56, aged)
+
+    let inner_cav = Vec.new<app20.math_geo.LathePoint>()
+    inner_cav.push(app20.math_geo.LathePoint { radius: 0.138, y: 0.0175, v: 0.0 })
+    inner_cav.push(app20.math_geo.LathePoint { radius: 0.136, y: 0.0068, v: 1.0 })
+    app20.math_geo.add_lathe(mut face_sub, 0.0, 0.0, 0.0, inner_cav, 56, cav)
+
+    // 3e. 外周フランジ 12時・3時・6時・9時の 4 本座ぐりマイナス皿ネジ（模範画像 3 準拠）
+    for si in 0..4 {
+        let ang = si.to_f32() * std.f32.HALF_PI
+        let sx = std.f32.cos(ang) * 0.1765
+        let sz = std.f32.sin(ang) * 0.1765
+        add_countersunk_screw(mut face_sub, sx, 0.0145, sz, 0.0125, 0.0055, ang + 0.65)
+    }
+
+    // 4. 高精細白琺瑯文字盤ディスク（UV を 1536x512 アトラスの A / V / G 区画へ厳密マッピング）
+    //    dial_y = 0.0072 でウェッジ斜面より前面かつ中空ベゼル開口内 (r = 0.139) に完全露出
+    let tile = if kind > 2 { 0 } else { kind }
+    let tile_w: f32 = 1.0 / 3.0
+    let u0 = tile.to_f32() * tile_w
+    let dial_r: f32 = 0.139
+    let dial_y: f32 = 0.0072
+    let segs: u64 = 56
+    let up_n = app20.math_geo.v3(0.0, 1.0, 0.0)
+
+    let c_idx = app20.math_geo.push_vertex(
+        mut face_sub,
+        app20.math_geo.v3(0.0, dial_y, 0.0),
+        up_n,
+        u0 + 0.5 * tile_w,
+        0.5,
+        dial,
+    )
+    let ring_base = (face_sub.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+    for s in 0..=segs {
+        let th = (s.to_f32() / segs.to_f32()) * std.f32.TAU
+        let lx = std.f32.cos(th) * dial_r
+        let lz = std.f32.sin(th) * dial_r
+        let u_local = 0.5 + 0.5 * (lx / dial_r)
+        let v_local = 0.5 + 0.5 * (lz / dial_r)
+        let _ = app20.math_geo.push_vertex(
+            mut face_sub,
+            app20.math_geo.v3(lx, dial_y, lz),
+            up_n,
+            u0 + u_local * tile_w,
+            v_local,
+            dial,
+        )
+    }
+    for s in 0..segs {
+        let su = s.to_u32()
+        app20.math_geo.push_tri(mut face_sub, c_idx, ring_base + su + 1, ring_base + su)
+    }
+
+    // 5. 3D 内部ムーブメント機構（文字盤下部中央: 真鍮ベース・ジュエル軸受・ひげぜんまい・マグネットヨーク・ゼロ調整マイナスねじ・左右針止めピン）
+    let pz = METER_PIVOT_LOCAL_Z
+    let jewel_ruby = style_needle_red()
+    // ムーブメント下部真鍮ブリッジプレート（横長台座＋暗鋼マグネットヨーク＆ポールピース）
+    app20.math_geo.add_beveled_box(mut face_sub, 0.0, dial_y + 0.0016, pz + 0.006, 0.082, 0.0032, 0.028, 0.0008, aged)
+    app20.math_geo.add_beveled_box(mut face_sub, -0.028, dial_y + 0.0038, pz + 0.002, 0.017, 0.0046, 0.022, 0.0012, steel_dark)
+    app20.math_geo.add_beveled_box(mut face_sub, 0.028, dial_y + 0.0038, pz + 0.002, 0.017, 0.0046, 0.022, 0.0012, steel_dark)
+    // ピボット周囲の微細銅線コイルリング＆極細ひげぜんまいリング
+    app20.math_geo.add_torus(mut face_sub, 0.0, dial_y + 0.0042, pz, 0.0180, 0.0032, 24, 8, copper)
+    app20.math_geo.add_torus(mut face_sub, 0.0, dial_y + 0.0062, pz, 0.0132, 0.0014, 22, 6, brass)
+    // 中央ピボット・ジュエル軸受（段付き真鍮軸受カラー＋中心ルビー軸受リング）
+    app20.math_geo.add_cylinder(mut face_sub, 0.0, dial_y, pz, 0.0148, 0.0124, 0.0068, 22, app20.math_geo.CAP_TOP, aged)
+    app20.math_geo.add_cylinder(mut face_sub, 0.0, dial_y + 0.0066, pz, 0.0095, 0.0085, 0.0024, 18, app20.math_geo.CAP_TOP, brass)
+    app20.math_geo.add_cylinder(mut face_sub, 0.0, dial_y + 0.0088, pz, 0.0054, 0.0050, 0.0014, 16, app20.math_geo.CAP_TOP, jewel_ruby)
+    // 小さなゼロ調整マイナスねじ（ムーブメント真下中央 z = pz + 0.044 に立体配置・ベゼル下縁内側で精密感抜群）
+    app20.math_geo.add_cylinder(mut face_sub, 0.0, dial_y, pz + 0.044, 0.0155, 0.0145, 0.0026, 20, app20.math_geo.CAP_TOP, cav)
+    app20.math_geo.add_cylinder(mut face_sub, 0.0, dial_y + 0.0022, pz + 0.044, 0.0138, 0.0130, 0.0030, 20, app20.math_geo.CAP_TOP, brass)
+    add_countersunk_screw(mut face_sub, 0.0, dial_y + 0.0050, pz + 0.044, 0.0112, 0.0046, 0.15)
+    // ムーブメント固定用の極小真鍮マイナスネジ 2 本（左右）
+    app20.math_geo.add_screw_head(mut face_sub, -0.032, dial_y + 0.0032, pz + 0.012, 0.0056, 0.0026, 0.4, brass)
+    app20.math_geo.add_screw_head(mut face_sub, 0.032, dial_y + 0.0032, pz + 0.012, 0.0056, 0.0026, 1.7, brass)
+    // 左右 2 本の繊細な針止めストッパーピン（振れ角 ±1.06 rad 付近に配置し、針の稼働域 ±0.94 rad を挟み込む）
+    app20.math_geo.add_cylinder(mut face_sub, -0.056, dial_y, pz - 0.028, 0.0034, 0.0026, 0.0125, 10, app20.math_geo.CAP_TOP, brass)
+    app20.math_geo.add_sphere(mut face_sub, -0.056, dial_y + 0.0128, pz - 0.028, 0.0032, 10, 6, brass)
+    app20.math_geo.add_cylinder(mut face_sub, 0.056, dial_y, pz - 0.028, 0.0034, 0.0026, 0.0125, 10, app20.math_geo.CAP_TOP, brass)
+    app20.math_geo.add_sphere(mut face_sub, 0.056, dial_y + 0.0128, pz - 0.028, 0.0032, 10, 6, brass)
+
+    app20.math_geo.append_transformed(mut mb, face_sub, meter_face_xform())
+    mb
+}
+
+// 7b. アナログ計器の繊細可動赤針（ピボット原点 (0,0,0) 基準、ローカル -Z が 12 時方向）
+//     センターピボット皿ネジ・鋭い先細りテーパー赤針・後方カウンターウェイト付き
+pub fn build_meter_needle() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(540, 1300)
+    let red = style_needle_red()
+    let brass = style_brass()
+    let aged = style_brass_aged()
+
+    // 中心の真鍮ピボットカラー＋極小マイナス皿ネジ頭
+    app20.math_geo.add_cylinder(mut mb, 0.0, -0.0030, 0.0, 0.0105, 0.0090, 0.0062, 18, app20.math_geo.CAP_BOTH, aged)
+    app20.math_geo.add_screw_head(mut mb, 0.0, 0.0032, 0.0, 0.0072, 0.0032, 0.25, brass)
+
+    // 先細りテーパー付き鋭い赤針（遠目でも鮮明・接写では極細先鋭、ピボットから -Z 先端 0.123）
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(0.0, 0.0020, 0.0),
+        app20.math_geo.v3(0.0, 0.0020, -0.123),
+        0.0048,
+        0.0016,
+        10,
+        true,
+        red,
+    )
+    // 後方テール軸（+Z 方向へ伸びる細軸）
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(0.0, 0.0018, 0.0),
+        app20.math_geo.v3(0.0, 0.0018, 0.025),
+        0.0034,
+        0.0026,
+        8,
+        true,
+        red,
+    )
+    // 後方カウンターウェイト（真鍮外輪＋赤センター円盤）
+    app20.math_geo.add_cylinder(mut mb, 0.0, -0.0008, 0.024, 0.0078, 0.0078, 0.0044, 14, app20.math_geo.CAP_BOTH, brass)
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.0002, 0.024, 0.0056, 0.0056, 0.0038, 14, app20.math_geo.CAP_BOTH, red)
+    mb
+}
+
+// 7c. アナログ計器の透明ドームガラス風防（別メッシュ・MAT_GLASS 透過パス用、44 分割滑らか球面）
+pub fn build_meter_glass() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(840, 2480)
+    let glass = style_glass()
+    let dome_sub = app20.math_geo.mesh_with_capacity(840, 2480)
+    let prof = Vec.new<app20.math_geo.LathePoint>()
+    // ベゼル内側受け段差 (r = 0.139, y = 0.022..0.024) にわずかな厚みリム付きで着座し、自然な球面曲率で膨らむ風防ガラス
+    prof.push(app20.math_geo.LathePoint { radius: 0.1395, y: 0.0218, v: 0.00 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.1395, y: 0.0244, v: 0.04 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.1355, y: 0.0268, v: 0.10 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.1310, y: 0.0286, v: 0.16 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.118, y: 0.0324, v: 0.30 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.098, y: 0.0362, v: 0.48 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.072, y: 0.0392, v: 0.66 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.042, y: 0.0412, v: 0.84 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.016, y: 0.0419, v: 0.94 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.0422, v: 1.00 })
+    app20.math_geo.add_lathe(mut dome_sub, 0.0, 0.0, 0.0, prof, 44, glass)
+    app20.math_geo.append_transformed(mut mb, dome_sub, meter_face_xform())
+    mb
+}
+
+// 8a. 電圧計テストプローブ（模範画像 3 右下準拠: 細身シャープテーパー＋指掛け鍔＋微細滑り止め溝＋4 段蛇腹ストレインリリーフ＋段付き鋭利真鍮針、針先 y = 0.0 接地）
+pub fn build_probe_tip() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(2240, 6400)
+    let brass = style_brass()
+    let aged = style_brass_aged()
+    let resin = style_probe_resin_white()
+
+    // 1. 段付き鋭利な真鍮／金めっき金属針（y = 0.0 .. 0.088）
+    let tip_prof = Vec.new<app20.math_geo.LathePoint>()
+    tip_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.0, v: 0.00 })
+    tip_prof.push(app20.math_geo.LathePoint { radius: 0.0018, y: 0.006, v: 0.07 })
+    tip_prof.push(app20.math_geo.LathePoint { radius: 0.0056, y: 0.022, v: 0.25 })
+    tip_prof.push(app20.math_geo.LathePoint { radius: 0.0060, y: 0.056, v: 0.64 })
+    tip_prof.push(app20.math_geo.LathePoint { radius: 0.0086, y: 0.060, v: 0.68 })
+    tip_prof.push(app20.math_geo.LathePoint { radius: 0.0092, y: 0.076, v: 0.86 })
+    tip_prof.push(app20.math_geo.LathePoint { radius: 0.0110, y: 0.078, v: 0.90 })
+    tip_prof.push(app20.math_geo.LathePoint { radius: 0.0110, y: 0.088, v: 1.00 })
+    app20.math_geo.add_lathe(mut mb, 0.0, 0.0, 0.0, tip_prof, 22, brass)
+    // 針根元の金属カラー境界溝
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.075, 0.0, 0.0095, 0.0095, 0.0025, 18, app20.math_geo.CAP_NONE, aged)
+
+    // 2. 細身シャープテーパー硬質樹脂本体＋しっかりした指掛け鍔＋6 段微細滑り止め溝＋後端 4 段蛇腹ブーツ（y = 0.088 .. PROBE_TAIL_Y）
+    let grip_prof = Vec.new<app20.math_geo.LathePoint>()
+    // 先細りノーズコーン
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0110, y: 0.088, v: 0.00 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0135, y: 0.104, v: 0.06 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0175, y: 0.128, v: 0.15 })
+    // 指掛け鍔（フランジ・上下丸面取り）
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0295, y: 0.134, v: 0.18 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0315, y: 0.140, v: 0.20 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0295, y: 0.146, v: 0.22 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0185, y: 0.152, v: 0.25 })
+    // 持ち手の微細滑り止め溝（6 本のシャープなリングリブ）
+    let gy: f32 = 0.160
+    for gi in 0..6 {
+        let base_v = 0.28 + gi.to_f32() * 0.034
+        grip_prof.push(app20.math_geo.LathePoint { radius: 0.0188, y: gy, v: base_v })
+        grip_prof.push(app20.math_geo.LathePoint { radius: 0.0168, y: gy + 0.0032, v: base_v + 0.012 })
+        grip_prof.push(app20.math_geo.LathePoint { radius: 0.0188, y: gy + 0.0064, v: base_v + 0.024 })
+        gy += 0.0086
+    }
+    // 細身シャープテーパーグリップ主軸（後端へ向かってスッと引き締まる）
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0184, y: 0.222, v: 0.52 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0164, y: 0.276, v: 0.72 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0148, y: 0.312, v: 0.84 })
+    // 後端ストレインリリーフ（4 段蛇腹ブーツ、終端 y = PROBE_TAIL_Y = 0.354 でリード線と隙間なく接続）
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0125, y: 0.316, v: 0.86 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0096, y: 0.321, v: 0.88 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0120, y: 0.326, v: 0.90 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0092, y: 0.331, v: 0.92 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0114, y: 0.336, v: 0.94 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0088, y: 0.341, v: 0.96 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0102, y: 0.346, v: 0.98 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0078, y: PROBE_TAIL_Y, v: 0.995 })
+    grip_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: PROBE_TAIL_Y, v: 1.00 })
+    app20.math_geo.add_lathe(mut mb, 0.0, 0.0, 0.0, grip_prof, 24, resin)
+
+    mb
+}
+
+// 8b. アース基準 (0V) 精密真鍮ピン（模範画像 3 最右下準拠: 32 溝ローレット丸頭＋段付き真鍮カラー＋先細り真鍮ピン、接地 y = 0.0）
+pub fn build_ground_pin() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(1220, 3120)
+    let brass = style_brass()
+    let aged = style_brass_aged()
+    let cav = style_brass_cavity()
+
+    // 1. 先細り真鍮ピン軸＋2 段段付き真鍮カラー（y = 0.0 .. 0.146）
+    let pin_prof = Vec.new<app20.math_geo.LathePoint>()
+    pin_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.0, v: 0.00 })
+    pin_prof.push(app20.math_geo.LathePoint { radius: 0.0065, y: 0.010, v: 0.07 })
+    pin_prof.push(app20.math_geo.LathePoint { radius: 0.0112, y: 0.024, v: 0.16 })
+    pin_prof.push(app20.math_geo.LathePoint { radius: 0.0124, y: 0.106, v: 0.72 })
+    // 段付きカラー第 1 段（小フランジ）
+    pin_prof.push(app20.math_geo.LathePoint { radius: 0.0195, y: 0.110, v: 0.76 })
+    pin_prof.push(app20.math_geo.LathePoint { radius: 0.0205, y: 0.122, v: 0.84 })
+    pin_prof.push(app20.math_geo.LathePoint { radius: 0.0170, y: 0.125, v: 0.86 })
+    // 段付きカラー第 2 段（大フランジ）
+    pin_prof.push(app20.math_geo.LathePoint { radius: 0.0265, y: 0.129, v: 0.90 })
+    pin_prof.push(app20.math_geo.LathePoint { radius: 0.0275, y: 0.142, v: 0.98 })
+    pin_prof.push(app20.math_geo.LathePoint { radius: 0.0235, y: 0.146, v: 1.00 })
+    app20.math_geo.add_lathe(mut mb, 0.0, 0.0, 0.0, pin_prof, 24, aged)
+    // カラー間の谷キャビティ影リング
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.122, 0.0, 0.0172, 0.0172, 0.004, 20, app20.math_geo.CAP_NONE, cav)
+
+    // 2. 32 溝ローレット丸頭（y = 0.146 .. 0.186）＋旋盤上面くぼみ
+    add_deep_knurl(mut mb, 0.0, 0.146, 0.0, 0.0325, 0.040, 32, 0.0029, brass, aged)
+    let cap_prof = Vec.new<app20.math_geo.LathePoint>()
+    cap_prof.push(app20.math_geo.LathePoint { radius: 0.0280, y: 0.0, v: 0.00 })
+    cap_prof.push(app20.math_geo.LathePoint { radius: 0.0245, y: 0.0050, v: 0.30 })
+    cap_prof.push(app20.math_geo.LathePoint { radius: 0.0120, y: 0.0056, v: 0.65 })
+    cap_prof.push(app20.math_geo.LathePoint { radius: 0.0095, y: 0.0022, v: 0.85 })
+    cap_prof.push(app20.math_geo.LathePoint { radius: 0.0, y: 0.0020, v: 1.00 })
+    app20.math_geo.add_lathe(mut mb, 0.0, 0.186, 0.0, cap_prof, 24, brass)
+    app20.math_geo.add_cylinder(mut mb, 0.0, 0.1875, 0.0, 0.0092, 0.0092, 0.0010, 16, app20.math_geo.CAP_TOP, cav)
+    mb
+}
+
+// --- 9. 動的オーバーレイ＆配線用プリミティブ（全 8 種） ---
+
+// 9a. 半透明発光ガラス電位リボン・抵抗スロープ用 単位角丸スラブ押し出し（x ∈ [-0.5, 0.5]、y/z ∈ [-0.5, 0.5]、両端オープンで継ぎ目二重発光ゼロ）
+pub fn build_unit_ribbon() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(32, 96)
+    let ov = style_overlay()
+
+    // (Y, Z) 断面の角丸長方形プロファイル（12 頂点ループ: 平坦上下面 + 4 角丸フィレット + 左右側面）
+    let py: [f32; 12] = [
+        0.500,  0.500,  0.415,  0.220,
+       -0.220, -0.415, -0.500, -0.500,
+       -0.415, -0.220,  0.220,  0.415,
+    ]
+    let pz: [f32; 12] = [
+       -0.380,  0.380,  0.468,  0.500,
+        0.500,  0.468,  0.380, -0.380,
+       -0.468, -0.500, -0.500, -0.468,
+    ]
+    let ny: [f32; 12] = [
+        1.000,  1.000,  0.707,  0.000,
+        0.000, -0.707, -1.000, -1.000,
+       -0.707,  0.000,  0.000,  0.707,
+    ]
+    let nz: [f32; 12] = [
+        0.000,  0.000,  0.707,  1.000,
+        1.000,  0.707,  0.000,  0.000,
+       -0.707, -1.000, -1.000, -0.707,
+    ]
+
+    let base_l = (mb.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+    for i in 0..12 {
+        let n = app20.math_geo.norm_safe(app20.math_geo.v3(0.0, ny[i], nz[i]), app20.math_geo.v3(0.0, 1.0, 0.0))
+        let v_tex = i.to_f32() / 12.0
+        let _ = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-0.5, py[i], pz[i]), n, 0.0, v_tex, ov)
+    }
+    let base_r = (mb.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+    for i in 0..12 {
+        let n = app20.math_geo.norm_safe(app20.math_geo.v3(0.0, ny[i], nz[i]), app20.math_geo.v3(0.0, 1.0, 0.0))
+        let v_tex = i.to_f32() / 12.0
+        let _ = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(0.5, py[i], pz[i]), n, 1.0, v_tex, ov)
+    }
+    for i in 0..12 {
+        let nxt = ((i + 1) % 12).to_u32()
+        let iu = i.to_u32()
+        // 外向き CCW: (-0.5, i) -> (+0.5, i) -> (+0.5, nxt) -> (-0.5, nxt)
+        app20.math_geo.push_quad(mut mb, base_l + iu, base_r + iu, base_r + nxt, base_l + nxt)
+    }
+    mb
+}
+
+// 9a0. 一体連続 S 字傾斜スロープ用 28 分割共有頂点メッシュ（build_unit_ribbon と同一 12 頂点角丸断面・両端オープン・VS_OVERLAY 変形対応）
+pub fn build_ribbon_slope() -> app20.math_geo.MeshBuilder {
+    let segs: u64 = 28
+    let mb = app20.math_geo.mesh_with_capacity(384, 2100)
+    let ov = style_overlay()
+
+    let py: [f32; 12] = [
+        0.500,  0.500,  0.415,  0.220,
+       -0.220, -0.415, -0.500, -0.500,
+       -0.415, -0.220,  0.220,  0.415,
+    ]
+    let pz: [f32; 12] = [
+       -0.380,  0.380,  0.468,  0.500,
+        0.500,  0.468,  0.380, -0.380,
+       -0.468, -0.500, -0.500, -0.468,
+    ]
+    let ny: [f32; 12] = [
+        1.000,  1.000,  0.707,  0.000,
+        0.000, -0.707, -1.000, -1.000,
+       -0.707,  0.000,  0.000,  0.707,
+    ]
+    let nz: [f32; 12] = [
+        0.000,  0.000,  0.707,  1.000,
+        1.000,  0.707,  0.000,  0.000,
+       -0.707, -1.000, -1.000, -0.707,
+    ]
+
+    let base_v = (mb.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+    for s in 0..=segs {
+        let u_along = s.to_f32() / segs.to_f32()
+        let x = u_along - 0.5
+        for k in 0..12 {
+            let n = app20.math_geo.norm_safe(app20.math_geo.v3(0.0, ny[k], nz[k]), app20.math_geo.v3(0.0, 1.0, 0.0))
+            let v_tex = k.to_f32() / 12.0
+            let _ = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(x, py[k], pz[k]), n, u_along, v_tex, ov)
+        }
+    }
+    for s in 0..segs {
+        let r0 = base_v + (s * 12).to_u32()
+        let r1 = base_v + ((s + 1) * 12).to_u32()
+        for k in 0..12 {
+            let kn = ((k + 1) % 12).to_u32()
+            let ku = k.to_u32()
+            app20.math_geo.push_quad(mut mb, r0 + ku, r1 + ku, r1 + kn, r0 + kn)
+        }
+    }
+    mb
+}
+
+// 9a1. 90° シームレス一体角丸ガラスリボンエルボー（連続 20 分割円弧押し出し・両端オープン・継ぎ目＆すだれ縦縞ゼロ）
+//      原点 = 円弧中心、基準半径 R = 1.0、th ∈ [0, PI/2]（+X 端 -> +Z 端）、y ∈ [-0.5, 0.5]
+//      断面 12 頂点は build_unit_ribbon と厳密同一。vUv.x = 0.5 + pz[k]（幅方向 [0..1]）を格納し直線リボンと完全連続シェーディング
+priv fn build_ribbon_elbow_with_ratio(hw_ratio: f32) -> app20.math_geo.MeshBuilder {
+    let segs: u64 = 20
+    let mb = app20.math_geo.mesh_with_capacity(280, 1500)
+    let ov = style_overlay()
+
+    let py: [f32; 12] = [
+        0.500,  0.500,  0.415,  0.220,
+       -0.220, -0.415, -0.500, -0.500,
+       -0.415, -0.220,  0.220,  0.415,
+    ]
+    let pz: [f32; 12] = [
+       -0.380,  0.380,  0.468,  0.500,
+        0.500,  0.468,  0.380, -0.380,
+       -0.468, -0.500, -0.500, -0.468,
+    ]
+    let ny: [f32; 12] = [
+        1.000,  1.000,  0.707,  0.000,
+        0.000, -0.707, -1.000, -1.000,
+       -0.707,  0.000,  0.000,  0.707,
+    ]
+    let nz: [f32; 12] = [
+        0.000,  0.000,  0.707,  1.000,
+        1.000,  0.707,  0.000,  0.000,
+       -0.707, -1.000, -1.000, -0.707,
+    ]
+
+    let ratio = std.f32.clamp(hw_ratio, 0.15, 0.88)
+    let base_v = (mb.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+
+    for s in 0..=segs {
+        let v_arc = s.to_f32() / segs.to_f32()
+        let th = v_arc * std.f32.HALF_PI
+        let cs = std.f32.cos(th)
+        let sn = std.f32.sin(th)
+        for k in 0..12 {
+            let rad = 1.0 + pz[k] * 2.0 * ratio
+            let pos = app20.math_geo.v3(cs * rad, py[k], sn * rad)
+            let n = app20.math_geo.norm_safe(
+                app20.math_geo.v3(cs * nz[k], ny[k], sn * nz[k]),
+                app20.math_geo.v3(0.0, 1.0, 0.0),
+            )
+            let u_side = 0.5 + pz[k]
+            let _ = app20.math_geo.push_vertex(mut mb, pos, n, u_side, v_arc, ov)
+        }
+    }
+
+    for s in 0..segs {
+        let r0 = base_v + (s * 12).to_u32()
+        let r1 = base_v + ((s + 1) * 12).to_u32()
+        for k in 0..12 {
+            let kn = ((k + 1) % 12).to_u32()
+            let ku = k.to_u32()
+            // 外向き CCW: (s, k) -> (s+1, k) -> (s+1, k+1) -> (s, k+1)
+            app20.math_geo.push_quad(mut mb, r0 + ku, r1 + ku, r1 + kn, r0 + kn)
+        }
+    }
+    mb
+}
+
+// 標準 90° 角丸ガラスエルボー（r = 0.125, width = 0.114 -> hw_ratio = 0.456 で直線リボンと厳密ツライチ）
+pub fn build_ribbon_elbow() -> app20.math_geo.MeshBuilder {
+    build_ribbon_elbow_with_ratio(0.456)
+}
+
+// 短区間用コンパクト 90° 角丸ガラスエルボー（r = 0.076, width = 0.114 -> hw_ratio = 0.750 で直線リボンと厳密ツライチ）
+pub fn build_ribbon_elbow_tight() -> app20.math_geo.MeshBuilder {
+    build_ribbon_elbow_with_ratio(0.750)
+}
+
+// 9a2. 分岐ノード合流・リボン端用の角丸フラットガラスハブ円盤（y ∈ [-0.5, 0.5]、半径 0.5）
+pub fn build_ribbon_hub() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(384, 1080)
+    let ov = style_overlay()
+    let prof = Vec.new<app20.math_geo.LathePoint>()
+    prof.push(app20.math_geo.LathePoint { radius: 0.0, y: -0.500, v: 0.00 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.390, y: -0.500, v: 0.14 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.472, y: -0.415, v: 0.24 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.500, y: -0.220, v: 0.36 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.500, y:  0.220, v: 0.64 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.472, y:  0.415, v: 0.76 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.390, y:  0.500, v: 0.86 })
+    prof.push(app20.math_geo.LathePoint { radius: 0.0, y:  0.500, v: 1.00 })
+    app20.math_geo.add_lathe(mut mb, 0.0, 0.0, 0.0, prof, 24, ov)
+    mb
+}
+
+// 9b. 電池垂直リフト柱（平型ガラス光カーテン）＆ノードガイド柱共用 単位角丸ガラス柱（y = 0.0 .. 1.0、x/z ∈ [-0.5, 0.5]）
+pub fn build_unit_pillar() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(144, 240)
+    let ov = style_overlay()
+
+    // (X, Z) 断面の角丸長方形プロファイル（12 頂点・Y 軸押し出しで幅・厚みを非一様スケール自在）
+    let px: [f32; 12] = [
+       -0.380,  0.380,  0.468,  0.500,
+        0.500,  0.468,  0.380, -0.380,
+       -0.468, -0.500, -0.500, -0.468,
+    ]
+    let pz: [f32; 12] = [
+        0.500,  0.500,  0.415,  0.220,
+       -0.220, -0.415, -0.500, -0.500,
+       -0.415, -0.220,  0.220,  0.415,
+    ]
+    let nx: [f32; 12] = [
+        0.000,  0.000,  0.707,  1.000,
+        1.000,  0.707,  0.000,  0.000,
+       -0.707, -1.000, -1.000, -0.707,
+    ]
+    let nz: [f32; 12] = [
+        1.000,  1.000,  0.707,  0.000,
+        0.000, -0.707, -1.000, -1.000,
+       -0.707,  0.000,  0.000,  0.707,
+    ]
+
+    let base_b = (mb.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+    for i in 0..12 {
+        let n = app20.math_geo.norm_safe(app20.math_geo.v3(nx[i], 0.0, nz[i]), app20.math_geo.v3(0.0, 0.0, 1.0))
+        let u_tex = i.to_f32() / 12.0
+        let _ = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(px[i], 0.0, pz[i]), n, u_tex, 0.0, ov)
+    }
+    let base_t = (mb.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+    for i in 0..12 {
+        let n = app20.math_geo.norm_safe(app20.math_geo.v3(nx[i], 0.0, nz[i]), app20.math_geo.v3(0.0, 0.0, 1.0))
+        let u_tex = i.to_f32() / 12.0
+        let _ = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(px[i], 1.0, pz[i]), n, u_tex, 1.0, ov)
+    }
+    for i in 0..12 {
+        let nxt = ((i + 1) % 12).to_u32()
+        let iu = i.to_u32()
+        app20.math_geo.push_quad(mut mb, base_b + iu, base_b + nxt, base_t + nxt, base_t + iu)
+    }
+    // 接地側の薄いベースリング（電池から光が湧き出る基部、min_y = 0.0 厳密維持）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, 0.012, 0.0, 1.08, 0.024, 1.08, 0.008, ov)
+    mb
+}
+
+// 9c. 電流・自由電子スパークル光粒用 単位オーブ球（原点中心、半径 0.5）
+pub fn build_unit_orb() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(192, 800)
+    app20.math_geo.add_sphere(mut mb, 0.0, 0.0, 0.0, 0.5, 14, 10, style_overlay())
+    mb
+}
+
+// 2D ポリゴン（CCW）を Z 方向 [-hz, +hz] へ押し出したシャープな精密ガラスプリズム生成ヘルパー（ノギスジョー用）
+priv fn add_prism_xy(
+    mut mb: app20.math_geo.MeshBuilder,
+    xs: [f32; 8],
+    ys: [f32; 8],
+    cnt: u64,
+    hz: f32,
+    style: app20.math_geo.MaterialStyle,
+) {
+    if cnt < 3 {
+        return
+    }
+    // 重心計算（ファン三角形分割用・凸ポリゴン前提）
+    let cx: f32 = 0.0
+    let cy: f32 = 0.0
+    for i in 0..cnt {
+        cx += xs[i]
+        cy += ys[i]
+    }
+    cx /= cnt.to_f32()
+    cy /= cnt.to_f32()
+
+    // 1. 前面 (+Z)
+    let nf = app20.math_geo.v3(0.0, 0.0, 1.0)
+    let cf = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(cx, cy, hz), nf, 0.5, 0.5, style)
+    let rf = (mb.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+    for i in 0..cnt {
+        let _ = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(xs[i], ys[i], hz), nf, 0.5, 0.5, style)
+    }
+    for i in 0..cnt {
+        let nxt = ((i + 1) % cnt).to_u32()
+        app20.math_geo.push_tri(mut mb, cf, rf + i.to_u32(), rf + nxt)
+    }
+
+    // 2. 背面 (-Z)
+    let nb = app20.math_geo.v3(0.0, 0.0, -1.0)
+    let cb = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(cx, cy, -hz), nb, 0.5, 0.5, style)
+    let rb = (mb.verts.len() / app20.math_geo.VERTEX_FLOATS).to_u32()
+    for i in 0..cnt {
+        let _ = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(xs[i], ys[i], -hz), nb, 0.5, 0.5, style)
+    }
+    for i in 0..cnt {
+        let nxt = ((i + 1) % cnt).to_u32()
+        app20.math_geo.push_tri(mut mb, cb, rb + nxt, rb + i.to_u32())
+    }
+
+    // 3. 外周側面（鋭い外縁ハイライトを生むハードエッジ法線）
+    for i in 0..cnt {
+        let nxt = (i + 1) % cnt
+        let dx = xs[nxt] - xs[i]
+        let dy = ys[nxt] - ys[i]
+        let ns = app20.math_geo.norm_safe(app20.math_geo.v3(dy, -dx, 0.0), app20.math_geo.v3(1.0, 0.0, 0.0))
+        let v0 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(xs[i], ys[i], hz), ns, 0.0, 0.0, style)
+        let v1 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(xs[i], ys[i], -hz), ns, 0.0, 1.0, style)
+        let v2 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(xs[nxt], ys[nxt], -hz), ns, 1.0, 1.0, style)
+        let v3 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(xs[nxt], ys[nxt], hz), ns, 1.0, 0.0, style)
+        app20.math_geo.push_quad(mut mb, v0, v1, v2, v3)
+    }
+}
+
+// 9d. ref2 ノギス型発光キャリパー 主尺精密定規バー（y = 0.0..1.0、前後面 UV [0..1] にシェーダー精密目盛り描画）
+pub fn build_caliper_jaw() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(32, 48)
+    let ov = style_overlay()
+
+    let hx: f32 = 0.030
+    let hz: f32 = 0.0050
+
+    // 前面 (+Z): u=0 が左端（目盛起点）、u=1 が右端、v=0..1 が下端..上端
+    let nf = app20.math_geo.v3(0.0, 0.0, 1.0)
+    let f0 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, 0.0, hz), nf, 0.0, 0.0, ov)
+    let f1 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3( hx, 0.0, hz), nf, 1.0, 0.0, ov)
+    let f2 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3( hx, 1.0, hz), nf, 1.0, 1.0, ov)
+    let f3 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, 1.0, hz), nf, 0.0, 1.0, ov)
+    app20.math_geo.push_quad(mut mb, f0, f1, f2, f3)
+
+    // 背面 (-Z): 反対側から見ても同じく左端起点の精密目盛りが読める
+    let nb = app20.math_geo.v3(0.0, 0.0, -1.0)
+    let b0 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3( hx, 0.0, -hz), nb, 1.0, 0.0, ov)
+    let b1 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, 0.0, -hz), nb, 0.0, 0.0, ov)
+    let b2 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, 1.0, -hz), nb, 0.0, 1.0, ov)
+    let b3 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3( hx, 1.0, -hz), nb, 1.0, 1.0, ov)
+    app20.math_geo.push_quad(mut mb, b0, b1, b2, b3)
+
+    // 左側面 (-X) & 右側面 (+X)（レーザー縁発光エッジ）
+    let nl = app20.math_geo.v3(-1.0, 0.0, 0.0)
+    let l0 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, 0.0, -hz), nl, 0.0, 0.0, ov)
+    let l1 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, 0.0,  hz), nl, 0.0, 0.0, ov)
+    let l2 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, 1.0,  hz), nl, 0.0, 1.0, ov)
+    let l3 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, 1.0, -hz), nl, 0.0, 1.0, ov)
+    app20.math_geo.push_quad(mut mb, l0, l1, l2, l3)
+
+    let nr = app20.math_geo.v3(1.0, 0.0, 0.0)
+    let r0 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(hx, 0.0,  hz), nr, 1.0, 0.0, ov)
+    let r1 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(hx, 0.0, -hz), nr, 1.0, 0.0, ov)
+    let r2 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(hx, 1.0, -hz), nr, 1.0, 1.0, ov)
+    let r3 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(hx, 1.0,  hz), nr, 1.0, 1.0, ov)
+    app20.math_geo.push_quad(mut mb, r0, r1, r2, r3)
+
+    // 上端面 (+Y) & 下端面 (-Y)
+    let nt = app20.math_geo.v3(0.0, 1.0, 0.0)
+    let t0 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, 1.0,  hz), nt, 0.0, 1.0, ov)
+    let t1 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3( hx, 1.0,  hz), nt, 1.0, 1.0, ov)
+    let t2 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3( hx, 1.0, -hz), nt, 1.0, 1.0, ov)
+    let t3 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, 1.0, -hz), nt, 0.0, 1.0, ov)
+    app20.math_geo.push_quad(mut mb, t0, t1, t2, t3)
+
+    let nd = app20.math_geo.v3(0.0, -1.0, 0.0)
+    let d0 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, 0.0, -hz), nd, 0.0, 0.0, ov)
+    let d1 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3( hx, 0.0, -hz), nd, 1.0, 0.0, ov)
+    let d2 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3( hx, 0.0,  hz), nd, 1.0, 0.0, ov)
+    let d3 = app20.math_geo.push_vertex(mut mb, app20.math_geo.v3(-hx, 0.0,  hz), nd, 0.0, 0.0, ov)
+    app20.math_geo.push_quad(mut mb, d0, d1, d2, d3)
+
+    mb
+}
+
+// 9d2. ref2 精密ノギス 上ジョー（測定下端面 y = 0.0 に厳密一致・非伸縮・極薄クリスタルガラス造形）
+pub fn build_caliper_upper_jaw() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(112, 200)
+    let ov = style_overlay()
+
+    // 1. 左向き外測上ジョー（模範画像 2 右上: 下面 y=0.0 水平で高電位リボン上面を挟み、上辺が先端へ鋭くテーパー）
+    let ox: [f32; 8] = [-0.245, -0.030, -0.030, -0.095, -0.245, 0.0, 0.0, 0.0]
+    let oy: [f32; 8] = [ 0.000,  0.000,  0.088,  0.066,  0.008, 0.0, 0.0, 0.0]
+    add_prism_xy(mut mb, ox, oy, 5, 0.0055, ov)
+
+    // 2. 主尺上ヘッド連結ブロック（y = 0.0 .. 0.104）
+    let hx: [f32; 8] = [-0.038,  0.038,  0.038, -0.038, 0.0, 0.0, 0.0, 0.0]
+    let hy: [f32; 8] = [ 0.000,  0.000,  0.104,  0.104, 0.0, 0.0, 0.0, 0.0]
+    add_prism_xy(mut mb, hx, hy, 4, 0.0075, ov)
+
+    // 3. 右向き内測小型くちばし（模範画像 2 右上の鋭い小角）
+    let ix: [f32; 8] = [ 0.032,  0.128,  0.128,  0.080,  0.032, 0.0, 0.0, 0.0]
+    let iy: [f32; 8] = [ 0.018,  0.076,  0.086,  0.088,  0.088, 0.0, 0.0, 0.0]
+    add_prism_xy(mut mb, ix, iy, 5, 0.0048, ov)
+
+    mb
+}
+
+// 9d3. ref2 精密ノギス 下可動スライダ＆下ジョー（測定上端面 y = 0.0 に厳密一致・非伸縮・極薄バーニア窓枠）
+pub fn build_caliper_lower_jaw() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(540, 840)
+    let ov = style_overlay()
+
+    // 1. 左向き外測下ジョー（上ジョーと完全鏡面対称・上面 y=0.0 水平で低電位高さを挟む）
+    let ox: [f32; 8] = [-0.245, -0.095, -0.030, -0.030, -0.245, 0.0, 0.0, 0.0]
+    let oy: [f32; 8] = [-0.008, -0.066, -0.088,  0.000,  0.000, 0.0, 0.0, 0.0]
+    add_prism_xy(mut mb, ox, oy, 5, 0.0055, ov)
+
+    // 2. 主尺を抱える薄型バーニアスライダ枠（min_y = -0.136 でテスト境界 [-0.150, -0.120] を厳守）
+    app20.math_geo.add_beveled_box(mut mb, 0.0, -0.010, 0.0, 0.084, 0.020, 0.018, 0.003, ov)
+    app20.math_geo.add_beveled_box(mut mb, 0.0, -0.126, 0.0, 0.084, 0.020, 0.018, 0.003, ov)
+    app20.math_geo.add_beveled_box(mut mb, -0.036, -0.068, 0.0, 0.012, 0.114, 0.017, 0.0025, ov)
+    app20.math_geo.add_beveled_box(mut mb,  0.036, -0.068, 0.0, 0.012, 0.114, 0.017, 0.0025, ov)
+
+    // 3. 右向き内測小型くちばし（模範画像 2 右側スライダの小角）
+    let ix: [f32; 8] = [ 0.032,  0.080,  0.128,  0.128,  0.032, 0.0, 0.0, 0.0]
+    let iy: [f32; 8] = [-0.088, -0.088, -0.086, -0.076, -0.018, 0.0, 0.0, 0.0]
+    add_prism_xy(mut mb, ix, iy, 5, 0.0048, ov)
+
+    // 4. サムローラー（親指微動車）＆固定つまみの繊細シルエット
+    app20.math_geo.add_cylinder(mut mb, 0.048, -0.120, 0.0, 0.011, 0.011, 0.014, 12, app20.math_geo.CAP_BOTH, ov)
+
+    mb
+}
+
+// 9e. 布編み導線セグメント（X 軸厳密 [-0.5, +0.5]、半径 0.5、非一様スケールで針状突出しない両端キャップ付き円筒）
+pub fn build_unit_wire_seg() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(80, 220)
+    let wire_style = style_fabric_white()
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(-0.5, 0.0, 0.0),
+        app20.math_geo.v3(0.5, 0.0, 0.0),
+        0.5,
+        0.5,
+        16,
+        true,
+        wire_style,
+    )
+    mb
+}
+
+// 9f. 端子ポスト根元の真鍮圧着ラグ＆巻き付けカラー（原点 = 端子軸中心、ローカル +X 側へ導線圧着スリーブが伸びる）
+pub fn build_wire_lug() -> app20.math_geo.MeshBuilder {
+    let mb = app20.math_geo.mesh_with_capacity(420, 1400)
+    let brass = style_brass()
+    let aged = style_brass_aged()
+
+    // 端子軸を巻き付ける丸型真鍮カラーリング（原点中心）
+    app20.math_geo.add_torus(mut mb, 0.0, 0.0, 0.0, 0.023, 0.0055, 18, 8, brass)
+    // 端子軸から導線側 (+X) へ伸びる平打ちネック板
+    app20.math_geo.add_beveled_box(mut mb, 0.024, -0.001, 0.0, 0.024, 0.0085, 0.016, 0.0018, aged)
+    // 導線被覆をカシメて抱える真鍮圧着スリーブ（x = 0.032 .. 0.058）
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(0.032, 0.0, 0.0),
+        app20.math_geo.v3(0.058, 0.0, 0.0),
+        0.0128,
+        0.0138,
+        14,
+        true,
+        brass,
+    )
+    // 圧着スリーブ中央のカシメ帯リング
+    app20.math_geo.add_cylinder_between(
+        mut mb,
+        app20.math_geo.v3(0.042, 0.0, 0.0),
+        app20.math_geo.v3(0.048, 0.0, 0.0),
+        0.0144,
+        0.0144,
+        14,
+        true,
+        aged,
+    )
+    mb
+}

@@ -1,0 +1,411 @@
+namespace app20.synth
+
+// 48kHz ステレオ Float32 インターリーブ PCM 合成定数
+pub const SAMPLE_RATE: f32 = 48000.0
+pub const SOUND_COUNT: u32 = 9
+pub const REVERB_IR_ID: u32 = 8
+
+// 効果音 & リバーブ IR ID 定数
+pub const SFX_SWITCH_CLOSE: u32 = 0
+pub const SFX_SWITCH_OPEN: u32 = 1
+pub const SFX_SLOT_PLACE: u32 = 2
+pub const SFX_DIAL_TICK: u32 = 3
+pub const SFX_LIFT_UP: u32 = 4
+pub const SFX_LIFT_DOWN: u32 = 5
+pub const SFX_SHORT_ALERT: u32 = 6
+pub const SFX_MISSION_CLEAR: u32 = 7
+pub const SFX_REVERB_IR: u32 = 8
+
+// 決定論的 Xorshift32 擬似乱数（[-1.0, 1.0] の白色ノイズを返す）
+@overflow(wrap)
+priv fn next_rng(seed: u32) -> u32 {
+    let x = if seed == 0 { 2463534242 } else { seed }
+    x = x ^ (x << 13)
+    x = x ^ (x >> 17)
+    x = x ^ (x << 5)
+    x
+}
+
+priv fn rng_bipolar(seed: u32) -> f32 {
+    // 上位 24 ビットを用いて [-1.0, 1.0] へ均等変換する
+    let v = (seed >> 8).to_f32() / 16777215.0
+    v * 2.0 - 1.0
+}
+
+// 非有限値ガード付きソフトクリップ（厳密に [-1.0, 1.0] へ収める）
+priv fn soft_clip(x: f32) -> f32 {
+    if !std.f32.is_finite(x) {
+        return 0.0
+    }
+    std.f32.clamp(std.f32.tanh(x), -0.98, 0.98)
+}
+
+// 単一サイン倍音（指数減衰 + 短いアタック付き）
+priv fn damped_sine(t: f32, freq: f32, decay: f32, phase: f32) -> f32 {
+    if t < 0.0 {
+        return 0.0
+    }
+    let att = std.f32.min(t * 2000.0, 1.0)
+    att * std.f32.exp(-t * decay) * std.f32.sin(std.f32.TAU * freq * t + phase)
+}
+
+// 0: ナイフスイッチ閉「パチン！」（真鍮接点の鋭いトランジェント + 金属高調波減衰）
+priv fn synth_switch_close() -> Vec<f32> {
+    let frames: u64 = 10560
+    let out = Vec.with_capacity<f32>(frames * 2)
+    let rng: u32 = 135792468
+    let lp_n: f32 = 0.0
+
+    for i in 0..frames {
+        let t = i.to_f32() / SAMPLE_RATE
+        rng = next_rng(rng)
+        let wn = rng_bipolar(rng)
+        lp_n = lp_n * 0.55 + wn * 0.45
+
+        // 鋭い接触ノイズバースト
+        let click_env = std.f32.exp(-t * 420.0)
+        let click = (wn * 0.55 + lp_n * 0.45) * click_env * 0.72
+
+        // 真鍮ブレードと受けクリップの金属高調波
+        let metal_l = damped_sine(t, 1420.0, 34.0, 0.0) * 0.28
+            + damped_sine(t, 2760.0, 52.0, 0.4) * 0.22
+            + damped_sine(t, 4310.0, 78.0, 1.1) * 0.16
+            + damped_sine(t, 6420.0, 120.0, 0.2) * 0.10
+        let metal_r = damped_sine(t, 1428.0, 35.0, 0.35) * 0.28
+            + damped_sine(t, 2748.0, 54.0, 0.9) * 0.22
+            + damped_sine(t, 4335.0, 80.0, 1.6) * 0.16
+            + damped_sine(t, 6390.0, 122.0, 0.7) * 0.10
+
+        // ベークライト台座へ伝わる短い底打ち共鳴
+        let thud = damped_sine(t, 185.0, 48.0, 0.0) * 0.34
+            + damped_sine(t, 370.0, 68.0, 0.2) * 0.14
+
+        // 終端フェードアウト（ポップノイズ防止）
+        let tail = std.f32.clamp((frames - 1 - i).to_f32() / 240.0, 0.0, 1.0)
+        out.push(soft_clip((click + metal_l + thud) * 0.92 * tail))
+        out.push(soft_clip((click + metal_r + thud) * 0.92 * tail))
+    }
+    out
+}
+
+// 1: ナイフスイッチ開「カチン」（軽快な金属ダブルクリック）
+priv fn synth_switch_open() -> Vec<f32> {
+    let frames: u64 = 7680
+    let out = Vec.with_capacity<f32>(frames * 2)
+    let rng: u32 = 246813579
+
+    for i in 0..frames {
+        let t = i.to_f32() / SAMPLE_RATE
+        rng = next_rng(rng)
+        let wn = rng_bipolar(rng)
+
+        // 初動の解放クリック
+        let hit1 = wn * std.f32.exp(-t * 540.0) * 0.45
+            + damped_sine(t, 1940.0, 55.0, 0.0) * 0.24
+            + damped_sine(t, 3680.0, 86.0, 0.5) * 0.18
+        // 13ms 後のストッパー到達クリック
+        let t2 = t - 0.013
+        let hit2 = if t2 > 0.0 {
+            wn * std.f32.exp(-t2 * 620.0) * 0.35
+                + damped_sine(t2, 2380.0, 62.0, 0.3) * 0.22
+                + damped_sine(t2, 4820.0, 96.0, 1.2) * 0.14
+        } else {
+            0.0
+        }
+
+        let tail = std.f32.clamp((frames - 1 - i).to_f32() / 200.0, 0.0, 1.0)
+        out.push(soft_clip((hit1 + hit2 * 1.04) * 0.88 * tail))
+        out.push(soft_clip((hit1 * 0.96 + hit2) * 0.88 * tail))
+    }
+    out
+}
+
+// 2: 部品スロット差し替え「コトン／カチッ」（木台低域共鳴 + 真鍮ロッククリック）
+priv fn synth_slot_place() -> Vec<f32> {
+    let frames: u64 = 11520
+    let out = Vec.with_capacity<f32>(frames * 2)
+    let rng: u32 = 987654321
+    let lp: f32 = 0.0
+
+    for i in 0..frames {
+        let t = i.to_f32() / SAMPLE_RATE
+        rng = next_rng(rng)
+        let wn = rng_bipolar(rng)
+        lp = lp * 0.82 + wn * 0.18
+
+        // 木台の温かい「コトン」
+        let wood = damped_sine(t, 148.0, 26.0, 0.0) * 0.42
+            + damped_sine(t, 286.0, 42.0, 0.3) * 0.24
+            + damped_sine(t, 520.0, 72.0, 0.8) * 0.12
+            + lp * std.f32.exp(-t * 140.0) * 0.35
+
+        // 52ms 後の真鍮端子ロック「カチッ」
+        let t2 = t - 0.052
+        let lock_l = if t2 > 0.0 {
+            wn * std.f32.exp(-t2 * 520.0) * 0.38
+                + damped_sine(t2, 2240.0, 58.0, 0.0) * 0.26
+                + damped_sine(t2, 4120.0, 88.0, 0.7) * 0.16
+        } else {
+            0.0
+        }
+        let lock_r = if t2 > 0.0 {
+            wn * std.f32.exp(-t2 * 520.0) * 0.38
+                + damped_sine(t2, 2265.0, 58.0, 0.5) * 0.26
+                + damped_sine(t2, 4090.0, 88.0, 1.1) * 0.16
+        } else {
+            0.0
+        }
+
+        let tail = std.f32.clamp((frames - 1 - i).to_f32() / 240.0, 0.0, 1.0)
+        out.push(soft_clip((wood + lock_l) * 0.88 * tail))
+        out.push(soft_clip((wood + lock_r) * 0.88 * tail))
+    }
+    out
+}
+
+// 3: 抵抗・電圧ダイアル変更「チッ」（繊細な精密ラチェットクリック）
+priv fn synth_dial_tick() -> Vec<f32> {
+    let frames: u64 = 2640
+    let out = Vec.with_capacity<f32>(frames * 2)
+    let rng: u32 = 112233445
+
+    for i in 0..frames {
+        let t = i.to_f32() / SAMPLE_RATE
+        rng = next_rng(rng)
+        let wn = rng_bipolar(rng)
+
+        let imp = wn * std.f32.exp(-t * 900.0) * 0.32
+        let tone_l = damped_sine(t, 3180.0, 130.0, 0.0) * 0.34
+            + damped_sine(t, 5620.0, 185.0, 0.6) * 0.20
+            + damped_sine(t, 920.0, 150.0, 0.0) * 0.14
+        let tone_r = damped_sine(t, 3210.0, 132.0, 0.4) * 0.34
+            + damped_sine(t, 5580.0, 185.0, 1.0) * 0.20
+            + damped_sine(t, 920.0, 150.0, 0.2) * 0.14
+
+        let tail = std.f32.clamp((frames - 1 - i).to_f32() / 120.0, 0.0, 1.0)
+        out.push(soft_clip((imp + tone_l) * 0.82 * tail))
+        out.push(soft_clip((imp + tone_r) * 0.82 * tail))
+    }
+    out
+}
+
+// 4/5: 電位リフター昇降（柔らかな機械式スウィープ）
+priv fn synth_lift_sweep(is_up: bool) -> Vec<f32> {
+    let frames: u64 = if is_up { 18240 } else { 17280 }
+    let dur = frames.to_f32() / SAMPLE_RATE
+    let out = Vec.with_capacity<f32>(frames * 2)
+    let phase_l: f32 = 0.0
+    let phase_r: f32 = 0.25
+    let f0: f32 = if is_up { 230.0 } else { 560.0 }
+    let f1: f32 = if is_up { 590.0 } else { 205.0 }
+
+    for i in 0..frames {
+        let t = i.to_f32() / SAMPLE_RATE
+        let u = t / dur
+        let smooth = u * u * (3.0 - 2.0 * u)
+        let freq = f0 + (f1 - f0) * smooth
+        phase_l += std.f32.TAU * freq / SAMPLE_RATE
+        phase_r += std.f32.TAU * (freq * 1.0035) / SAMPLE_RATE
+
+        // 滑らかなベル型エンベロープ
+        let env = std.f32.sin(u * std.f32.PI) * (0.45 + 0.55 * std.f32.exp(-u * 1.2))
+        // 繊細な歯車変調シマー
+        let gear = 0.90 + 0.10 * std.f32.sin(std.f32.TAU * 36.0 * t)
+        let sl = (std.f32.sin(phase_l) * 0.44 + std.f32.sin(phase_l * 2.0) * 0.12 + std.f32.sin(phase_l * 3.0) * 0.05) * env * gear
+        let sr = (std.f32.sin(phase_r) * 0.44 + std.f32.sin(phase_r * 2.0) * 0.12 + std.f32.sin(phase_r * 3.0) * 0.05) * env * gear
+
+        // 下降終端の柔らかな着地共鳴
+        let settle = if !is_up && t > dur - 0.08 {
+            let ts = t - (dur - 0.08)
+            damped_sine(ts, 165.0, 52.0, 0.0) * 0.22
+        } else {
+            0.0
+        }
+
+        let tail = std.f32.clamp((frames - 1 - i).to_f32() / 240.0, 0.0, 1.0)
+        out.push(soft_clip((sl + settle) * 0.85 * tail))
+        out.push(soft_clip((sr + settle) * 0.85 * tail))
+    }
+    out
+}
+
+// 6: 短絡（ショート）警告（短い 2 連警告ビープ + ヒューズ遮断クリック）
+priv fn synth_short_alert() -> Vec<f32> {
+    let frames: u64 = 20160
+    let out = Vec.with_capacity<f32>(frames * 2)
+    let rng: u32 = 556677889
+
+    for i in 0..frames {
+        let t = i.to_f32() / SAMPLE_RATE
+        rng = next_rng(rng)
+        let wn = rng_bipolar(rng)
+
+        let beep: f32 = 0.0
+        // 第 1 警告ビープ (0.00 .. 0.105s)
+        if t < 0.105 {
+            let env = std.f32.min(t * 250.0, 1.0) * std.f32.min((0.105 - t) * 250.0, 1.0)
+            let raw = std.f32.sin(std.f32.TAU * 880.0 * t) * 0.55 + std.f32.sin(std.f32.TAU * 1320.0 * t) * 0.28 + std.f32.sin(std.f32.TAU * 2640.0 * t) * 0.12
+            beep = std.f32.tanh(raw * 1.45) * env * 0.48
+        }
+        // 第 2 警告ビープ (0.135 .. 0.240s)
+        if t >= 0.135 && t < 0.240 {
+            let tb = t - 0.135
+            let env = std.f32.min(tb * 250.0, 1.0) * std.f32.min((0.105 - tb) * 250.0, 1.0)
+            let raw = std.f32.sin(std.f32.TAU * 784.0 * tb) * 0.55 + std.f32.sin(std.f32.TAU * 1176.0 * tb) * 0.28 + std.f32.sin(std.f32.TAU * 2352.0 * tb) * 0.12
+            beep = std.f32.tanh(raw * 1.45) * env * 0.48
+        }
+        // ヒューズ遮断スパーク & クリック (0.255s〜)
+        let fuse: f32 = if t >= 0.255 {
+            let tf = t - 0.255
+            wn * std.f32.exp(-tf * 190.0) * 0.55
+                + damped_sine(tf, 210.0, 32.0, 0.0) * 0.34
+                + damped_sine(tf, 3420.0, 95.0, 0.5) * 0.16
+        } else {
+            0.0
+        }
+
+        let tail = std.f32.clamp((frames - 1 - i).to_f32() / 240.0, 0.0, 1.0)
+        out.push(soft_clip((beep + fuse) * 0.90 * tail))
+        out.push(soft_clip((beep * 0.96 + fuse * 1.04) * 0.90 * tail))
+    }
+    out
+}
+
+// 7: ミッション達成（澄んだメジャー和音アルペジオ・チャイム）
+priv fn synth_mission_clear() -> Vec<f32> {
+    let frames: u64 = 37440
+    let out = Vec.with_capacity<f32>(frames * 2)
+    // C5, E5, G5, C6 の純粋和音チャイム
+    let freqs: [f32; 4] = [523.25, 659.25, 783.99, 1046.50]
+    let starts: [f32; 4] = [0.0, 0.065, 0.130, 0.205]
+    let pans: [f32; 4] = [-0.28, -0.08, 0.12, 0.28]
+
+    for i in 0..frames {
+        let t = i.to_f32() / SAMPLE_RATE
+        let sum_l: f32 = 0.0
+        let sum_r: f32 = 0.0
+        for ni in 0..4 {
+            let tn = t - starts[ni]
+            if tn >= 0.0 {
+                let f = freqs[ni]
+                let tone = damped_sine(tn, f, 5.2, 0.0) * 0.30
+                    + damped_sine(tn, f * 2.0, 9.5, 0.2) * 0.12
+                    + damped_sine(tn, f * 3.0, 16.0, 0.6) * 0.045
+                let p = pans[ni]
+                let gl = 0.5 * (1.0 - p)
+                let gr = 0.5 * (1.0 + p)
+                sum_l += tone * gl * 1.35
+                sum_r += tone * gr * 1.35
+            }
+        }
+        let tail = std.f32.clamp((frames - 1 - i).to_f32() / 480.0, 0.0, 1.0)
+        out.push(soft_clip(sum_l * tail))
+        out.push(soft_clip(sum_r * tail))
+    }
+    out
+}
+
+// 8: 実験室ショートステレオリバーブ IR（0.45 秒、木机空間の自然な初期反射 + 拡散減衰テール）
+priv fn synth_reverb_ir() -> Vec<f32> {
+    let frames: u64 = 21600
+    let dur = frames.to_f32() / SAMPLE_RATE
+    let out = Vec.with_capacity<f32>(frames * 2)
+    let rng_l: u32 = 314159265
+    let rng_r: u32 = 271828182
+    let lp_l: f32 = 0.0
+    let lp_r: f32 = 0.0
+
+    for i in 0..frames {
+        let t = i.to_f32() / SAMPLE_RATE
+        rng_l = next_rng(rng_l)
+        rng_r = next_rng(rng_r)
+        let wl = rng_bipolar(rng_l)
+        let wr = rng_bipolar(rng_r)
+
+        // 時間経過とともに高域が自然に丸まる 1 次ローパス拡散テール
+        let damp = std.f32.clamp(0.45 + 0.45 * (t / dur), 0.45, 0.90)
+        lp_l = lp_l * damp + wl * (1.0 - damp)
+        lp_r = lp_r * damp + wr * (1.0 - damp)
+
+        let env = std.f32.min(t * 500.0, 1.0) * std.f32.exp(-t * 9.2)
+        let sl = lp_l * env * 0.42
+        let sr = lp_r * env * 0.42
+
+        // 実験室の木机・棚による左右非対称の初期反射タップ（8ms, 17ms, 29ms, 43ms）
+        if i == 384 {
+            sl += 0.36
+        }
+        if i == 432 {
+            sr += 0.34
+        }
+        if i == 816 {
+            sr += 0.24
+        }
+        if i == 912 {
+            sl += 0.22
+        }
+        if i == 1392 {
+            sl += 0.16
+        }
+        if i == 1488 {
+            sr += 0.15
+        }
+        if i == 2064 {
+            sr += 0.11
+            sl += 0.09
+        }
+
+        let tail = std.f32.clamp((frames - 1 - i).to_f32() / 480.0, 0.0, 1.0)
+        out.push(soft_clip(sl * tail))
+        out.push(soft_clip(sr * tail))
+    }
+    out
+}
+
+// テストおよび Web Worker 事前ベイク兼用の純粋 48kHz ステレオ PCM 生成関数
+pub fn render_sound(id: u32) -> Vec<f32> {
+    if id == SFX_SWITCH_CLOSE {
+        return synth_switch_close()
+    }
+    if id == SFX_SWITCH_OPEN {
+        return synth_switch_open()
+    }
+    if id == SFX_SLOT_PLACE {
+        return synth_slot_place()
+    }
+    if id == SFX_DIAL_TICK {
+        return synth_dial_tick()
+    }
+    if id == SFX_LIFT_UP {
+        return synth_lift_sweep(true)
+    }
+    if id == SFX_LIFT_DOWN {
+        return synth_lift_sweep(false)
+    }
+    if id == SFX_SHORT_ALERT {
+        return synth_short_alert()
+    }
+    if id == SFX_MISSION_CLEAR {
+        return synth_mission_clear()
+    }
+    if id == SFX_REVERB_IR {
+        return synth_reverb_ir()
+    }
+    synth_dial_tick()
+}
+
+// 指定 ID の 48kHz ステレオ PCM を AudioHost へ転送する（handle 非依存）
+pub fn bake_sound(id: u32) needs { app20.host.AudioHost } {
+    if id >= SOUND_COUNT {
+        return
+    }
+    let samples = render_sound(id)
+    app20.host.AudioHost.pcm(id, samples)
+}
+
+// 全 9 音響を一括ベイクして AudioHost へ登録する
+pub fn bake_all_sounds() needs { app20.host.AudioHost } {
+    for id in 0..SOUND_COUNT.to_u64() {
+        bake_sound(id.to_u32())
+    }
+}

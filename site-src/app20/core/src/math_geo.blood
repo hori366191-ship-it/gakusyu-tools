@@ -1,0 +1,1472 @@
+namespace app20.math_geo
+
+// 共通ホスト webgl-bridge.js の頂点レイアウト（14 floats = 56 bytes/vertex）
+// pos(3) + norm(3) + uv(2) + col(3) + mat(roughness, metalness, mat_id)(3)
+pub const VERTEX_FLOATS: u64 = 14
+
+// シェーダーと共有するマテリアル ID 規約
+pub const MAT_WOOD: f32 = 0.0
+pub const MAT_BRASS: f32 = 1.0
+pub const MAT_BAKELITE: f32 = 2.0
+pub const MAT_CERAMIC: f32 = 3.0
+pub const MAT_DIAL: f32 = 4.0
+pub const MAT_BATTERY: f32 = 5.0
+pub const MAT_FABRIC: f32 = 6.0
+pub const MAT_FILAMENT: f32 = 7.0
+pub const MAT_GLASS: f32 = 8.0
+pub const MAT_OVERLAY: f32 = 9.0
+
+// 円柱キャップ指定フラグ（add_cylinder 用）
+pub const CAP_NONE: u32 = 0
+pub const CAP_BOTTOM: u32 = 1
+pub const CAP_TOP: u32 = 2
+pub const CAP_BOTH: u32 = 3
+
+// 3D ベクトル
+@derive(Copy)
+pub struct Vec3 {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+}
+
+// 列優先 4x4 行列（WebGL uniform へそのまま転送可能な 16 要素配列）
+// 列 c (0..4)、行 r (0..4) の要素は m[c * 4 + r] に格納する
+@derive(Copy)
+pub struct Mat4 {
+    pub m: [f32; 16]
+}
+
+// 頂点へ書き込む色・質感・マテリアル ID の組
+@derive(Copy)
+pub struct MaterialStyle {
+    pub r: f32
+    pub g: f32
+    pub b: f32
+    pub roughness: f32
+    pub metalness: f32
+    pub mat_id: f32
+}
+
+// 回転体（Lathe）生成用の 2D プロファイル制御点
+@derive(Copy)
+pub struct LathePoint {
+    pub radius: f32
+    pub y: f32
+    pub v: f32
+}
+
+// 動的メッシュビルダー（14 floats/vertex + u32 インデックス配列）
+pub struct MeshBuilder {
+    pub verts: Vec<f32>
+    pub indices: Vec<u32>
+}
+
+// --- Vec3 基本演算 ---
+
+pub fn v3(x: f32, y: f32, z: f32) -> Vec3 {
+    Vec3 { x: x, y: y, z: z }
+}
+
+pub fn v3_zero() -> Vec3 {
+    Vec3 { x: 0.0, y: 0.0, z: 0.0 }
+}
+
+pub fn add(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }
+}
+
+pub fn sub(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }
+}
+
+pub fn scale(v: Vec3, s: f32) -> Vec3 {
+    Vec3 { x: v.x * s, y: v.y * s, z: v.z * s }
+}
+
+pub fn dot(a: Vec3, b: Vec3) -> f32 {
+    a.x * b.x + a.y * b.y + a.z * b.z
+}
+
+pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 {
+        x: a.y * b.z - a.z * b.y,
+        y: a.z * b.x - a.x * b.z,
+        z: a.x * b.y - a.y * b.x,
+    }
+}
+
+pub fn len_sq(v: Vec3) -> f32 {
+    v.x * v.x + v.y * v.y + v.z * v.z
+}
+
+pub fn len(v: Vec3) -> f32 {
+    std.f32.sqrt(len_sq(v))
+}
+
+// ゼロ除算・非有限値を防ぐ安全な単位ベクトル化
+pub fn norm_safe(v: Vec3, fallback: Vec3) -> Vec3 {
+    let l2 = len_sq(v)
+    if !std.f32.is_finite(l2) || l2 <= 1.0e-12 {
+        let fl2 = len_sq(fallback)
+        if !std.f32.is_finite(fl2) || fl2 <= 1.0e-12 {
+            return Vec3 { x: 0.0, y: 1.0, z: 0.0 }
+        }
+        let inv_f = 1.0 / std.f32.sqrt(fl2)
+        return scale(fallback, inv_f)
+    }
+    let inv = 1.0 / std.f32.sqrt(l2)
+    scale(v, inv)
+}
+
+pub fn lerp(a: Vec3, b: Vec3, t: f32) -> Vec3 {
+    Vec3 {
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        z: a.z + (b.z - a.z) * t,
+    }
+}
+
+// --- Mat4 行列生成・演算（列優先） ---
+
+pub fn identity() -> Mat4 {
+    Mat4 {
+        m: [
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ],
+    }
+}
+
+pub fn translate(tx: f32, ty: f32, tz: f32) -> Mat4 {
+    Mat4 {
+        m: [
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            tx, ty, tz, 1.0,
+        ],
+    }
+}
+
+pub fn mat4_scale(sx: f32, sy: f32, sz: f32) -> Mat4 {
+    Mat4 {
+        m: [
+            sx, 0.0, 0.0, 0.0,
+            0.0, sy, 0.0, 0.0,
+            0.0, 0.0, sz, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ],
+    }
+}
+
+pub fn rot_x(rad: f32) -> Mat4 {
+    let c = std.f32.cos(rad)
+    let s = std.f32.sin(rad)
+    Mat4 {
+        m: [
+            1.0, 0.0, 0.0, 0.0,
+            0.0, c, s, 0.0,
+            0.0, -s, c, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ],
+    }
+}
+
+pub fn rot_y(rad: f32) -> Mat4 {
+    let c = std.f32.cos(rad)
+    let s = std.f32.sin(rad)
+    Mat4 {
+        m: [
+            c, 0.0, -s, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            s, 0.0, c, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ],
+    }
+}
+
+pub fn rot_z(rad: f32) -> Mat4 {
+    let c = std.f32.cos(rad)
+    let s = std.f32.sin(rad)
+    Mat4 {
+        m: [
+            c, s, 0.0, 0.0,
+            -s, c, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ],
+    }
+}
+
+// 列優先行列積 a * b
+pub fn mul(a: Mat4, b: Mat4) -> Mat4 {
+    let out: [f32; 16] = [0.0; 16]
+    for col in 0..4 {
+        for row in 0..4 {
+            let sum = a.m[0 * 4 + row] * b.m[col * 4 + 0]
+                + a.m[1 * 4 + row] * b.m[col * 4 + 1]
+                + a.m[2 * 4 + row] * b.m[col * 4 + 2]
+                + a.m[3 * 4 + row] * b.m[col * 4 + 3]
+            out[col * 4 + row] = sum
+        }
+    }
+    Mat4 { m: out }
+}
+
+// 点をアフィン変換する（w=1 前提）
+pub fn transform_point(mat: Mat4, p: Vec3) -> Vec3 {
+    Vec3 {
+        x: mat.m[0] * p.x + mat.m[4] * p.y + mat.m[8] * p.z + mat.m[12],
+        y: mat.m[1] * p.x + mat.m[5] * p.y + mat.m[9] * p.z + mat.m[13],
+        z: mat.m[2] * p.x + mat.m[6] * p.y + mat.m[10] * p.z + mat.m[14],
+    }
+}
+
+// 方向ベクトルを線形部のみで変換する（平行移動を無視）
+pub fn transform_dir(mat: Mat4, d: Vec3) -> Vec3 {
+    Vec3 {
+        x: mat.m[0] * d.x + mat.m[4] * d.y + mat.m[8] * d.z,
+        y: mat.m[1] * d.x + mat.m[5] * d.y + mat.m[9] * d.z,
+        z: mat.m[2] * d.x + mat.m[6] * d.y + mat.m[10] * d.z,
+    }
+}
+
+// 右手座標系ビュー行列（eye と target 一致・up 平行の縮退ガード付き）
+pub fn look_at(eye: Vec3, target: Vec3, up: Vec3) -> Mat4 {
+    let f = norm_safe(sub(target, eye), v3(0.0, 0.0, -1.0))
+    let up_n = norm_safe(up, v3(0.0, 1.0, 0.0))
+    let s_raw = cross(f, up_n)
+    let s = if len_sq(s_raw) <= 1.0e-10 {
+        // 視線が up と平行な場合は別軸へフォールバックする
+        norm_safe(cross(f, v3(1.0, 0.0, 0.0)), v3(1.0, 0.0, 0.0))
+    } else {
+        norm_safe(s_raw, v3(1.0, 0.0, 0.0))
+    }
+    let u = cross(s, f)
+    Mat4 {
+        m: [
+            s.x, u.x, -f.x, 0.0,
+            s.y, u.y, -f.y, 0.0,
+            s.z, u.z, -f.z, 0.0,
+            -dot(s, eye), -dot(u, eye), dot(f, eye), 1.0,
+        ],
+    }
+}
+
+// 右手座標系・NDC Z ∈ [-1, 1] の透視投影行列（ゼロ除算ガード付き）
+pub fn perspective(fovy_rad: f32, aspect: f32, near: f32, far: f32) -> Mat4 {
+    let safe_fovy = std.f32.clamp(fovy_rad, 0.05, 3.0)
+    let safe_aspect = if !std.f32.is_finite(aspect) || aspect <= 1.0e-4 { 1.0 } else { aspect }
+    let safe_near = if !std.f32.is_finite(near) || near <= 1.0e-4 { 0.05 } else { near }
+    let safe_far = if !std.f32.is_finite(far) || far <= safe_near + 1.0e-3 {
+        safe_near + 100.0
+    } else {
+        far
+    }
+    let t = std.f32.tan(safe_fovy * 0.5)
+    let f = if std.f32.abs(t) <= 1.0e-6 { 1.0 } else { 1.0 / t }
+    let nf = 1.0 / (safe_near - safe_far)
+    Mat4 {
+        m: [
+            f / safe_aspect, 0.0, 0.0, 0.0,
+            0.0, f, 0.0, 0.0,
+            0.0, 0.0, (safe_far + safe_near) * nf, -1.0,
+            0.0, 0.0, 2.0 * safe_far * safe_near * nf, 0.0,
+        ],
+    }
+}
+
+// 汎用 4x4 逆行列（余因子展開・特異行列時は単位行列を返す安全設計）
+pub fn invert_4x4(mat: Mat4) -> Mat4 {
+    let a = mat.m
+    let b00 = a[0] * a[5] - a[1] * a[4]
+    let b01 = a[0] * a[6] - a[2] * a[4]
+    let b02 = a[0] * a[7] - a[3] * a[4]
+    let b03 = a[1] * a[6] - a[2] * a[5]
+    let b04 = a[1] * a[7] - a[3] * a[5]
+    let b05 = a[2] * a[7] - a[3] * a[6]
+    let b06 = a[8] * a[13] - a[9] * a[12]
+    let b07 = a[8] * a[14] - a[10] * a[12]
+    let b08 = a[8] * a[15] - a[11] * a[12]
+    let b09 = a[9] * a[14] - a[10] * a[13]
+    let b10 = a[9] * a[15] - a[11] * a[13]
+    let b11 = a[10] * a[15] - a[11] * a[14]
+
+    let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06
+    if !std.f32.is_finite(det) || std.f32.abs(det) <= 1.0e-12 {
+        return identity()
+    }
+    let inv = 1.0 / det
+    Mat4 {
+        m: [
+            (a[5] * b11 - a[6] * b10 + a[7] * b09) * inv,
+            (a[2] * b10 - a[1] * b11 - a[3] * b09) * inv,
+            (a[13] * b05 - a[14] * b04 + a[15] * b03) * inv,
+            (a[10] * b04 - a[9] * b05 - a[11] * b03) * inv,
+            (a[6] * b08 - a[4] * b11 - a[7] * b07) * inv,
+            (a[0] * b11 - a[2] * b08 + a[3] * b07) * inv,
+            (a[14] * b02 - a[12] * b05 - a[15] * b01) * inv,
+            (a[8] * b05 - a[10] * b02 + a[11] * b01) * inv,
+            (a[4] * b10 - a[5] * b08 + a[7] * b06) * inv,
+            (a[1] * b08 - a[0] * b10 - a[3] * b06) * inv,
+            (a[12] * b04 - a[13] * b02 + a[15] * b00) * inv,
+            (a[9] * b02 - a[8] * b04 - a[11] * b00) * inv,
+            (a[5] * b07 - a[4] * b09 - a[6] * b06) * inv,
+            (a[0] * b09 - a[1] * b07 + a[2] * b06) * inv,
+            (a[13] * b01 - a[12] * b03 - a[14] * b00) * inv,
+            (a[8] * b03 - a[9] * b01 + a[10] * b00) * inv,
+        ],
+    }
+}
+
+// --- MaterialStyle / MeshBuilder 基盤 ---
+
+pub fn style_new(r: f32, g: f32, b: f32, roughness: f32, metalness: f32, mat_id: f32) -> MaterialStyle {
+    MaterialStyle {
+        r: r,
+        g: g,
+        b: b,
+        roughness: roughness,
+        metalness: metalness,
+        mat_id: mat_id,
+    }
+}
+
+pub fn mesh_new() -> MeshBuilder {
+    MeshBuilder {
+        verts: Vec.new<f32>(),
+        indices: Vec.new<u32>(),
+    }
+}
+
+pub fn mesh_with_capacity(vert_cap: u64, idx_cap: u64) -> MeshBuilder {
+    MeshBuilder {
+        verts: Vec.with_capacity<f32>(vert_cap * VERTEX_FLOATS),
+        indices: Vec.with_capacity<u32>(idx_cap),
+    }
+}
+
+pub fn mesh_vertex_count(mb: MeshBuilder) -> u32 {
+    (mb.verts.len() / VERTEX_FLOATS).to_u32()
+}
+
+pub fn mesh_triangle_count(mb: MeshBuilder) -> u32 {
+    (mb.indices.len() / 3).to_u32()
+}
+
+// 1 頂点（14 floats）を追加し、頂点インデックスを返す。法線は必ず単位化する
+pub fn push_vertex(
+    mut mb: MeshBuilder,
+    pos: Vec3,
+    norm: Vec3,
+    u: f32,
+    v: f32,
+    style: MaterialStyle,
+) -> u32 {
+    let idx = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+    let n = norm_safe(norm, v3(0.0, 1.0, 0.0))
+    mb.verts.push(pos.x)
+    mb.verts.push(pos.y)
+    mb.verts.push(pos.z)
+    mb.verts.push(n.x)
+    mb.verts.push(n.y)
+    mb.verts.push(n.z)
+    mb.verts.push(u)
+    mb.verts.push(v)
+    mb.verts.push(style.r)
+    mb.verts.push(style.g)
+    mb.verts.push(style.b)
+    mb.verts.push(style.roughness)
+    mb.verts.push(style.metalness)
+    mb.verts.push(style.mat_id)
+    idx
+}
+
+pub fn push_tri(mut mb: MeshBuilder, a: u32, b: u32, c: u32) {
+    mb.indices.push(a)
+    mb.indices.push(b)
+    mb.indices.push(c)
+}
+
+pub fn push_quad(mut mb: MeshBuilder, a: u32, b: u32, c: u32, d: u32) {
+    mb.indices.push(a)
+    mb.indices.push(b)
+    mb.indices.push(c)
+    mb.indices.push(a)
+    mb.indices.push(c)
+    mb.indices.push(d)
+}
+
+// フラット法線の四角形面（p0, p1, p2, p3 が外から見て反時計回り）を追加する
+priv fn push_flat_quad(
+    mut mb: MeshBuilder,
+    p0: Vec3,
+    p1: Vec3,
+    p2: Vec3,
+    p3: Vec3,
+    n: Vec3,
+    style: MaterialStyle,
+) {
+    let i0 = push_vertex(mut mb, p0, n, 0.0, 0.0, style)
+    let i1 = push_vertex(mut mb, p1, n, 1.0, 0.0, style)
+    let i2 = push_vertex(mut mb, p2, n, 1.0, 1.0, style)
+    let i3 = push_vertex(mut mb, p3, n, 0.0, 1.0, style)
+    push_quad(mut mb, i0, i1, i2, i3)
+}
+
+// フラット法線の三角形面（p0, p1, p2 が外から見て反時計回り）を追加する
+priv fn push_flat_tri(
+    mut mb: MeshBuilder,
+    p0: Vec3,
+    p1: Vec3,
+    p2: Vec3,
+    n: Vec3,
+    style: MaterialStyle,
+) {
+    let i0 = push_vertex(mut mb, p0, n, 0.0, 0.0, style)
+    let i1 = push_vertex(mut mb, p1, n, 1.0, 0.0, style)
+    let i2 = push_vertex(mut mb, p2, n, 0.5, 1.0, style)
+    push_tri(mut mb, i0, i1, i2)
+}
+
+// 既存メッシュに剛体・一様変換行列を掛けて追加合成する
+pub fn append_transformed(mut dst: MeshBuilder, src: MeshBuilder, xform: Mat4) {
+    let base_v = (dst.verts.len() / VERTEX_FLOATS).to_u32()
+    let vcount = src.verts.len() / VERTEX_FLOATS
+    for vi in 0..vcount {
+        let o = vi * VERTEX_FLOATS
+        let p = transform_point(xform, v3(src.verts[o], src.verts[o + 1], src.verts[o + 2]))
+        let n = norm_safe(
+            transform_dir(xform, v3(src.verts[o + 3], src.verts[o + 4], src.verts[o + 5])),
+            v3(0.0, 1.0, 0.0),
+        )
+        dst.verts.push(p.x)
+        dst.verts.push(p.y)
+        dst.verts.push(p.z)
+        dst.verts.push(n.x)
+        dst.verts.push(n.y)
+        dst.verts.push(n.z)
+        dst.verts.push(src.verts[o + 6])
+        dst.verts.push(src.verts[o + 7])
+        dst.verts.push(src.verts[o + 8])
+        dst.verts.push(src.verts[o + 9])
+        dst.verts.push(src.verts[o + 10])
+        dst.verts.push(src.verts[o + 11])
+        dst.verts.push(src.verts[o + 12])
+        dst.verts.push(src.verts[o + 13])
+    }
+    let icount = src.indices.len()
+    for ii in 0..icount {
+        dst.indices.push(base_v + src.indices[ii])
+    }
+}
+
+// --- 高品質プロシージャル幾何プリミティブ ---
+
+// 面取りボックス（6 主面 + 12 面取りエッジ + 8 コーナー三角、完全水密）
+pub fn add_beveled_box(
+    mut mb: MeshBuilder,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    sx: f32,
+    sy: f32,
+    sz: f32,
+    bevel: f32,
+    style: MaterialStyle,
+) {
+    let hx = std.f32.max(sx * 0.5, 1.0e-4)
+    let hy = std.f32.max(sy * 0.5, 1.0e-4)
+    let hz = std.f32.max(sz * 0.5, 1.0e-4)
+    let min_h = std.f32.min(hx, std.f32.min(hy, hz))
+    let b = std.f32.clamp(bevel, 0.0, min_h * 0.45)
+    let ix = hx - b
+    let iy = hy - b
+    let iz = hz - b
+
+    // 面取り幅が極小なら通常の 6 面ボックスとして生成する
+    if b <= 1.0e-5 {
+        let p_nnn = v3(cx - hx, cy - hy, cz - hz)
+        let p_pnn = v3(cx + hx, cy - hy, cz - hz)
+        let p_ppn = v3(cx + hx, cy + hy, cz - hz)
+        let p_npn = v3(cx - hx, cy + hy, cz - hz)
+        let p_nnp = v3(cx - hx, cy - hy, cz + hz)
+        let p_pnp = v3(cx + hx, cy - hy, cz + hz)
+        let p_ppp = v3(cx + hx, cy + hy, cz + hz)
+        let p_npp = v3(cx - hx, cy + hy, cz + hz)
+        push_flat_quad(mut mb, p_npn, p_npp, p_ppp, p_ppn, v3(0.0, 1.0, 0.0), style)
+        push_flat_quad(mut mb, p_nnn, p_pnn, p_pnp, p_nnp, v3(0.0, -1.0, 0.0), style)
+        push_flat_quad(mut mb, p_nnp, p_pnp, p_ppp, p_npp, v3(0.0, 0.0, 1.0), style)
+        push_flat_quad(mut mb, p_pnn, p_nnn, p_npn, p_ppn, v3(0.0, 0.0, -1.0), style)
+        push_flat_quad(mut mb, p_pnp, p_pnn, p_ppn, p_ppp, v3(1.0, 0.0, 0.0), style)
+        push_flat_quad(mut mb, p_nnn, p_nnp, p_npp, p_npn, v3(-1.0, 0.0, 0.0), style)
+        return
+    }
+
+    // 6 つの平坦主面
+    // +Y 上面
+    push_flat_quad(
+        mut mb,
+        v3(cx - ix, cy + hy, cz - iz),
+        v3(cx - ix, cy + hy, cz + iz),
+        v3(cx + ix, cy + hy, cz + iz),
+        v3(cx + ix, cy + hy, cz - iz),
+        v3(0.0, 1.0, 0.0),
+        style,
+    )
+    // -Y 底面
+    push_flat_quad(
+        mut mb,
+        v3(cx - ix, cy - hy, cz - iz),
+        v3(cx + ix, cy - hy, cz - iz),
+        v3(cx + ix, cy - hy, cz + iz),
+        v3(cx - ix, cy - hy, cz + iz),
+        v3(0.0, -1.0, 0.0),
+        style,
+    )
+    // +Z 前面
+    push_flat_quad(
+        mut mb,
+        v3(cx - ix, cy - iy, cz + hz),
+        v3(cx + ix, cy - iy, cz + hz),
+        v3(cx + ix, cy + iy, cz + hz),
+        v3(cx - ix, cy + iy, cz + hz),
+        v3(0.0, 0.0, 1.0),
+        style,
+    )
+    // -Z 背面
+    push_flat_quad(
+        mut mb,
+        v3(cx + ix, cy - iy, cz - hz),
+        v3(cx - ix, cy - iy, cz - hz),
+        v3(cx - ix, cy + iy, cz - hz),
+        v3(cx + ix, cy + iy, cz - hz),
+        v3(0.0, 0.0, -1.0),
+        style,
+    )
+    // +X 右面
+    push_flat_quad(
+        mut mb,
+        v3(cx + hx, cy - iy, cz + iz),
+        v3(cx + hx, cy - iy, cz - iz),
+        v3(cx + hx, cy + iy, cz - iz),
+        v3(cx + hx, cy + iy, cz + iz),
+        v3(1.0, 0.0, 0.0),
+        style,
+    )
+    // -X 左面
+    push_flat_quad(
+        mut mb,
+        v3(cx - hx, cy - iy, cz - iz),
+        v3(cx - hx, cy - iy, cz + iz),
+        v3(cx - hx, cy + iy, cz + iz),
+        v3(cx - hx, cy + iy, cz - iz),
+        v3(-1.0, 0.0, 0.0),
+        style,
+    )
+
+    // 12 本の 45° 面取りエッジ帯
+    let d = 0.70710678
+    // 上面周囲 4 辺
+    push_flat_quad(
+        mut mb,
+        v3(cx - ix, cy + iy, cz + hz),
+        v3(cx + ix, cy + iy, cz + hz),
+        v3(cx + ix, cy + hy, cz + iz),
+        v3(cx - ix, cy + hy, cz + iz),
+        v3(0.0, d, d),
+        style,
+    )
+    push_flat_quad(
+        mut mb,
+        v3(cx + ix, cy + iy, cz - hz),
+        v3(cx - ix, cy + iy, cz - hz),
+        v3(cx - ix, cy + hy, cz - iz),
+        v3(cx + ix, cy + hy, cz - iz),
+        v3(0.0, d, -d),
+        style,
+    )
+    push_flat_quad(
+        mut mb,
+        v3(cx + hx, cy + iy, cz + iz),
+        v3(cx + hx, cy + iy, cz - iz),
+        v3(cx + ix, cy + hy, cz - iz),
+        v3(cx + ix, cy + hy, cz + iz),
+        v3(d, d, 0.0),
+        style,
+    )
+    push_flat_quad(
+        mut mb,
+        v3(cx - hx, cy + iy, cz - iz),
+        v3(cx - hx, cy + iy, cz + iz),
+        v3(cx - ix, cy + hy, cz + iz),
+        v3(cx - ix, cy + hy, cz - iz),
+        v3(-d, d, 0.0),
+        style,
+    )
+
+    // 底面周囲 4 辺
+    push_flat_quad(
+        mut mb,
+        v3(cx - ix, cy - hy, cz + iz),
+        v3(cx + ix, cy - hy, cz + iz),
+        v3(cx + ix, cy - iy, cz + hz),
+        v3(cx - ix, cy - iy, cz + hz),
+        v3(0.0, -d, d),
+        style,
+    )
+    push_flat_quad(
+        mut mb,
+        v3(cx + ix, cy - hy, cz - iz),
+        v3(cx - ix, cy - hy, cz - iz),
+        v3(cx - ix, cy - iy, cz - hz),
+        v3(cx + ix, cy - iy, cz - hz),
+        v3(0.0, -d, -d),
+        style,
+    )
+    push_flat_quad(
+        mut mb,
+        v3(cx + ix, cy - hy, cz + iz),
+        v3(cx + ix, cy - hy, cz - iz),
+        v3(cx + hx, cy - iy, cz - iz),
+        v3(cx + hx, cy - iy, cz + iz),
+        v3(d, -d, 0.0),
+        style,
+    )
+    push_flat_quad(
+        mut mb,
+        v3(cx - ix, cy - hy, cz - iz),
+        v3(cx - ix, cy - hy, cz + iz),
+        v3(cx - hx, cy - iy, cz + iz),
+        v3(cx - hx, cy - iy, cz - iz),
+        v3(-d, -d, 0.0),
+        style,
+    )
+
+    // 垂直 4 辺
+    push_flat_quad(
+        mut mb,
+        v3(cx + ix, cy - iy, cz + hz),
+        v3(cx + hx, cy - iy, cz + iz),
+        v3(cx + hx, cy + iy, cz + iz),
+        v3(cx + ix, cy + iy, cz + hz),
+        v3(d, 0.0, d),
+        style,
+    )
+    push_flat_quad(
+        mut mb,
+        v3(cx + hx, cy - iy, cz - iz),
+        v3(cx + ix, cy - iy, cz - hz),
+        v3(cx + ix, cy + iy, cz - hz),
+        v3(cx + hx, cy + iy, cz - iz),
+        v3(d, 0.0, -d),
+        style,
+    )
+    push_flat_quad(
+        mut mb,
+        v3(cx - ix, cy - iy, cz - hz),
+        v3(cx - hx, cy - iy, cz - iz),
+        v3(cx - hx, cy + iy, cz - iz),
+        v3(cx - ix, cy + iy, cz - hz),
+        v3(-d, 0.0, -d),
+        style,
+    )
+    push_flat_quad(
+        mut mb,
+        v3(cx - hx, cy - iy, cz + iz),
+        v3(cx - ix, cy - iy, cz + hz),
+        v3(cx - ix, cy + iy, cz + hz),
+        v3(cx - hx, cy + iy, cz + iz),
+        v3(-d, 0.0, d),
+        style,
+    )
+
+    // 8 個のコーナー三角形
+    let c3 = 0.57735027
+    // 上 4 隅
+    push_flat_tri(
+        mut mb,
+        v3(cx + ix, cy + iy, cz + hz),
+        v3(cx + hx, cy + iy, cz + iz),
+        v3(cx + ix, cy + hy, cz + iz),
+        v3(c3, c3, c3),
+        style,
+    )
+    push_flat_tri(
+        mut mb,
+        v3(cx + hx, cy + iy, cz - iz),
+        v3(cx + ix, cy + iy, cz - hz),
+        v3(cx + ix, cy + hy, cz - iz),
+        v3(c3, c3, -c3),
+        style,
+    )
+    push_flat_tri(
+        mut mb,
+        v3(cx - ix, cy + iy, cz - hz),
+        v3(cx - hx, cy + iy, cz - iz),
+        v3(cx - ix, cy + hy, cz - iz),
+        v3(-c3, c3, -c3),
+        style,
+    )
+    push_flat_tri(
+        mut mb,
+        v3(cx - hx, cy + iy, cz + iz),
+        v3(cx - ix, cy + iy, cz + hz),
+        v3(cx - ix, cy + hy, cz + iz),
+        v3(-c3, c3, c3),
+        style,
+    )
+    // 下 4 隅
+    push_flat_tri(
+        mut mb,
+        v3(cx + hx, cy - iy, cz + iz),
+        v3(cx + ix, cy - iy, cz + hz),
+        v3(cx + ix, cy - hy, cz + iz),
+        v3(c3, -c3, c3),
+        style,
+    )
+    push_flat_tri(
+        mut mb,
+        v3(cx + ix, cy - iy, cz - hz),
+        v3(cx + hx, cy - iy, cz - iz),
+        v3(cx + ix, cy - hy, cz - iz),
+        v3(c3, -c3, -c3),
+        style,
+    )
+    push_flat_tri(
+        mut mb,
+        v3(cx - hx, cy - iy, cz - iz),
+        v3(cx - ix, cy - iy, cz - hz),
+        v3(cx - ix, cy - hy, cz - iz),
+        v3(-c3, -c3, -c3),
+        style,
+    )
+    push_flat_tri(
+        mut mb,
+        v3(cx - ix, cy - iy, cz + hz),
+        v3(cx - hx, cy - iy, cz + iz),
+        v3(cx - ix, cy - hy, cz + iz),
+        v3(-c3, -c3, c3),
+        style,
+    )
+}
+
+// 回転体メッシュ（プロファイルは下から上へ進行する前提、鋭角は自動でハードエッジ化）
+pub fn add_lathe(
+    mut mb: MeshBuilder,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    profile: [LathePoint],
+    segs: u32,
+    style: MaterialStyle,
+) {
+    let plen = profile.len()
+    if plen < 2 || segs < 3 {
+        return
+    }
+    let seg_count = segs.to_u64()
+    let ring_stride = (seg_count + 1).to_u32()
+
+    // 各セグメントの外向き 2D 法線 (nr, ny) を算出（下→上プロファイルで右側が外向き）
+    let seg_nr = Vec.with_capacity<f32>(plen - 1)
+    let seg_ny = Vec.with_capacity<f32>(plen - 1)
+    for i in 0..(plen - 1) {
+        let dr = profile[i + 1].radius - profile[i].radius
+        let dy = profile[i + 1].y - profile[i].y
+        let l = std.f32.sqrt(dr * dr + dy * dy)
+        if l <= 1.0e-7 {
+            seg_nr.push(1.0)
+            seg_ny.push(0.0)
+        } else {
+            // 接線 (dr, dy) に対する外向き法線は (dy, -dr)
+            seg_nr.push(dy / l)
+            seg_ny.push(-dr / l)
+        }
+    }
+
+    // セグメント単位でバンドを構築（角度差が小さい境界では隣接法線を平均して完全スムーズ化）
+    for i in 0..(plen - 1) {
+        let p0 = profile[i]
+        let p1 = profile[i + 1]
+        let dr_seg = p1.radius - p0.radius
+        let dy_seg = p1.y - p0.y
+        if dr_seg * dr_seg + dy_seg * dy_seg <= 1.0e-12 {
+            continue
+        }
+
+        // 下端法線
+        let nr0 = seg_nr[i]
+        let ny0 = seg_ny[i]
+        if i > 0 {
+            let dot_prev = seg_nr[i - 1] * seg_nr[i] + seg_ny[i - 1] * seg_ny[i]
+            if dot_prev > 0.65 {
+                let ar = seg_nr[i - 1] + seg_nr[i]
+                let ay = seg_ny[i - 1] + seg_ny[i]
+                let al = std.f32.sqrt(ar * ar + ay * ay)
+                if al > 1.0e-6 {
+                    nr0 = ar / al
+                    ny0 = ay / al
+                }
+            }
+        }
+        // 上端法線
+        let nr1 = seg_nr[i]
+        let ny1 = seg_ny[i]
+        if i + 1 < plen - 1 {
+            let dot_next = seg_nr[i] * seg_nr[i + 1] + seg_ny[i] * seg_ny[i + 1]
+            if dot_next > 0.65 {
+                let ar = seg_nr[i] + seg_nr[i + 1]
+                let ay = seg_ny[i] + seg_ny[i + 1]
+                let al = std.f32.sqrt(ar * ar + ay * ay)
+                if al > 1.0e-6 {
+                    nr1 = ar / al
+                    ny1 = ay / al
+                }
+            }
+        }
+
+        let r0 = std.f32.max(p0.radius, 0.0)
+        let r1 = std.f32.max(p1.radius, 0.0)
+        let base_v = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+
+        for ring in 0..2 {
+            let rr = if ring == 0 { r0 } else { r1 }
+            let yy = if ring == 0 { p0.y } else { p1.y }
+            let vv = if ring == 0 { p0.v } else { p1.v }
+            let nr = if ring == 0 { nr0 } else { nr1 }
+            let ny = if ring == 0 { ny0 } else { ny1 }
+            for s in 0..=seg_count {
+                let u = s.to_f32() / seg_count.to_f32()
+                let theta = u * std.f32.TAU
+                let cs = std.f32.cos(theta)
+                let sn = std.f32.sin(theta)
+                let pos = v3(cx + cs * rr, cy + yy, cz + sn * rr)
+                let n = if rr <= 1.0e-5 {
+                    if ny >= 0.0 { v3(0.0, 1.0, 0.0) } else { v3(0.0, -1.0, 0.0) }
+                } else {
+                    v3(cs * nr, ny, sn * nr)
+                }
+                let _ = push_vertex(mut mb, pos, n, u, vv, style)
+            }
+        }
+
+        for s in 0..seg_count {
+            let su = s.to_u32()
+            let a = base_v + su
+            let b = base_v + su + 1
+            let c = base_v + ring_stride + su + 1
+            let d = base_v + ring_stride + su
+            // Y 軸周りで外向き CCW になる順序
+            push_quad(mut mb, a, d, c, b)
+        }
+    }
+}
+
+// 汎用円柱／円錐台（Y 範囲: cy .. cy + height、cap_mask: CAP_NONE/CAP_BOTTOM/CAP_TOP/CAP_BOTH）
+pub fn add_cylinder(
+    mut mb: MeshBuilder,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    r_bot: f32,
+    r_top: f32,
+    height: f32,
+    segs: u32,
+    cap_mask: u32,
+    style: MaterialStyle,
+) {
+    if segs < 3 || height <= 1.0e-6 {
+        return
+    }
+    let cap_bot = (cap_mask & CAP_BOTTOM) != 0
+    let cap_top = (cap_mask & CAP_TOP) != 0
+    let rb = std.f32.max(r_bot, 0.0)
+    let rt = std.f32.max(r_top, 0.0)
+    let seg_count = segs.to_u64()
+    let dr = rb - rt
+    let sl = std.f32.sqrt(height * height + dr * dr)
+    let nr = height / sl
+    let ny = dr / sl
+
+    // 側面
+    let base_v = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+    let stride = (seg_count + 1).to_u32()
+    for ring in 0..2 {
+        let rr = if ring == 0 { rb } else { rt }
+        let yy = if ring == 0 { cy } else { cy + height }
+        let vv = if ring == 0 { 0.0 } else { 1.0 }
+        for s in 0..=seg_count {
+            let u = s.to_f32() / seg_count.to_f32()
+            let th = u * std.f32.TAU
+            let cs = std.f32.cos(th)
+            let sn = std.f32.sin(th)
+            let _ = push_vertex(mut mb, v3(cx + cs * rr, yy, cz + sn * rr), v3(cs * nr, ny, sn * nr), u, vv, style)
+        }
+    }
+    for s in 0..seg_count {
+        let su = s.to_u32()
+        push_quad(mut mb, base_v + su, base_v + stride + su, base_v + stride + su + 1, base_v + su + 1)
+    }
+
+    // 上蓋
+    if cap_top && rt > 1.0e-6 {
+        let c_idx = push_vertex(mut mb, v3(cx, cy + height, cz), v3(0.0, 1.0, 0.0), 0.5, 0.5, style)
+        let r_base = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+        for s in 0..=seg_count {
+            let th = (s.to_f32() / seg_count.to_f32()) * std.f32.TAU
+            let cs = std.f32.cos(th)
+            let sn = std.f32.sin(th)
+            let _ = push_vertex(
+                mut mb,
+                v3(cx + cs * rt, cy + height, cz + sn * rt),
+                v3(0.0, 1.0, 0.0),
+                0.5 + cs * 0.5,
+                0.5 + sn * 0.5,
+                style,
+            )
+        }
+        for s in 0..seg_count {
+            let su = s.to_u32()
+            push_tri(mut mb, c_idx, r_base + su + 1, r_base + su)
+        }
+    }
+
+    // 底蓋
+    if cap_bot && rb > 1.0e-6 {
+        let c_idx = push_vertex(mut mb, v3(cx, cy, cz), v3(0.0, -1.0, 0.0), 0.5, 0.5, style)
+        let r_base = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+        for s in 0..=seg_count {
+            let th = (s.to_f32() / seg_count.to_f32()) * std.f32.TAU
+            let cs = std.f32.cos(th)
+            let sn = std.f32.sin(th)
+            let _ = push_vertex(
+                mut mb,
+                v3(cx + cs * rb, cy, cz + sn * rb),
+                v3(0.0, -1.0, 0.0),
+                0.5 + cs * 0.5,
+                0.5 + sn * 0.5,
+                style,
+            )
+        }
+        for s in 0..seg_count {
+            let su = s.to_u32()
+            push_tri(mut mb, c_idx, r_base + su, r_base + su + 1)
+        }
+    }
+}
+
+// 任意の 2 点を結ぶ円柱（リード線・支持棒用）
+pub fn add_cylinder_between(
+    mut mb: MeshBuilder,
+    p0: Vec3,
+    p1: Vec3,
+    r0: f32,
+    r1: f32,
+    segs: u32,
+    cap: bool,
+    style: MaterialStyle,
+) {
+    let diff = sub(p1, p0)
+    let h = len(diff)
+    if h <= 1.0e-6 || segs < 3 {
+        return
+    }
+    let axis = scale(diff, 1.0 / h)
+    let ref_v = if std.f32.abs(axis.y) < 0.9 { v3(0.0, 1.0, 0.0) } else { v3(1.0, 0.0, 0.0) }
+    let t1 = norm_safe(cross(ref_v, axis), v3(1.0, 0.0, 0.0))
+    let t2 = cross(axis, t1)
+
+    let seg_count = segs.to_u64()
+    let dr = r0 - r1
+    let sl = std.f32.sqrt(h * h + dr * dr)
+    let nr = h / sl
+    let na = dr / sl
+
+    let base_v = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+    let stride = (seg_count + 1).to_u32()
+    for ring in 0..2 {
+        let rr = if ring == 0 { r0 } else { r1 }
+        let ctr = if ring == 0 { p0 } else { p1 }
+        let vv = if ring == 0 { 0.0 } else { 1.0 }
+        for s in 0..=seg_count {
+            let u = s.to_f32() / seg_count.to_f32()
+            let th = u * std.f32.TAU
+            let cs = std.f32.cos(th)
+            let sn = std.f32.sin(th)
+            let rad_dir = add(scale(t1, cs), scale(t2, sn))
+            let pos = add(ctr, scale(rad_dir, rr))
+            let n = add(scale(rad_dir, nr), scale(axis, na))
+            let _ = push_vertex(mut mb, pos, n, u, vv, style)
+        }
+    }
+    for s in 0..seg_count {
+        let su = s.to_u32()
+        push_quad(mut mb, base_v + su, base_v + su + 1, base_v + stride + su + 1, base_v + stride + su)
+    }
+
+    if cap {
+        if r0 > 1.0e-6 {
+            let neg_a = scale(axis, -1.0)
+            let c0 = push_vertex(mut mb, p0, neg_a, 0.5, 0.5, style)
+            let rb = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+            for s in 0..=seg_count {
+                let th = (s.to_f32() / seg_count.to_f32()) * std.f32.TAU
+                let rad_dir = add(scale(t1, std.f32.cos(th)), scale(t2, std.f32.sin(th)))
+                let _ = push_vertex(mut mb, add(p0, scale(rad_dir, r0)), neg_a, 0.5, 0.5, style)
+            }
+            for s in 0..seg_count {
+                let su = s.to_u32()
+                push_tri(mut mb, c0, rb + su + 1, rb + su)
+            }
+        }
+        if r1 > 1.0e-6 {
+            let c1 = push_vertex(mut mb, p1, axis, 0.5, 0.5, style)
+            let rt = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+            for s in 0..=seg_count {
+                let th = (s.to_f32() / seg_count.to_f32()) * std.f32.TAU
+                let rad_dir = add(scale(t1, std.f32.cos(th)), scale(t2, std.f32.sin(th)))
+                let _ = push_vertex(mut mb, add(p1, scale(rad_dir, r1)), axis, 0.5, 0.5, style)
+            }
+            for s in 0..seg_count {
+                let su = s.to_u32()
+                push_tri(mut mb, c1, rt + su, rt + su + 1)
+            }
+        }
+    }
+}
+
+// 縦溝凹凸付きローレット真鍮つまみ（上下ベベル・蓋付き）
+pub fn add_knurled_cylinder(
+    mut mb: MeshBuilder,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    radius: f32,
+    height: f32,
+    flutes: u32,
+    depth: f32,
+    style: MaterialStyle,
+) {
+    if flutes < 6 || height <= 1.0e-5 || radius <= 1.0e-5 {
+        return
+    }
+    let d = std.f32.clamp(depth, 0.0, radius * 0.25)
+    let bevel_h = std.f32.min(height * 0.14, radius * 0.16)
+    let y0 = cy
+    let y1 = cy + bevel_h
+    let y2 = cy + height - bevel_h
+    let y3 = cy + height
+    let r_cap = std.f32.max(radius - d * 1.1 - bevel_h * 0.7, radius * 0.55)
+
+    // 上下の滑らかな面取りテーパー＆蓋
+    add_cylinder(mut mb, cx, y0, cz, r_cap, radius - d, bevel_h, flutes, CAP_BOTTOM, style)
+    add_cylinder(mut mb, cx, y2, cz, radius - d, r_cap, bevel_h, flutes, CAP_TOP, style)
+
+    // 中央の縦溝ローレット側面（山と谷のフラット小面で鋭い金属反射を表現）
+    let total_steps = (flutes * 2).to_u64()
+    for s in 0..total_steps {
+        let th0 = (s.to_f32() / total_steps.to_f32()) * std.f32.TAU
+        let th1 = ((s + 1).to_f32() / total_steps.to_f32()) * std.f32.TAU
+        let r0 = if s % 2 == 0 { radius } else { radius - d }
+        let r1 = if (s + 1) % 2 == 0 { radius } else { radius - d }
+        let p00 = v3(cx + std.f32.cos(th0) * r0, y1, cz + std.f32.sin(th0) * r0)
+        let p10 = v3(cx + std.f32.cos(th1) * r1, y1, cz + std.f32.sin(th1) * r1)
+        let p11 = v3(cx + std.f32.cos(th1) * r1, y2, cz + std.f32.sin(th1) * r1)
+        let p01 = v3(cx + std.f32.cos(th0) * r0, y2, cz + std.f32.sin(th0) * r0)
+        let n = norm_safe(cross(sub(p01, p00), sub(p10, p00)), v3(std.f32.cos(th0), 0.0, std.f32.sin(th0)))
+        push_flat_quad(mut mb, p00, p01, p11, p10, n, style)
+    }
+    let _ = y3
+}
+
+// 六角ナット（上下にわずかな面取り付き）
+pub fn add_hex_prism(
+    mut mb: MeshBuilder,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    flat_radius: f32,
+    height: f32,
+    bevel: f32,
+    style: MaterialStyle,
+) {
+    if height <= 1.0e-5 || flat_radius <= 1.0e-5 {
+        return
+    }
+    // 対辺距離の半分 flat_radius から外接円半径へ変換（2 / sqrt(3) ≈ 1.1547005）
+    let r_outer = flat_radius * 1.1547005
+    let bh = std.f32.clamp(bevel, 0.0, height * 0.28)
+    let r_inner = std.f32.max(r_outer - bh * 0.85, r_outer * 0.65)
+    let y0 = cy
+    let y1 = cy + bh
+    let y2 = cy + height - bh
+    let y3 = cy + height
+
+    for s in 0..6 {
+        let th0 = (s.to_f32() / 6.0) * std.f32.TAU
+        let th1 = ((s + 1).to_f32() / 6.0) * std.f32.TAU
+        let c0 = std.f32.cos(th0)
+        let s0 = std.f32.sin(th0)
+        let c1 = std.f32.cos(th1)
+        let s1 = std.f32.sin(th1)
+        let mid = (th0 + th1) * 0.5
+        let n_side = v3(std.f32.cos(mid), 0.0, std.f32.sin(mid))
+
+        // 主側面
+        let p00 = v3(cx + c0 * r_outer, y1, cz + s0 * r_outer)
+        let p10 = v3(cx + c1 * r_outer, y1, cz + s1 * r_outer)
+        let p11 = v3(cx + c1 * r_outer, y2, cz + s1 * r_outer)
+        let p01 = v3(cx + c0 * r_outer, y2, cz + s0 * r_outer)
+        push_flat_quad(mut mb, p00, p01, p11, p10, n_side, style)
+
+        if bh > 1.0e-5 {
+            // 上面取り
+            let u0 = v3(cx + c0 * r_inner, y3, cz + s0 * r_inner)
+            let u1 = v3(cx + c1 * r_inner, y3, cz + s1 * r_inner)
+            let n_up = norm_safe(add(n_side, v3(0.0, 0.9, 0.0)), v3(0.0, 1.0, 0.0))
+            push_flat_quad(mut mb, p01, u0, u1, p11, n_up, style)
+            // 下面取り
+            let d0 = v3(cx + c0 * r_inner, y0, cz + s0 * r_inner)
+            let d1 = v3(cx + c1 * r_inner, y0, cz + s1 * r_inner)
+            let n_dn = norm_safe(add(n_side, v3(0.0, -0.9, 0.0)), v3(0.0, -1.0, 0.0))
+            push_flat_quad(mut mb, d0, p00, p10, d1, n_dn, style)
+        }
+
+        // 上蓋・底蓋の扇形
+        let r_cap = if bh > 1.0e-5 { r_inner } else { r_outer }
+        push_flat_tri(
+            mut mb,
+            v3(cx, y3, cz),
+            v3(cx + c1 * r_cap, y3, cz + s1 * r_cap),
+            v3(cx + c0 * r_cap, y3, cz + s0 * r_cap),
+            v3(0.0, 1.0, 0.0),
+            style,
+        )
+        push_flat_tri(
+            mut mb,
+            v3(cx, y0, cz),
+            v3(cx + c0 * r_cap, y0, cz + s0 * r_cap),
+            v3(cx + c1 * r_cap, y0, cz + s1 * r_cap),
+            v3(0.0, -1.0, 0.0),
+            style,
+        )
+    }
+}
+
+// トーラス（XZ 平面中心、Y 軸対称）
+pub fn add_torus(
+    mut mb: MeshBuilder,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    major_r: f32,
+    minor_r: f32,
+    major_segs: u32,
+    minor_segs: u32,
+    style: MaterialStyle,
+) {
+    if major_segs < 3 || minor_segs < 3 || major_r <= 1.0e-5 || minor_r <= 1.0e-5 {
+        return
+    }
+    let maj = major_segs.to_u64()
+    let min = minor_segs.to_u64()
+    let stride = (min + 1).to_u32()
+    let base_v = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+
+    for i in 0..=maj {
+        let u = i.to_f32() / maj.to_f32()
+        let phi = u * std.f32.TAU
+        let cp = std.f32.cos(phi)
+        let sp = std.f32.sin(phi)
+        for j in 0..=min {
+            let v = j.to_f32() / min.to_f32()
+            let th = v * std.f32.TAU
+            let ct = std.f32.cos(th)
+            let st = std.f32.sin(th)
+            let rr = major_r + minor_r * ct
+            let pos = v3(cx + cp * rr, cy + minor_r * st, cz + sp * rr)
+            let n = v3(cp * ct, st, sp * ct)
+            let _ = push_vertex(mut mb, pos, n, u, v, style)
+        }
+    }
+    for i in 0..maj {
+        let iu = i.to_u32()
+        for j in 0..min {
+            let ju = j.to_u32()
+            let a = base_v + iu * stride + ju
+            let b = base_v + (iu + 1) * stride + ju
+            let c = base_v + (iu + 1) * stride + ju + 1
+            let d = base_v + iu * stride + ju + 1
+            push_quad(mut mb, a, d, c, b)
+        }
+    }
+}
+
+// UV 球（光粒・先端丸み等）
+pub fn add_sphere(
+    mut mb: MeshBuilder,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    radius: f32,
+    lon_segs: u32,
+    lat_segs: u32,
+    style: MaterialStyle,
+) {
+    if lon_segs < 4 || lat_segs < 3 || radius <= 1.0e-6 {
+        return
+    }
+    let lon = lon_segs.to_u64()
+    let lat = lat_segs.to_u64()
+    let stride = (lon + 1).to_u32()
+    let base_v = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+
+    for j in 0..=lat {
+        let v = j.to_f32() / lat.to_f32()
+        let phi = v * std.f32.PI
+        let sp = std.f32.sin(phi)
+        let cp = std.f32.cos(phi)
+        for i in 0..=lon {
+            let u = i.to_f32() / lon.to_f32()
+            let th = u * std.f32.TAU
+            let nx = sp * std.f32.cos(th)
+            let ny = cp
+            let nz = sp * std.f32.sin(th)
+            let pos = v3(cx + nx * radius, cy + ny * radius, cz + nz * radius)
+            let _ = push_vertex(mut mb, pos, v3(nx, ny, nz), u, v, style)
+        }
+    }
+    for j in 0..lat {
+        let ju = j.to_u32()
+        for i in 0..lon {
+            let iu = i.to_u32()
+            let a = base_v + ju * stride + iu
+            let b = base_v + (ju + 1) * stride + iu
+            let c = base_v + (ju + 1) * stride + iu + 1
+            let d = base_v + ju * stride + iu + 1
+            if j > 0 {
+                push_tri(mut mb, a, d, c)
+            }
+            if j + 1 < lat {
+                push_tri(mut mb, a, c, b)
+            }
+        }
+    }
+}
+
+// マイナス溝付き真鍮ネジ頭（y = cy に接地し +Y 方向へドーム状に膨らむ）
+pub fn add_screw_head(
+    mut mb: MeshBuilder,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    radius: f32,
+    height: f32,
+    angle_rad: f32,
+    style: MaterialStyle,
+) {
+    if radius <= 1.0e-5 || height <= 1.0e-5 {
+        return
+    }
+    let sub_mb = mesh_with_capacity(96, 180)
+    // ネジ頭の丸ドーム台座（溝底まで）
+    let slot_depth = height * 0.44
+    let rim_h = height - slot_depth
+    let prof = Vec.new<LathePoint>()
+    prof.push(LathePoint { radius: radius, y: 0.0, v: 0.0 })
+    prof.push(LathePoint { radius: radius, y: rim_h * 0.65, v: 0.3 })
+    prof.push(LathePoint { radius: radius * 0.90, y: height * 0.85, v: 0.7 })
+    prof.push(LathePoint { radius: radius * 0.68, y: height, v: 0.9 })
+    prof.push(LathePoint { radius: 0.0, y: height, v: 1.0 })
+    add_lathe(mut sub_mb, 0.0, 0.0, 0.0, prof, 14, style)
+
+    // マイナス溝を視覚的に際立たせる暗色スリットバー（頂部へ僅かに食い込みつつ明瞭な陰影を作る）
+    let slot_style = style_new(
+        style.r * 0.22,
+        style.g * 0.20,
+        style.b * 0.16,
+        std.f32.min(style.roughness + 0.35, 0.92),
+        style.metalness * 0.45,
+        style.mat_id,
+    )
+    add_beveled_box(
+        mut sub_mb,
+        0.0,
+        height + height * 0.04,
+        0.0,
+        radius * 1.66,
+        height * 0.16,
+        radius * 0.24,
+        radius * 0.02,
+        slot_style,
+    )
+    let xform = mul(translate(cx, cy, cz), rot_y(angle_rad))
+    append_transformed(mut mb, sub_mb, xform)
+}
+
+// エルミート曲線に沿った滑らかなチューブ（Bishop フレームでねじれなし）
+pub fn add_tube_segment(
+    mut mb: MeshBuilder,
+    p0: Vec3,
+    p1: Vec3,
+    t0: Vec3,
+    t1: Vec3,
+    radius: f32,
+    length_segs: u32,
+    radial_segs: u32,
+    style: MaterialStyle,
+) {
+    if length_segs < 1 || radial_segs < 3 || radius <= 1.0e-6 {
+        return
+    }
+    let lsegs = length_segs.to_u64()
+    let rsegs = radial_segs.to_u64()
+    let stride = (rsegs + 1).to_u32()
+    let base_v = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+
+    // 初期フレーム構築
+    let tan0 = norm_safe(
+        if len_sq(t0) > 1.0e-8 { t0 } else { sub(p1, p0) },
+        v3(1.0, 0.0, 0.0),
+    )
+    let ref_up = if std.f32.abs(tan0.y) < 0.9 { v3(0.0, 1.0, 0.0) } else { v3(0.0, 0.0, 1.0) }
+    let n_vec = norm_safe(cross(ref_up, tan0), v3(1.0, 0.0, 0.0))
+    let b_vec = cross(tan0, n_vec)
+    let prev_tan = tan0
+
+    for i in 0..=lsegs {
+        let s = i.to_f32() / lsegs.to_f32()
+        let s2 = s * s
+        let s3 = s2 * s
+        let h00 = 2.0 * s3 - 3.0 * s2 + 1.0
+        let h10 = s3 - 2.0 * s2 + s
+        let h01 = -2.0 * s3 + 3.0 * s2
+        let h11 = s3 - s2
+        let pos = add(
+            add(scale(p0, h00), scale(t0, h10)),
+            add(scale(p1, h01), scale(t1, h11)),
+        )
+
+        let dh00 = 6.0 * s2 - 6.0 * s
+        let dh10 = 3.0 * s2 - 4.0 * s + 1.0
+        let dh01 = -6.0 * s2 + 6.0 * s
+        let dh11 = 3.0 * s2 - 2.0 * s
+        let tan_raw = add(
+            add(scale(p0, dh00), scale(t0, dh10)),
+            add(scale(p1, dh01), scale(t1, dh11)),
+        )
+        let cur_tan = norm_safe(tan_raw, prev_tan)
+        if i > 0 {
+            // 直前の法線を現在の接線平面へ射影して滑らかに維持する
+            let proj = sub(n_vec, scale(cur_tan, dot(n_vec, cur_tan)))
+            n_vec = norm_safe(proj, n_vec)
+            b_vec = cross(cur_tan, n_vec)
+            prev_tan = cur_tan
+        }
+
+        for j in 0..=rsegs {
+            let u = j.to_f32() / rsegs.to_f32()
+            let th = u * std.f32.TAU
+            let rad_dir = add(scale(n_vec, std.f32.cos(th)), scale(b_vec, std.f32.sin(th)))
+            let vp = add(pos, scale(rad_dir, radius))
+            let _ = push_vertex(mut mb, vp, rad_dir, u, s, style)
+        }
+    }
+
+    for i in 0..lsegs {
+        let iu = i.to_u32()
+        for j in 0..rsegs {
+            let ju = j.to_u32()
+            let a = base_v + iu * stride + ju
+            let b = base_v + iu * stride + ju + 1
+            let c = base_v + (iu + 1) * stride + ju + 1
+            let d = base_v + (iu + 1) * stride + ju
+            push_quad(mut mb, a, b, c, d)
+        }
+    }
+}
+
+// 豆電球内のアーチ型螺旋タングステンフィラメントチューブ
+pub fn add_helix_filament(
+    mut mb: MeshBuilder,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    span_x: f32,
+    arch_h: f32,
+    coil_r: f32,
+    turns: f32,
+    wire_r: f32,
+    steps: u32,
+    radial_segs: u32,
+    style: MaterialStyle,
+) {
+    if steps < 8 || radial_segs < 4 || wire_r <= 1.0e-6 {
+        return
+    }
+    let scount = steps.to_u64()
+    let rcount = radial_segs.to_u64()
+    let stride = (rcount + 1).to_u32()
+
+    // 中心曲線サンプル列を事前計算する
+    let pts = Vec.with_capacity<Vec3>(scount + 1)
+    for i in 0..=scount {
+        let s = i.to_f32() / scount.to_f32()
+        // 左右端（s=0, 1）は支持柱頂点、中央（s=0.5）が最も高いアーチ
+        let base_x = cx + (s - 0.5) * span_x
+        let arch = std.f32.sin(s * std.f32.PI)
+        let base_y = cy + arch * arch_h
+        // 両端でコイル半径を 0 へ絞って滑らかに支持柱へ接続する
+        let env = std.f32.sin(s * std.f32.PI)
+        let ang = s * turns * std.f32.TAU
+        let off_y = std.f32.cos(ang) * coil_r * env
+        let off_z = std.f32.sin(ang) * coil_r * env
+        pts.push(v3(base_x, base_y + off_y, cz + off_z))
+    }
+
+    let base_v = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+    let prev_n = v3(0.0, 0.0, 1.0)
+    for i in 0..=scount {
+        let tan = if i == 0 {
+            norm_safe(sub(pts[1], pts[0]), v3(1.0, 0.0, 0.0))
+        } else if i == scount {
+            norm_safe(sub(pts[scount], pts[scount - 1]), v3(1.0, 0.0, 0.0))
+        } else {
+            norm_safe(sub(pts[i + 1], pts[i - 1]), v3(1.0, 0.0, 0.0))
+        }
+        let proj = sub(prev_n, scale(tan, dot(prev_n, tan)))
+        let n_vec = if len_sq(proj) <= 1.0e-8 {
+            let ref_v = if std.f32.abs(tan.y) < 0.9 { v3(0.0, 1.0, 0.0) } else { v3(1.0, 0.0, 0.0) }
+            norm_safe(cross(ref_v, tan), v3(0.0, 0.0, 1.0))
+        } else {
+            norm_safe(proj, v3(0.0, 0.0, 1.0))
+        }
+        let b_vec = cross(tan, n_vec)
+        prev_n = n_vec
+        let v_coord = i.to_f32() / scount.to_f32()
+
+        for j in 0..=rcount {
+            let u = j.to_f32() / rcount.to_f32()
+            let th = u * std.f32.TAU
+            let rad_dir = add(scale(n_vec, std.f32.cos(th)), scale(b_vec, std.f32.sin(th)))
+            let vp = add(pts[i], scale(rad_dir, wire_r))
+            let _ = push_vertex(mut mb, vp, rad_dir, u, v_coord, style)
+        }
+    }
+
+    for i in 0..scount {
+        let iu = i.to_u32()
+        for j in 0..rcount {
+            let ju = j.to_u32()
+            let a = base_v + iu * stride + ju
+            let b = base_v + iu * stride + ju + 1
+            let c = base_v + (iu + 1) * stride + ju + 1
+            let d = base_v + (iu + 1) * stride + ju
+            push_quad(mut mb, a, b, c, d)
+        }
+    }
+}

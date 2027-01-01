@@ -1,0 +1,1112 @@
+namespace app20.m2_runtime_tests
+
+// ワールド 3D 座標を VP 行列で NDC (x, y) へ射影するテスト用ヘルパー
+priv fn project_to_ndc(vp: app20.math_geo.Mat4, p: app20.math_geo.Vec3) -> (f32, f32) {
+    let m = vp.m
+    let cx = m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12]
+    let cy = m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13]
+    let cw = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15]
+    let inv_w = if std.f32.abs(cw) > 1.0e-6 { 1.0 / cw } else { 1.0 }
+    (cx * inv_w, cy * inv_w)
+}
+
+// 4 段階ベイクを完走させる共通ヘルパー
+priv fn bake_all_stages(mut st: app20.app.AppState) needs { app20.host.Gl } {
+    for step in 0..app20.renderer.BAKE_STEPS.to_u64() {
+        app20.app.bake_step(mut st, step.to_u32())
+    }
+}
+
+// 1. 4 段階ベイク -> 初回フレーム描画 -> 静止収束（app_is_busy == 0 / スリープ判定）
+test "four-stage bake renders first frame and converges to idle sleep" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(202604, 0)
+        assert !app20.renderer.renderer_is_ready(st.render)
+
+        bake_all_stages(mut st)
+        assert app20.renderer.renderer_is_ready(st.render)
+        assert st.render.m_board != 0
+        assert st.render.m_ribbon_slope != 0
+        assert st.render.m_caliper != 0
+        assert st.render.tex_dial != 0
+        assert st.render.tex_battery != 0
+        assert st.render.tex_cast != 0
+        assert st.render.t_desk_alb != 0
+        assert st.render.t_desk_nrm != 0
+
+        // 初回フレーム描画は drew == 1 かつシャドウマップ 1 回描画
+        let drew0 = app20.app.frame(mut st, 0.01667, 1)
+        assert drew0 == 1
+        assert st.render.frame_count == 1
+        assert st.render.shadow_draws == 1
+
+        // 光粒 OFF (flow_mode=0) にして物理収束まで進めると完全スリープ（is_busy == 0, drew == 0）に到達
+        app20.app.set_view_flags(mut st, 0, 0, 0, 0)
+        for _ in 0..240 {
+            let _ = app20.app.frame(mut st, 0.01667, 1)
+        }
+        assert app20.app.is_busy(st) == 0
+        let drew_idle = app20.app.frame(mut st, 0.01667, 1)
+        assert drew_idle == 0
+
+        // カメラオービット微動では起床するが shadow_draws は増えない（シャドウ再利用）
+        let prev_shadows = st.render.shadow_draws
+        let _ = app20.app.handle_pointer(mut st, 2, 0.0, 0.0, 0.08, -0.04)
+        let drew_cam = app20.app.frame(mut st, 0.01667, 1)
+        assert drew_cam == 1
+        assert st.render.shadow_draws == prev_shadows
+    }
+}
+
+// 2. T2 / T1 / T0 品質切替・apply_view_config・bench フラグ・reset_render 再ベイク
+test "quality tiers apply_view_config bench flags and context restore rebake work" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(100, 0)
+        bake_all_stages(mut st)
+
+        // PC T2: MSAA あり、Resolve flags=1、Bloom 2 段、Shadow 2048、SSAO 有効、GPU インスタンシング稼働
+        app20.app.set_quality_mobile(mut st, 0)
+        app20.app.set_quality_tier(mut st, 2)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+        assert st.render.last_msaa
+        assert st.render.last_resolve
+        assert st.render.last_resolve_flags == 1
+        assert st.render.last_bloom_passes == 2
+        assert st.render.shadow_res_alloc == 2048
+        assert st.render.last_ssao
+        assert st.render.last_inst_draws > 0
+        assert st.render.last_inst_items > st.render.last_inst_draws * 4
+
+        // Mobile T2: MSAA あり、Resolve flags=0、Bloom 1 段、Shadow 1024、SSAO 自動オフ
+        app20.app.set_quality_mobile(mut st, 1)
+        app20.app.set_quality_tier(mut st, 2)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+        assert st.render.last_msaa
+        assert st.render.last_resolve
+        assert st.render.last_resolve_flags == 0
+        assert st.render.last_bloom_passes == 1
+        assert st.render.shadow_res_alloc == 1024
+        assert !st.render.last_ssao
+
+        // T1: MSAA 維持（flags=0）、Bloom 解放、Shadow 維持、SSAO 自動オフ
+        app20.app.apply_view_config(mut st, 800, 600, 800, 600, 1)
+        assert st.render.ren_w == 800
+        assert st.render.ren_h == 600
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+        assert st.render.last_msaa
+        assert st.render.last_resolve
+        assert st.render.last_resolve_flags == 0
+        assert st.render.last_bloom_passes == 0
+        assert st.render.fbo_bloom_c == 0
+        assert !st.render.last_ssao
+
+        // T0: MSAA 解放（Resolve ゼロ）、Shadow 512、Bloom 解放、SSAO オフ
+        app20.app.set_quality_tier(mut st, 0)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+        assert !st.render.last_msaa
+        assert !st.render.last_resolve
+        assert st.render.fbo_msaa == 0
+        assert st.render.shadow_res_alloc == 512
+        assert st.render.last_bloom_passes == 0
+        assert !st.render.last_ssao
+
+        // bench_msaa=0 / bench_mask でアブレーション動作しても安全
+        app20.app.set_quality_mobile(mut st, 0)
+        app20.app.set_quality_tier(mut st, 2)
+        app20.app.set_bench_msaa(mut st, 0)
+        app20.app.set_bench_mask(mut st, app20.renderer.BENCH_NO_POST | app20.renderer.BENCH_NO_SHADOW)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+        assert !st.render.last_msaa
+        assert st.render.last_bloom_passes == 0
+        app20.app.set_bench_mask(mut st, 0)
+        app20.app.set_bench_msaa(mut st, -1)
+
+        // reset_render 後の再ベイクで完全復帰
+        app20.app.reset_render(mut st)
+        assert !app20.renderer.renderer_is_ready(st.render)
+        bake_all_stages(mut st)
+        assert app20.renderer.renderer_is_ready(st.render)
+        let drew_after = app20.app.frame(mut st, 0.01667, 1)
+        assert drew_after == 1
+    }
+}
+
+// 3. 2 段階ヒット判定 3 ケース（直撃優先・ボード枠内隙間吸着・枠外 -1）
+test "two-stage hit picking handles direct hit board snap and out-of-bounds" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(777, 1)
+        bake_all_stages(mut st)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+
+        let aspect = st.render.ren_w.to_f32() / st.render.ren_h.to_f32()
+        let vp = app20.physics.camera_vp(st.physics, aspect)
+        let inv_vp = app20.math_geo.invert_4x4(vp)
+        let c = st.circuit
+
+        // ケース 1a: ノード 0 の端子球中心へのレイ直撃 -> 0
+        let n0 = c.nodes[0]
+        let ndc_n0 = project_to_ndc(vp, app20.math_geo.v3(n0.x, 0.08, n0.z))
+        let hit_n0 = app20.physics.pick_target(ndc_n0.0, ndc_n0.1, inv_vp, c)
+        assert hit_n0 == 0
+
+        // ケース 1b: ブランチ 2（10Ω 抵抗）部品球中心へのレイ直撃 -> 102
+        let br2 = c.branches[2]
+        let ba = c.nodes[br2.node_a.to_u64()]
+        let bb = c.nodes[br2.node_b.to_u64()]
+        let ndc_b2 = project_to_ndc(vp, app20.math_geo.v3((ba.x + bb.x) * 0.5, 0.11, (ba.z + bb.z) * 0.5))
+        let hit_b2 = app20.physics.pick_target(ndc_b2.0, ndc_b2.1, inv_vp, c)
+        assert hit_b2 == 102
+
+        // ケース 2: ボード開口枠内の隙間クリック（ノード 0 の球半径 0.13 の外・吸着上限 0.28 内）-> 0 に吸着
+        let ndc_snap = project_to_ndc(vp, app20.math_geo.v3(n0.x + 0.20, 0.06, n0.z))
+        let hit_snap = app20.physics.pick_target(ndc_snap.0, ndc_snap.1, inv_vp, c)
+        assert hit_snap == 0
+
+        // ケース 3a: ボード枠外の余白クリック -> -1
+        let ndc_out = project_to_ndc(vp, app20.math_geo.v3(2.40, 0.06, 1.80))
+        let hit_out = app20.physics.pick_target(ndc_out.0, ndc_out.1, inv_vp, c)
+        assert hit_out == -1
+
+        // ケース 3b: ボード中央の遠方余白（すべてのノード・部品から 0.28 以上離れている）-> -1
+        let ndc_mid = project_to_ndc(vp, app20.math_geo.v3(0.0, 0.06, 0.0))
+        let hit_mid = app20.physics.pick_target(ndc_mid.0, ndc_mid.1, inv_vp, c)
+        assert hit_mid == -1
+    }
+}
+
+// 4. 3 視点プリセット切替・バネ針収束・短絡警告音発火・全 10 プリセット 3D 描画
+test "camera presets spring needle convergence short alert and all presets draw" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(42, 0)
+        bake_all_stages(mut st)
+
+        // 3 視点プリセット切替（0 -> 1 ローアングル -> 2 真上）
+        app20.app.set_view_flags(mut st, 100, 1, 2, 1)
+        for _ in 0..90 {
+            let _ = app20.app.frame(mut st, 0.01667, 1)
+        }
+        assert st.physics.pitch < 0.30
+        assert st.physics.lift_cur > 0.95
+
+        app20.app.set_view_flags(mut st, 100, 1, 1, 2)
+        for _ in 0..90 {
+            let _ = app20.app.frame(mut st, 0.01667, 1)
+        }
+        assert st.physics.pitch > 1.35
+
+        // 抵抗値を 10Ω -> 4Ω に変更して電流計の減衰バネ針が新しい目標角へ収束することを確認
+        let n_change = app20.app.set_branch(mut st, 2, app20.circuit.KIND_RESISTOR, 4.0, 0.0, 1)
+        assert n_change.emit
+        assert n_change.code == 2
+        app20.app.flush_notice(n_change)
+        let tgt_angle = app20.physics.target_meter_angle(st.circuit, st.solution, 3)
+        for _ in 0..180 {
+            let _ = app20.app.frame(mut st, 0.01667, 1)
+        }
+        assert std.f32.abs(st.physics.meter_angle[3] - tgt_angle) < 0.01
+        assert std.f32.abs(st.physics.meter_vel[3]) < 0.01
+
+        // 抵抗ブランチを 0Ω 導線へ置換して短絡を発生 -> 警告音カウンタ増加 & 短絡フラッシュ点灯
+        let prev_alerts = st.last_alert_count
+        let n_short = app20.app.set_branch(mut st, 2, app20.circuit.KIND_WIRE, 0.0, 0.0, 1)
+        assert st.solution.status == app20.circuit.STATUS_SHORT_CIRCUIT
+        assert st.last_alert_count == prev_alerts + 1
+        assert st.physics.short_flash > 0.8
+        app20.app.flush_notice(n_short)
+
+        // 全 10 プリセット（0..9）を順番に読み込み、電位リフター 100% で描画しても安全に完走
+        for pid in 0..app20.presets.PRESET_COUNT.to_u64() {
+            let np = app20.app.load_preset(mut st, pid.to_u32())
+            assert np.emit
+            assert np.code == 1
+            app20.app.flush_notice(np)
+            app20.app.set_view_flags(mut st, 100, 1, 1, 0)
+            let drew = app20.app.frame(mut st, 0.01667, 1)
+            assert drew == 1
+        }
+    }
+}
+
+// シェーダー文字列内のすべての "pow(" が "pow(max(0.0," で保護されていることを検証する
+priv fn assert_shader_safe(src: str) {
+    assert src.starts_with("#version 300 es")
+    assert src.contains("precision highp float;")
+
+    let n = src.len()
+    let pos: u64 = 0
+    while pos < n {
+        let found = src.find_from("pow(", pos) catch { NotFound => n }
+        if found >= n {
+            break
+        }
+        // "pow(" の直後が "max(0.0," であることを厳格確認（負数 pow を完全禁止）
+        let check_end = if found + 12 <= n { found + 12 } else { n }
+        let slice = src[found..check_end]
+        assert slice == "pow(max(0.0,"
+        pos = found + 4
+    }
+}
+
+// 5. 全シェーダー文字列の #version 300 es および無防備な負数 pow 不在チェック
+test "all glsl shaders start with version 300 es and guard every pow call" {
+    assert_shader_safe(app20.shaders.VS_POST)
+    assert_shader_safe(app20.shaders.FS_ENV_LUT)
+    assert_shader_safe(app20.shaders.FS_WOOD_TEX)
+    assert_shader_safe(app20.shaders.FS_BAKE_DESK)
+    assert_shader_safe(app20.shaders.FS_STUDIO_BG)
+    assert_shader_safe(app20.shaders.VS_SHADOW)
+    assert_shader_safe(app20.shaders.FS_SHADOW)
+    assert_shader_safe(app20.shaders.VS_PBR)
+    assert_shader_safe(app20.shaders.FS_PBR)
+    assert_shader_safe(app20.shaders.VS_OVERLAY)
+    assert_shader_safe(app20.shaders.FS_OVERLAY)
+    assert_shader_safe(app20.shaders.FS_BLOOM_DOWN)
+    assert_shader_safe(app20.shaders.FS_BLOOM_UP)
+    assert_shader_safe(app20.shaders.FS_SSAO)
+    assert_shader_safe(app20.shaders.FS_COMPOSITE)
+
+    // 必須数値安全機構および Phase 7・Phase 8・Perf-2 描画基盤の存在確認
+    assert app20.shaders.FS_ENV_LUT.contains("winRect")
+    assert app20.shaders.FS_BAKE_DESK.contains("uBakeMode")
+    assert app20.shaders.FS_PBR.contains("floatBitsToUint")
+    assert app20.shaders.FS_PBR.contains("dFdx")
+    assert app20.shaders.FS_PBR.contains("uCastTex")
+    assert app20.shaders.FS_PBR.contains("uDeskAlb")
+    assert app20.shaders.FS_PBR.contains("uDeskNrm")
+    assert app20.shaders.FS_PBR.contains("uDialSlot")
+    assert app20.shaders.FS_PBR.contains("isDeskOuter")
+    assert app20.shaders.FS_PBR.contains("evalStudioDiffFast")
+    assert app20.shaders.FS_PBR.contains("penumbra")
+    assert app20.shaders.FS_PBR.contains("avgBlk")
+    assert app20.shaders.VS_SHADOW.contains("uInstData")
+    assert app20.shaders.VS_PBR.contains("uInstData")
+    assert app20.shaders.VS_OVERLAY.contains("uOrbInst")
+    assert app20.shaders.VS_OVERLAY.contains("uOvInst")
+    assert app20.shaders.VS_OVERLAY.contains("uSlopeParams")
+    assert app20.shaders.FS_OVERLAY.contains("uSlopeColor")
+    assert app20.shaders.FS_OVERLAY.contains("uQual")
+    assert app20.shaders.FS_BLOOM_DOWN.contains("packHdr")
+    assert app20.shaders.FS_SSAO.contains("uTexDepth")
+    assert app20.shaders.FS_COMPOSITE.contains("pbrNeutralToneMapping")
+    assert app20.shaders.FS_COMPOSITE.contains("uTexDepth")
+    assert app20.shaders.FS_COMPOSITE.contains("uTexSsao")
+    assert app20.shaders.FS_COMPOSITE.contains("uSsaoSize")
+    assert app20.shaders.FS_COMPOSITE.contains("uSsaoStrength")
+    assert app20.shaders.FS_COMPOSITE.contains("linDepth")
+    assert app20.shaders.FS_COMPOSITE.contains("const float f = 60.0;")
+    assert app20.shaders.FS_COMPOSITE.contains("mbAo")
+}
+
+// 6. 導線セグメントの厳密な X 境界（針状突起の再発防止）および全 10 プリセットの常設電圧計無干渉検証
+test "wire segment stays strictly within unit bounds and voltmeter avoids overlap across all presets" {
+    let wire = app20.scene_meshes.build_unit_wire_seg()
+    let vf = app20.math_geo.VERTEX_FLOATS
+    let vcount = wire.verts.len() / vf
+    assert vcount > 0
+    for vi in 0..vcount {
+        let o = vi * vf
+        let x = wire.verts[o]
+        assert x >= -0.501 && x <= 0.501
+    }
+
+    // 全 10 プリセットで常設電圧計 V が全ノード・全部品・導線・四隅 L 字金具と干渉しないこと
+    for pid in 0..app20.presets.PRESET_COUNT.to_u64() {
+        let c = app20.presets.load_preset(pid.to_u32())
+        let pos = app20.renderer.voltmeter_pos_for(c)
+        let clearance = app20.renderer.voltmeter_clearance(c, pos.0, pos.1)
+        assert clearance >= 0.0
+    }
+}
+
+// 7. 全 10 プリセットの完全直交配線・部品正立姿勢・文字盤非遮蔽・モバイル縦画面全幅収容の回帰検証
+test "all presets are strictly orthogonal meter dial is unobstructed and mobile fits board width" {
+    // 7a. 全 10 プリセットの全ブランチで部品姿勢が厳密直交（0 / ±PI/2 / PI）かつ全線分が縦横軸平行
+    for pid in 0..app20.presets.PRESET_COUNT.to_u64() {
+        let c = app20.presets.load_preset(pid.to_u32())
+        let m64 = c.branch_count.to_u64()
+        for bi in 0..m64 {
+            let rt = app20.presets.branch_route(c, bi.to_u32())
+            assert rt.pt_count >= 2 && rt.pt_count <= 4
+            assert rt.part_seg + 1 < rt.pt_count
+            // 部品姿勢角が水平/垂直（sin(2*yaw) == 0）であること
+            assert std.f32.abs(std.f32.sin(rt.part_yaw * 2.0)) < 1.0e-4
+            // 方向ベクトルが (±1,0) または (0,±1) であること
+            let axis_ok = (std.f32.abs(rt.dir_x) > 0.99 && std.f32.abs(rt.dir_z) < 1.0e-4)
+                || (std.f32.abs(rt.dir_z) > 0.99 && std.f32.abs(rt.dir_x) < 1.0e-4)
+            assert axis_ok
+            // ポリラインの全区間が完全水平または完全垂直であること
+            let segs = (rt.pt_count - 1).to_u64()
+            for si in 0..segs {
+                let sdx = std.f32.abs(rt.px[si + 1] - rt.px[si])
+                let sdz = std.f32.abs(rt.pz[si + 1] - rt.pz[si])
+                assert sdx < 1.0e-3 || sdz < 1.0e-3
+            }
+        }
+    }
+
+    // 7b. 計器 3 種 (A/V/G) の中央文字盤窓 (r < 0.135) でベゼル上蓋等の非文字盤頂点が文字盤より前面に突出していないこと
+    let inv_face = app20.math_geo.invert_4x4(app20.scene_meshes.meter_face_xform())
+    let vf = app20.math_geo.VERTEX_FLOATS
+    for kind in 0..3 {
+        let meter = app20.scene_meshes.build_meter_housing(kind.to_u32())
+        let vc = meter.verts.len() / vf
+        let dial_min_y: f32 = 1.0e9
+        let dial_cnt: u32 = 0
+        for vi in 0..vc {
+            let o = vi * vf
+            if std.f32.abs(meter.verts[o + 13] - app20.math_geo.MAT_DIAL) < 0.05 {
+                let lp = app20.math_geo.transform_point(
+                    inv_face,
+                    app20.math_geo.v3(meter.verts[o], meter.verts[o + 1], meter.verts[o + 2]),
+                )
+                if lp.y < dial_min_y { dial_min_y = lp.y }
+                dial_cnt += 1
+            }
+        }
+        assert dial_cnt >= 36
+        assert dial_min_y > 0.004
+
+        for vi in 0..vc {
+            let o = vi * vf
+            if std.f32.abs(meter.verts[o + 13] - app20.math_geo.MAT_DIAL) >= 0.05 {
+                let lp = app20.math_geo.transform_point(
+                    inv_face,
+                    app20.math_geo.v3(meter.verts[o], meter.verts[o + 1], meter.verts[o + 2]),
+                )
+                let r_center = std.f32.sqrt(lp.x * lp.x + lp.z * lp.z)
+                // 上部・中央の目盛＆A/V/G 文字盤窓 (r_center < 0.132 かつ lp.z < 0.025) で文字盤前面を遮蔽する頂点が 0 個であること
+                if r_center < 0.132 && lp.z < 0.025 {
+                    assert lp.y < dial_min_y - 0.001
+                }
+            }
+        }
+    }
+
+    // 7c. モバイル縦画面 (390x844) で大型ボード (4.80x3.20) の四隅が左右切れず NDC [-0.98, +0.98] に収まること
+    let phys = app20.physics.physics_new(true)
+    let mob_aspect: f32 = 390.0 / 844.0
+    let mob_vp = app20.physics.camera_vp(phys, mob_aspect)
+    let corners_x: [f32; 4] = [-2.40, 2.40, -2.40, 2.40]
+    let corners_z: [f32; 4] = [-1.60, -1.60, 1.60, 1.60]
+    for ci in 0..4 {
+        let ndc = project_to_ndc(mob_vp, app20.math_geo.v3(corners_x[ci], 0.0, corners_z[ci]))
+        assert ndc.0 >= -0.98 && ndc.0 <= 0.98
+        assert ndc.1 >= -0.98 && ndc.1 <= 0.98
+    }
+}
+
+// 8. Phase 10: 投影アンカー・副作用なし pick_at・ホバー＆3D ガイド＆赤点滅エラー描画検証
+test "screen anchors pick_at hover guide and error highlight render cleanly" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(202610, 1)
+        bake_all_stages(mut st)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+
+        // 8a. P0 リフター 0% 時の投影アンカー検証
+        let a0 = app20.app.read_screen_anchors_array(st)
+        let buf0 = a0.0
+        let len0 = a0.1
+        assert len0 == 9 + 4 * 3 + 4 * 3
+        assert buf0[0] == 4.0
+        assert buf0[1] == 4.0
+        assert buf0[2] < 0.01
+        assert buf0[3] == 0.0
+        // 常設電圧計 V が画面内に可視投影されること
+        assert buf0[8] == 1.0
+        assert buf0[6] > 0.05 && buf0[6] < 0.95
+        assert buf0[7] > 0.05 && buf0[7] < 0.95
+
+        // 全ノード (0..4) と全ブランチ (0..4) が画面内に可視投影されること
+        for ni in 0..4 {
+            let o: u64 = 9 + ni * 3
+            assert buf0[o + 2] == 1.0
+            assert buf0[o] > 0.05 && buf0[o] < 0.95
+            assert buf0[o + 1] > 0.05 && buf0[o + 1] < 0.95
+        }
+        for bi in 0..4 {
+            let o: u64 = 9 + 12 + bi * 3
+            assert buf0[o + 2] == 1.0
+            assert buf0[o] > 0.05 && buf0[o] < 0.95
+            assert buf0[o + 1] > 0.05 && buf0[o + 1] < 0.95
+        }
+
+        // 8b. pick_at が状態変更せず（スイッチ閉・選択不変のまま）正規化座標下の ui_id を返すこと
+        let prev_sel = st.selected_id
+        let prev_sw = st.circuit.branches[1].closed
+        // ナイフスイッチ B1 の中央座標を pick_at してもスイッチが切り替わらない
+        let b1_o: u64 = 9 + 12 + 3
+        let hit_b1 = app20.app.pick_at(st, buf0[b1_o], buf0[b1_o + 1])
+        assert hit_b1 == 1
+        assert st.circuit.branches[1].closed == prev_sw
+        assert st.selected_id == prev_sel
+
+        // 抵抗 B2 とノード N0 の pick_at
+        let b2_o: u64 = 9 + 12 + 6
+        assert app20.app.pick_at(st, buf0[b2_o], buf0[b2_o + 1]) == 2
+        assert app20.app.pick_at(st, buf0[9], buf0[10]) == 100
+        // ボード外余白は -1
+        assert app20.app.pick_at(st, 0.01, 0.01) == -1
+
+        // 8c. ホバー・ガイド設定と描画完走・プリセット切替時ホバーリセット
+        app20.app.set_guide(mut st, 4, 0, 1)
+        app20.app.set_hover(mut st, 102)
+        assert st.guide_mode == 1
+        assert st.guide_branch_mask == 4
+        assert st.hovered_node == 2
+        assert st.hovered_branch == -1
+        assert app20.app.is_busy(st) == 1
+        let drew_gh = app20.app.frame(mut st, 0.01667, 1)
+        assert drew_gh == 1
+
+        // P1 読込でホバーが -1 にリセットされ、リフター 100% でノギスアンカーが有効化・高電位ノードが上側へ移動
+        let _ = app20.app.load_preset(mut st, app20.presets.PRESET_SERIES_2)
+        assert st.hovered_branch == -1
+        assert st.hovered_node == -1
+        let a_flat = app20.app.read_screen_anchors_array(st)
+        let n1_ny_flat = a_flat.0[9 + 1 * 3 + 1]
+
+        app20.app.set_view_flags(mut st, 100, 1, 1, 0)
+        app20.app.set_guide(mut st, 0, 8, 2)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+        let a_lift = app20.app.read_screen_anchors_array(st)
+        assert a_lift.0[2] > 0.95
+        assert a_lift.0[3] == 1.0
+        assert a_lift.0[4] > 0.05 && a_lift.0[4] < 0.95
+        assert a_lift.0[5] > 0.05 && a_lift.0[5] < 0.95
+        // 高電位ノード N1 (6V) の画面 Y がリフター上昇で上側（小さい ny）へ追従
+        assert a_lift.0[9 + 1 * 3 + 1] < n1_ny_flat - 0.04
+
+        // 8d. 短絡エラー状態での赤点滅オーバーレイ描画完走
+        let _ = app20.app.load_preset(mut st, app20.presets.PRESET_BASIC_LOOP)
+        let _ = app20.app.set_branch(mut st, 2, app20.circuit.KIND_WIRE, 0.0, 0.0, 1)
+        assert st.solution.status == app20.circuit.STATUS_SHORT_CIRCUIT
+        assert st.solution.error_kind == app20.circuit.ERR_ZERO_OHM_SHORT
+        assert st.solution.error_branch_mask == 15
+        let drew_err = app20.app.frame(mut st, 0.01667, 1)
+        assert drew_err == 1
+    }
+}
+
+// 9. Perf-1: 2 段階ビジー判定（activity_level）とアンカー世代カウンタ（get_anchor_version）の厳密分離
+test "activity_level separates ambient animation from interaction and anchor_version stays stable while idle" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(202611, 0)
+        bake_all_stages(mut st)
+
+        // 初回直後は操作・初期収束待ちのため activity_level == 2（is_busy == 1）
+        assert app20.app.activity_level(st) == 2
+        assert app20.app.is_busy(st) == 1
+
+        // 電流粒子 ON (flow_mode=1) のまま物理収束まで進めると activity_level == 1 へ遷移
+        for _ in 0..240 {
+            let _ = app20.app.frame(mut st, 0.01667, 1)
+        }
+        assert app20.app.activity_level(st) == 1
+        assert app20.app.is_busy(st) == 1
+
+        // 電流粒子のみが動いている静止中は anchor_version が一切変化しないこと
+        let v_idle = app20.app.get_anchor_version(st)
+        for _ in 0..10 {
+            let _ = app20.app.frame(mut st, 0.01667, 1)
+        }
+        assert app20.app.get_anchor_version(st) == v_idle
+
+        // 光粒 OFF (flow_mode=0) にして収束させると完全静止（activity_level == 0, is_busy == 0）
+        app20.app.set_view_flags(mut st, 0, 0, 0, 0)
+        for _ in 0..10 {
+            let _ = app20.app.frame(mut st, 0.01667, 1)
+        }
+        assert app20.app.activity_level(st) == 0
+        assert app20.app.is_busy(st) == 0
+
+        // ガイドリングのみ ON にすると環境アニメ扱い（activity_level == 1）になること
+        app20.app.set_guide(mut st, 4, 0, 1)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+        assert app20.app.activity_level(st) == 1
+        assert app20.app.is_busy(st) == 1
+        app20.app.set_guide(mut st, 0, 0, 0)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+        assert app20.app.activity_level(st) == 0
+
+        // 各状態変化で anchor_version が確実にインクリメントされること
+        let v0 = app20.app.get_anchor_version(st)
+        let _ = app20.app.handle_pointer(mut st, 2, 0.0, 0.0, 0.05, -0.02)
+        let v1 = app20.app.get_anchor_version(st)
+        assert v1 > v0
+        assert app20.app.activity_level(st) == 2
+
+        app20.app.apply_view_config(mut st, 960, 720, 960, 720, 2)
+        let v2 = app20.app.get_anchor_version(st)
+        assert v2 > v1
+
+        let _ = app20.app.set_branch(mut st, 2, app20.circuit.KIND_RESISTOR, 5.0, 0.0, 1)
+        let v3 = app20.app.get_anchor_version(st)
+        assert v3 > v2
+
+        let _ = app20.app.set_ground_node(mut st, 1)
+        let v4 = app20.app.get_anchor_version(st)
+        assert v4 > v3
+
+        let _ = app20.app.set_probes(mut st, 2, 0)
+        let v5 = app20.app.get_anchor_version(st)
+        assert v5 > v4
+
+        app20.app.set_selected(mut st, 102)
+        let v6 = app20.app.get_anchor_version(st)
+        assert v6 > v5
+
+        // リフター補間中は frame ごとに anchor_version が追従増加すること
+        app20.app.set_view_flags(mut st, 100, 1, 0, 0)
+        let v_before_lift = app20.app.get_anchor_version(st)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+        assert app20.app.get_anchor_version(st) > v_before_lift
+    }
+}
+
+// 10. Perf-1: 不要なシャドウ再描画の根絶（リフター・計器針では再描画せず、ナイフスイッチ開閉のみ再描画）
+test "shadow_dirty skips lift and meter needle motion but fires for knife switch motion" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(202612, 0)
+        bake_all_stages(mut st)
+
+        // 初期収束まで進める
+        for _ in 0..240 {
+            let _ = app20.app.frame(mut st, 0.01667, 1)
+        }
+        let sh_base = st.render.shadow_draws
+
+        // 10a. 電位リフター補間中 (0% -> 100%) はシャドウを一切再描画しないこと
+        app20.app.set_view_flags(mut st, 100, 1, 1, 0)
+        for _ in 0..45 {
+            let _ = app20.app.frame(mut st, 0.01667, 1)
+        }
+        assert st.physics.lift_cur > 0.85
+        assert st.render.shadow_draws == sh_base
+
+        // 10b. 抵抗値変更後の初回シャドウ更新 1 回のあと、計器バネ針収束アニメ中にシャドウ再描画が増えないこと
+        let _ = app20.app.set_branch(mut st, 2, app20.circuit.KIND_RESISTOR, 3.0, 0.0, 1)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+        let sh_after_res = st.render.shadow_draws
+        assert sh_after_res == sh_base + 1
+        for _ in 0..60 {
+            let _ = app20.app.frame(mut st, 0.01667, 1)
+        }
+        assert st.render.shadow_draws == sh_after_res
+
+        // 10c. ナイフスイッチを開閉するアニメ中はシャドウ再描画が複数回発火すること
+        let _ = app20.app.set_branch(mut st, 1, app20.circuit.KIND_WIRE, 0.0, 0.0, 0)
+        let sh_before_sw = st.render.shadow_draws
+        for _ in 0..15 {
+            let _ = app20.app.frame(mut st, 0.01667, 1)
+        }
+        assert st.render.shadow_draws > sh_before_sw + 2
+    }
+}
+
+// 11. Perf-1/2: テクスチャ解像度制御・半解像度 SSAO・FBO 統合・キャッシュ＆T0 軽減・1 メッシュ計器＆オーバーレイバッチ
+test "tex_quality half_res ssao layout cache t0 wire lod and overlay instancing work" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        // 11a. Desktop でも set_tex_quality(0) なら机テクスチャを 1024 でベイク、1 なら 2048 でベイク
+        let st_low = app20.app.app_new(202613, 0)
+        app20.app.set_tex_quality(mut st_low, 0)
+        bake_all_stages(mut st_low)
+        assert st_low.render.desk_tex_res_alloc == 1024
+        assert st_low.render.m_meter != 0
+        assert st_low.render.tex_dial != 0
+        assert st_low.render.tex_battery != 0
+
+        // 実行中に high_res=1 へ切り替えると机テクスチャが 2048 へ再ベイクされる
+        app20.app.set_tex_quality(mut st_low, 1)
+        assert st_low.render.desk_tex_res_alloc == 2048
+
+        // 11b. PC T2 では半解像度 SSAO FBO が確保され、T1/Mobile では解放されること
+        let _ = app20.app.frame(mut st_low, 0.01667, 1)
+        assert st_low.render.fbo_ssao != 0
+        assert st_low.render.last_ssao
+
+        // 同サイズ・同ティアの apply_view_config では FBO を再確保しない（ハンドル維持）
+        let prev_fbo = st_low.render.fbo_resolved
+        let prev_ssao = st_low.render.fbo_ssao
+        app20.app.apply_view_config(
+            mut st_low,
+            st_low.render.ren_w,
+            st_low.render.ren_h,
+            st_low.render.out_w,
+            st_low.render.out_h,
+            2,
+        )
+        assert st_low.render.fbo_resolved == prev_fbo
+        assert st_low.render.fbo_ssao == prev_ssao
+
+        // 11c. 同一回路での複数フレーム描画ではレイアウトキャッシュ再計算が増えないこと
+        let c0 = st_low.render.cache_recomputes
+        assert c0 >= 1
+        let lead_t2 = st_low.render.cache_lead_pos_cnt
+        assert lead_t2 >= 24
+        for _ in 0..8 {
+            let _ = app20.app.frame(mut st_low, 0.01667, 1)
+        }
+        assert st_low.render.cache_recomputes == c0
+
+        // プローブ移動でキャッシュが 1 回だけ再計算されること
+        let _ = app20.app.set_probes(mut st_low, 2, 0)
+        let _ = app20.app.frame(mut st_low, 0.01667, 1)
+        assert st_low.render.cache_recomputes == c0 + 1
+
+        // T0 切替で fbo_ssao が解放され、プローブリード線の曲線分割数が約半減すること
+        app20.app.set_quality_tier(mut st_low, 0)
+        let _ = app20.app.frame(mut st_low, 0.01667, 1)
+        assert st_low.render.fbo_ssao == 0
+        assert !st_low.render.last_ssao
+        assert st_low.render.cache_recomputes == c0 + 2
+        assert st_low.render.cache_lead_pos_cnt < lead_t2 * 2 / 3
+
+        // 11d. 並列回路＋リフター 100% でオーバーレイインスタンシングが有効に稼働すること
+        app20.app.set_quality_tier(mut st_low, 2)
+        let _ = app20.app.load_preset(mut st_low, app20.presets.PRESET_PARALLEL_3)
+        app20.app.set_view_flags(mut st_low, 100, 1, 1, 0)
+        for _ in 0..60 {
+            let _ = app20.app.frame(mut st_low, 0.01667, 1)
+        }
+        assert st_low.render.last_inst_draws > 0
+        assert st_low.render.last_inst_items >= st_low.render.last_inst_draws * 4
+    }
+}
+
+// 12. 二本指ピンチ 1:1 即時追従・モバイル縦デッドゾーン解消・近接維持・2 本指パン境界＆プリセット復帰
+test "pinch 1to1 zoom mobile bounds no deadzone and two-finger pan work" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        // 12a. PC (1280x900) で kind=5 scale=0.5 により実効距離が厳密 1/2 へ即時反映され、シャドウ再描画は増えないこと
+        let st_pc = app20.app.app_new(202701, 0)
+        bake_all_stages(mut st_pc)
+        app20.app.apply_view_config(mut st_pc, 1280, 900, 1280, 900, 2)
+        let _ = app20.app.frame(mut st_pc, 0.01667, 1)
+        let pc_aspect: f32 = 1280.0 / 900.0
+        let eff_pc0 = app20.physics.effective_cam_dist(st_pc.physics, pc_aspect)
+        let sh_pc0 = st_pc.render.shadow_draws
+        let av_pc0 = app20.app.get_anchor_version(st_pc)
+
+        let _ = app20.app.handle_pointer(mut st_pc, 5, 0.5, 0.0, 0.0, 0.0)
+        let eff_pc1 = app20.physics.effective_cam_dist(st_pc.physics, pc_aspect)
+        assert std.f32.abs(eff_pc1 - eff_pc0 * 0.5) < 1.0e-3
+        assert std.f32.abs(st_pc.physics.dist - st_pc.physics.target_dist) < 1.0e-5
+        assert app20.app.get_anchor_version(st_pc) > av_pc0
+        let _ = app20.app.frame(mut st_pc, 0.01667, 1)
+        assert st_pc.render.shadow_draws == sh_pc0
+
+        // 12b. スマホ縦 (390x844) でも kind=5 scale=0.5 により実効距離が厳密 1/2 になること
+        let st_mob = app20.app.app_new(202702, 0)
+        bake_all_stages(mut st_mob)
+        app20.app.apply_view_config(mut st_mob, 390, 844, 390, 844, 2)
+        let _ = app20.app.frame(mut st_mob, 0.01667, 1)
+        let mob_aspect: f32 = 390.0 / 844.0
+        let eff_mob0 = app20.physics.effective_cam_dist(st_mob.physics, mob_aspect)
+        let _ = app20.app.handle_pointer(mut st_mob, 5, 0.5, 0.0, 0.0, 0.0)
+        let eff_mob1 = app20.physics.effective_cam_dist(st_mob.physics, mob_aspect)
+        assert std.f32.abs(eff_mob1 - eff_mob0 * 0.5) < 1.0e-3
+
+        // 12c. スマホ縦 (390x844) で遠端上限までズームアウトした直後に scale=0.8 で 1 回目から即座に縮小すること（デッドゾーン不在）
+        for _ in 0..4 {
+            let _ = app20.app.handle_pointer(mut st_mob, 5, 2.5, 0.0, 0.0, 0.0)
+        }
+        let eff_far = app20.physics.effective_cam_dist(st_mob.physics, mob_aspect)
+        assert std.f32.abs(eff_far - 23.0) < 1.0e-3
+        let _ = app20.app.handle_pointer(mut st_mob, 5, 0.8, 0.0, 0.0, 0.0)
+        let eff_back = app20.physics.effective_cam_dist(st_mob.physics, mob_aspect)
+        assert eff_back < eff_far - 4.0
+        assert std.f32.abs(eff_back - eff_far * 0.8) < 1.0e-2
+
+        // 12d. スマホ縦 (390x844) で十分ズームインすると実効距離が DIST_MIN (2.40) まで到達し、step_physics 5 回でも戻されないこと
+        for _ in 0..6 {
+            let _ = app20.app.handle_pointer(mut st_mob, 5, 0.5, 0.0, 0.0, 0.0)
+        }
+        let eff_near = app20.physics.effective_cam_dist(st_mob.physics, mob_aspect)
+        assert std.f32.abs(eff_near - app20.physics.DIST_MIN) < 1.0e-3
+        // 他のカメラ成分が補間中でも近端内部距離 (< DIST_MIN) が丸め戻されないこと
+        st_mob.physics.target_yaw = st_mob.physics.yaw + 0.15
+        for _ in 0..5 {
+            app20.physics.step_physics(mut st_mob.physics, 0.01667, st_mob.circuit, st_mob.solution)
+        }
+        let eff_after_steps = app20.physics.effective_cam_dist(st_mob.physics, mob_aspect)
+        assert std.f32.abs(eff_after_steps - app20.physics.DIST_MIN) < 1.0e-3
+
+        // 12e. 横画面 (1280x900) へリサイズした際に clamp_cam_dist_for_aspect により有効境界へ整合クランプされること
+        app20.app.resize_view(mut st_mob, 1280, 900, 1280, 900)
+        assert st_mob.physics.dist >= app20.physics.DIST_MIN - 1.0e-4
+
+        // 12f. kind=5 で 2 本指パン (dx, dy) を渡すと tx, tz が移動し、過大なパンでも境界内にクランプされ、set_camera_preset で中央復帰すること
+        let st_pan = app20.app.app_new(202703, 0)
+        bake_all_stages(mut st_pan)
+        app20.app.apply_view_config(mut st_pan, 1280, 900, 1280, 900, 2)
+        let tx0 = st_pan.physics.tx
+        let tz0 = st_pan.physics.tz
+        let _ = app20.app.handle_pointer(mut st_pan, 5, 1.0, 0.0, 0.12, -0.08)
+        assert std.f32.abs(st_pan.physics.tx - tx0) > 0.10
+        assert std.f32.abs(st_pan.physics.tz - tz0) > 0.10
+        assert std.f32.abs(st_pan.physics.tx) <= app20.physics.PAN_MAX_X + 1.0e-5
+        assert std.f32.abs(st_pan.physics.tz) <= app20.physics.PAN_MAX_Z + 1.0e-5
+
+        // 過大なパンで境界クランプを確認（+X / -X / +Z / -Z 方向）
+        let _ = app20.app.handle_pointer(mut st_pan, 5, 1.0, 0.0, -5.0, 5.0)
+        assert st_pan.physics.tx <= app20.physics.PAN_MAX_X + 1.0e-5
+        assert st_pan.physics.tx >= -app20.physics.PAN_MAX_X - 1.0e-5
+        assert st_pan.physics.tz <= app20.physics.PAN_MAX_Z + 1.0e-5
+        assert st_pan.physics.tz >= -app20.physics.PAN_MAX_Z - 1.0e-5
+        assert std.f32.abs(st_pan.physics.tx) >= app20.physics.PAN_MAX_X - 1.0e-3
+            || std.f32.abs(st_pan.physics.tz) >= app20.physics.PAN_MAX_Z - 1.0e-3
+
+        // set_camera_preset で中央注視点へ復帰すること
+        app20.physics.set_camera_preset(mut st_pan.physics, 0)
+        for _ in 0..90 {
+            app20.physics.step_physics(mut st_pan.physics, 0.01667, st_pan.circuit, st_pan.solution)
+        }
+        assert std.f32.abs(st_pan.physics.tx - tx0) < 1.0e-2
+        assert std.f32.abs(st_pan.physics.tz - tz0) < 1.0e-2
+
+        // 12f-2. パン・ズーム後に通常の set_view_flags(..., 0) ではリセットされず、force_cam 付き set_view_flags(..., 10) で初期値へリセットされること
+        let d_init = st_pan.physics.target_dist
+        let _ = app20.app.handle_pointer(mut st_pan, 5, 0.65, 0.0, 0.14, -0.10)
+        let moved_tx = st_pan.physics.target_tx
+        let moved_tz = st_pan.physics.target_tz
+        let moved_dist = st_pan.physics.target_dist
+        assert std.f32.abs(moved_tx - tx0) > 0.10
+        assert std.f32.abs(moved_tz - tz0) > 0.10
+        assert std.f32.abs(moved_dist - d_init) > 1.0
+
+        // 通常の camera_preset=0 は既存同期扱いのためリセットしない
+        app20.app.set_view_flags(mut st_pan, 0, 0, 1, 0)
+        assert std.f32.abs(st_pan.physics.target_tx - moved_tx) < 1.0e-5
+        assert std.f32.abs(st_pan.physics.target_tz - moved_tz) < 1.0e-5
+        assert std.f32.abs(st_pan.physics.target_dist - moved_dist) < 1.0e-5
+
+        // camera_preset=10（force_cam 付き preset=0）で現在視点の初期注視点＆初期距離へ強制リセット
+        let av_before_reset = app20.app.get_anchor_version(st_pan)
+        app20.app.set_view_flags(mut st_pan, 0, 0, 1, 10)
+        assert app20.app.get_anchor_version(st_pan) > av_before_reset
+        assert std.f32.abs(st_pan.physics.target_tx - tx0) < 1.0e-5
+        assert std.f32.abs(st_pan.physics.target_tz - tz0) < 1.0e-5
+        assert std.f32.abs(st_pan.physics.target_dist - d_init) < 1.0e-5
+        for _ in 0..90 {
+            app20.physics.step_physics(mut st_pan.physics, 0.01667, st_pan.circuit, st_pan.solution)
+        }
+        assert std.f32.abs(st_pan.physics.tx - tx0) < 1.0e-2
+        assert std.f32.abs(st_pan.physics.tz - tz0) < 1.0e-2
+        assert std.f32.abs(st_pan.physics.dist - d_init) < 1.0e-2
+
+        // 12g. ホイールズーム (kind=4) がアスペクト比対応の乗算＋滑らか減衰で動作すること
+        let d_wheel0 = st_pan.physics.dist
+        let _ = app20.app.handle_pointer(mut st_pan, 4, 0.0, 0.0, 0.0, -1.0)
+        assert st_pan.physics.target_dist < d_wheel0
+        assert std.f32.abs(st_pan.physics.dist - d_wheel0) < 1.0e-5
+        for _ in 0..45 {
+            app20.physics.step_physics(mut st_pan.physics, 0.01667, st_pan.circuit, st_pan.solution)
+        }
+        assert std.f32.abs(st_pan.physics.dist - st_pan.physics.target_dist) < 1.0e-2
+    }
+}
+
+// テスト用: 回路トポロジを app_custom_load_snapshot と同一レイアウトのフラット f32 配列へシリアライズする
+priv fn serialize_circuit_snapshot(c: app20.circuit.Circuit) -> ([f32; 256], u64) {
+    let buf: [f32; 256] = [0.0; 256]
+    buf[0] = c.node_count.to_f32()
+    buf[1] = c.branch_count.to_f32()
+    buf[2] = c.ground_node.to_f32()
+    buf[3] = c.probe_pos.to_f32()
+    buf[4] = c.probe_neg.to_f32()
+    let cursor: u64 = 5
+    for ni in 0..c.node_count.to_u64() {
+        buf[cursor] = c.nodes[ni].x
+        buf[cursor + 1] = c.nodes[ni].z
+        cursor += 2
+    }
+    for bi in 0..c.branch_count.to_u64() {
+        let br = c.branches[bi]
+        buf[cursor] = br.node_a.to_f32()
+        buf[cursor + 1] = br.node_b.to_f32()
+        buf[cursor + 2] = br.kind.to_f32()
+        buf[cursor + 3] = br.value_a.to_f32()
+        buf[cursor + 4] = br.value_b.to_f32()
+        buf[cursor + 5] = if br.closed { 1.0 } else { 0.0 }
+        buf[cursor + 6] = if br.reversed { 1.0 } else { 0.0 }
+        buf[cursor + 7] = if br.editable { 1.0 } else { 0.0 }
+        buf[cursor + 8] = if br.has_switch { 1.0 } else { 0.0 }
+        cursor += 9
+    }
+    (buf, cursor)
+}
+
+// 13. 自由回路 1: 空盤面（mode = 0、ノード 0・ブランチ 0）の solve / step_physics / anchors / 描画安全性
+test "custom empty board solves steps anchors and renders safely without nan" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(202710, 0)
+        bake_all_stages(mut st)
+
+        let r = app20.app.begin_custom(mut st, 0)
+        assert r.0 == 0
+        assert r.1.emit
+        app20.app.flush_notice(r.1)
+        assert st.circuit.preset_id == app20.presets.PRESET_CUSTOM
+        assert st.circuit.node_count == 0
+        assert st.circuit.branch_count == 0
+        assert st.solution.status == app20.circuit.STATUS_OK
+        assert st.solution.error_kind == app20.circuit.ERR_NONE
+        assert st.solution.eq_resistance_ohm < 0.0
+        assert std.f64.abs(st.solution.total_supply_w) < 1.0e-12
+        assert std.f64.abs(st.solution.total_load_w) < 1.0e-12
+        assert std.f64.abs(st.solution.probe_dv) < 1.0e-12
+        assert app20.circuit.solution_all_finite(st.solution, 0, 0)
+
+        // 物理更新・リフター 100%・3D ガイドプレビュー付き描画がすべて安全に完走
+        app20.app.set_view_flags(mut st, 100, 1, 1, 0)
+        assert app20.app.set_build_preview(mut st, 1, 0, 7) == 1
+        assert app20.app.set_build_preview(mut st, 1, 0, 7) == 0
+        for _ in 0..10 {
+            app20.physics.step_physics(mut st.physics, 0.01667, st.circuit, st.solution)
+        }
+        let drew = app20.app.frame(mut st, 0.01667, 1)
+        assert drew == 1
+
+        // 投影アンカーがすべて有限値（NaN ゼロ）かつ長さ 9
+        let anc = app20.app.read_screen_anchors_array(st)
+        assert anc.1 == 9
+        assert anc.0[0] == 0.0
+        assert anc.0[1] == 0.0
+        assert anc.0[3] == 0.0
+        for i in 0..9 {
+            assert std.f32.is_finite(anc.0[i])
+        }
+
+        // 通常プリセットへ戻すと build_preview が自動リセットされる
+        let _ = app20.app.load_preset(mut st, app20.presets.PRESET_BASIC_LOOP)
+        assert !st.build_preview_active
+        assert st.build_start_ep == -1
+        assert st.build_hover_ep == -1
+    }
+}
+
+// 14. 自由回路 2: グリッド結線で「電池 6.0V + 抵抗 10Ω + 導線」を組むと I=0.60A, P=3.60W が厳密一致
+test "custom grid wiring builds 6V 10ohm closed loop with exact 0.60A and 3.60W" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(202711, 0)
+        bake_all_stages(mut st)
+
+        // mode=1 スターター: 左側 (0,0)-(0,2) に 6.0V 電池が配置済み
+        let r0 = app20.app.begin_custom(mut st, 1)
+        assert r0.0 == 1
+        assert st.circuit.node_count == 2
+        assert st.circuit.branch_count == 1
+
+        // 上辺導線 (0,0)->(2,0)、右辺抵抗 10Ω (2,0)->(2,2)、下辺導線 (2,2)->(0,2)
+        let r1 = app20.app.custom_add_branch_grid(mut st, 0, 0, 2, 0, app20.circuit.KIND_WIRE, 0.0, 0.0, 0)
+        assert r1.0 == 1
+        let r2 = app20.app.custom_add_branch_grid(mut st, 2, 0, 2, 2, app20.circuit.KIND_RESISTOR, 10.0, 0.0, 0)
+        assert r2.0 == 2
+        let r3 = app20.app.custom_add_branch_grid(mut st, 2, 2, 0, 2, app20.circuit.KIND_WIRE, 0.0, 0.0, 0)
+        assert r3.0 == 3
+
+        // 既存ノード再利用により 4 ノード・4 ブランチに収まっていること
+        assert st.circuit.node_count == 4
+        assert st.circuit.branch_count == 4
+        assert st.solution.status == app20.circuit.STATUS_OK
+        assert std.f64.abs(st.solution.branch_i[2] - 0.60) < 1.0e-9
+        assert std.f64.abs(st.solution.branch_v[2] - 6.00) < 1.0e-9
+        assert std.f64.abs(st.solution.branch_p[2] - 3.60) < 1.0e-9
+        assert std.f64.abs(st.solution.total_supply_w - 3.60) < 1.0e-9
+        assert std.f64.abs(st.solution.total_load_w - 3.60) < 1.0e-9
+        assert std.f64.abs(st.solution.eq_resistance_ohm - 10.0) < 1.0e-9
+
+        // 不正入力ガード（範囲外・同一グリッド）は -1 で無変更
+        let bad1 = app20.app.custom_add_branch_grid(mut st, 5, 0, 1, 0, app20.circuit.KIND_WIRE, 0.0, 0.0, 0)
+        assert bad1.0 == -1
+        let bad2 = app20.app.custom_add_branch_grid(mut st, 2, 1, 2, 1, app20.circuit.KIND_WIRE, 0.0, 0.0, 0)
+        assert bad2.0 == -1
+        assert st.circuit.branch_count == 4
+
+        let drew = app20.app.frame(mut st, 0.01667, 1)
+        assert drew == 1
+    }
+}
+
+// 15. 自由回路 3: 同一 2 グリッド間の多重並列追加で R_eq=5Ω, I_total=1.20A かつ branch_route 中点が重ならない
+test "custom parallel branches solve accurately and auto offset routes without overlap" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(202712, 0)
+        bake_all_stages(mut st)
+
+        let _ = app20.app.begin_custom(mut st, 1)
+        let _ = app20.app.custom_add_branch_grid(mut st, 0, 0, 2, 0, app20.circuit.KIND_WIRE, 0.0, 0.0, 0)
+        let b_r1 = app20.app.custom_add_branch_grid(mut st, 2, 0, 2, 2, app20.circuit.KIND_RESISTOR, 10.0, 0.0, 0)
+        let _ = app20.app.custom_add_branch_grid(mut st, 2, 2, 0, 2, app20.circuit.KIND_WIRE, 0.0, 0.0, 0)
+
+        // 同一 2 グリッド (2,0)-(2,2) 間に 2 本目の抵抗 10Ω を並列追加
+        let b_r2 = app20.app.custom_add_branch_grid(mut st, 2, 0, 2, 2, app20.circuit.KIND_RESISTOR, 10.0, 0.0, 0)
+        assert b_r1.0 == 2
+        assert b_r2.0 == 4
+        assert st.circuit.node_count == 4
+        assert st.circuit.branch_count == 5
+
+        let sol = st.solution
+        assert sol.status == app20.circuit.STATUS_OK
+        assert std.f64.abs(sol.eq_resistance_ohm - 5.0) < 1.0e-9
+        assert std.f64.abs(std.f64.abs(sol.branch_i[0]) - 1.20) < 1.0e-9
+        assert std.f64.abs(sol.branch_i[2] - 0.60) < 1.0e-9
+        assert std.f64.abs(sol.branch_i[4] - 0.60) < 1.0e-9
+        // KVL・エネルギー保存検証
+        assert std.f64.abs(sol.branch_v[2] - 6.0) < 1.0e-9
+        assert std.f64.abs(sol.branch_v[4] - 6.0) < 1.0e-9
+        assert std.f64.abs(sol.total_supply_w - 7.20) < 1.0e-8
+        assert std.f64.abs(sol.total_load_w - 7.20) < 1.0e-8
+        // KCL 検証（全ノードで流入出和 = 0）
+        let net: [f64; 16] = [0.0; 16]
+        for bi in 0..st.circuit.branch_count.to_u64() {
+            let br = st.circuit.branches[bi]
+            net[br.node_a.to_u64()] = net[br.node_a.to_u64()] - sol.branch_i[bi]
+            net[br.node_b.to_u64()] = net[br.node_b.to_u64()] + sol.branch_i[bi]
+        }
+        for ni in 0..st.circuit.node_count.to_u64() {
+            assert std.f64.abs(net[ni]) < 1.0e-9
+        }
+
+        // 2 本の並列抵抗の branch_route 中点 (part_x, part_z) が十分に離れており重ならないこと
+        let rt1 = app20.presets.branch_route(st.circuit, 2)
+        let rt2 = app20.presets.branch_route(st.circuit, 4)
+        let dx = rt1.part_x - rt2.part_x
+        let dz = rt1.part_z - rt2.part_z
+        let sep = std.f32.sqrt(dx * dx + dz * dz)
+        assert sep > 0.50
+
+        // リフター 100% 描画も安全完走
+        app20.app.set_view_flags(mut st, 100, 1, 1, 0)
+        assert app20.app.frame(mut st, 0.01667, 1) == 1
+    }
+}
+
+// 16. 自由回路 4: ブランチ削除で孤立ノード自動掃除＆ground/probe が常に有効インデックスに保たれる
+test "custom remove branch prunes orphan nodes and preserves valid ground and probes" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(202713, 0)
+        bake_all_stages(mut st)
+
+        // 空盤面から独立した 2 枝 (電池と離れた抵抗) を追加 -> 計 4 ノード・2 ブランチ
+        let _ = app20.app.begin_custom(mut st, 0)
+        let b0 = app20.app.custom_add_branch_grid(mut st, 0, 0, 0, 2, app20.circuit.KIND_VSOURCE, 6.0, 0.0, 0)
+        assert b0.0 == 0
+        let b1 = app20.app.custom_add_branch_grid(mut st, 3, 0, 4, 2, app20.circuit.KIND_RESISTOR, 10.0, 0.0, 0)
+        assert b1.0 == 1
+        assert st.circuit.node_count == 4
+        assert st.circuit.branch_count == 2
+
+        // プローブとアースをわざと削除される孤立枝側のノード (2, 3) へ設定
+        let _ = app20.app.set_ground_node(mut st, 2)
+        let _ = app20.app.set_probes(mut st, 3, 2)
+
+        // ブランチ 1 を削除 -> ノード 2, 3 が孤立して自動掃除され、2 ノード・1 ブランチへ縮退
+        let rem1 = app20.app.custom_remove_branch(mut st, 1)
+        assert rem1.0 == 1
+        assert st.circuit.node_count == 2
+        assert st.circuit.branch_count == 1
+        assert st.circuit.ground_node < st.circuit.node_count
+        assert st.circuit.probe_pos < st.circuit.node_count
+        assert st.circuit.probe_neg < st.circuit.node_count
+        assert st.solution.status == app20.circuit.STATUS_OK
+
+        // 最後のブランチ 0 も削除 -> 0 ノード・0 ブランチ、ground/probe = 0/0/0 で安全
+        let rem0 = app20.app.custom_remove_branch(mut st, 0)
+        assert rem0.0 == 0
+        assert st.circuit.node_count == 0
+        assert st.circuit.branch_count == 0
+        assert st.circuit.ground_node == 0
+        assert st.circuit.probe_pos == 0
+        assert st.circuit.probe_neg == 0
+        assert st.solution.status == app20.circuit.STATUS_OK
+
+        // 範囲外削除は -1
+        let bad = app20.app.custom_remove_branch(mut st, 0)
+        assert bad.0 == -1
+    }
+}
+
+// 17. 自由回路 5: プリセットコピー (mode=2) -> 改造 -> スナップショット復元でトポロジと計算結果が完全一致
+test "custom copy preset mutate and load snapshot restores exact topology and solution" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(202714, 0)
+        bake_all_stages(mut st)
+
+        // プリセット 1（直列 2 連）を読み込んで mode=2 で自由回路へコピー
+        let _ = app20.app.load_preset(mut st, app20.presets.PRESET_SERIES_2)
+        let r_copy = app20.app.begin_custom(mut st, 2)
+        assert r_copy.0 == 5
+        assert st.circuit.preset_id == app20.presets.PRESET_CUSTOM
+        for bi in 0..st.circuit.branch_count.to_u64() {
+            assert st.circuit.branches[bi].editable
+        }
+
+        // スナップショット保存
+        let snap = serialize_circuit_snapshot(st.circuit)
+        let orig_nodes = st.circuit.node_count
+        let orig_branches = st.circuit.branch_count
+        let orig_req = st.solution.eq_resistance_ohm
+        let orig_supply = st.solution.total_supply_w
+        let orig_i2 = st.solution.branch_i[2]
+
+        // 既存ノード同士に並列抵抗を追加して改造（node 2 - node 3 間へ 10Ω 追加）
+        let r_add = app20.app.custom_add_branch_nodes(mut st, 2, 3, app20.circuit.KIND_RESISTOR, 10.0, 0.0, 0)
+        assert r_add.0 == 5
+        assert st.circuit.branch_count == 6
+        assert std.f64.abs(st.solution.eq_resistance_ohm - 25.0) < 1.0e-9
+
+        // 不正スナップショット（長さ不足・範囲外ノード）は -1 を返し既存状態を無変更に保つ
+        let bad_buf: [f32; 4] = [2.0, 1.0, 0.0, 0.0]
+        let bad_res = app20.app.custom_load_snapshot_slice(mut st, bad_buf[0..4])
+        assert bad_res.0 == -1
+        assert st.circuit.branch_count == 6
+
+        // 正当スナップショット復元でトポロジ・物理計算結果が完全一致すること
+        let r_load = app20.app.custom_load_snapshot_slice(mut st, snap.0[0..snap.1])
+        assert r_load.0 == orig_branches.to_i32()
+        assert st.circuit.preset_id == app20.presets.PRESET_CUSTOM
+        assert st.circuit.node_count == orig_nodes
+        assert st.circuit.branch_count == orig_branches
+        assert std.f64.abs(st.solution.eq_resistance_ohm - orig_req) < 1.0e-9
+        assert std.f64.abs(st.solution.total_supply_w - orig_supply) < 1.0e-9
+        assert std.f64.abs(st.solution.branch_i[2] - orig_i2) < 1.0e-9
+    }
+}
+
+// 18. 自由回路 6: pick_board_grid が俯瞰・真上視点で盤面中央をグリッド ID 7 (gx=2, gz=1) に解決する
+test "pick_board_grid resolves board center to grid 7 in perspective and top views" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app20.app.app_new(202715, 1)
+        bake_all_stages(mut st)
+        app20.app.apply_view_config(mut st, 1280, 900, 1280, 900, 2)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+
+        // 俯瞰視点 (preset=0): 盤面中央 (0, 0, 0) の投影点および画面中央付近 -> gid = 7
+        let aspect: f32 = 1280.0 / 900.0
+        let vp0 = app20.physics.camera_vp(st.physics, aspect)
+        let p_mid0 = app20.physics.project_screen_anchor(vp0, app20.math_geo.v3(0.0, 0.0, 0.0))
+        assert p_mid0.2 >= 0.5
+        assert app20.app.pick_board_grid(st, p_mid0.0, p_mid0.1) == 7
+        assert app20.app.pick_board_grid(st, 0.5, 0.5) == 7
+
+        // 左上隅グリッド (gx=0, gz=0 -> gid=0) と右下隅グリッド (gx=4, gz=2 -> gid=14)
+        let g0 = app20.presets.grid_id_xz(0)
+        let p_g0 = app20.physics.project_screen_anchor(vp0, app20.math_geo.v3(g0.0, 0.0, g0.1))
+        assert app20.app.pick_board_grid(st, p_g0.0, p_g0.1) == 0
+        let g14 = app20.presets.grid_id_xz(14)
+        let p_g14 = app20.physics.project_screen_anchor(vp0, app20.math_geo.v3(g14.0, 0.0, g14.1))
+        assert app20.app.pick_board_grid(st, p_g14.0, p_g14.1) == 14
+
+        // ボード外余白は -1
+        assert app20.app.pick_board_grid(st, 0.01, 0.01) == -1
+
+        // 真上視点 (preset=2): 盤面中央 (0, 0, 0) および画面中央 -> gid = 7
+        app20.app.set_view_flags(mut st, 0, 0, 1, 2)
+        let _ = app20.app.frame(mut st, 0.01667, 1)
+        let vp2 = app20.physics.camera_vp(st.physics, aspect)
+        let p_mid2 = app20.physics.project_screen_anchor(vp2, app20.math_geo.v3(0.0, 0.0, 0.0))
+        assert p_mid2.2 >= 0.5
+        assert app20.app.pick_board_grid(st, p_mid2.0, p_mid2.1) == 7
+        assert app20.app.pick_board_grid(st, 0.5, 0.5) == 7
+    }
+}

@@ -1,0 +1,136 @@
+namespace app20.host
+
+// 共通ホスト基盤（site-src/_shared/blood3d-host/・FFI 契約 v1）の WebGL2 呼び出しを抽象化するサービス（全17メソッド）
+pub service Gl {
+    fn program(vs: [u8], fs: [u8]) -> u32
+    fn use_prog(prog: u32)
+    fn floats(prog: u32, name: [u8], data: [f32])
+    fn bind(unit: u32, tex: u32)
+    fn mesh(verts: [f32], indices: [u32]) -> u32
+    fn draw(mesh_id: u32, inst_count: u32)
+    fn draw_range(mesh_id: u32, first: u32, count: u32)
+    fn image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32
+    fn table(tex: u32, w: u32, h: u32, data: [f32]) -> u32
+    fn target(w: u32, h: u32, kind: u32, samples: u32) -> u32
+    fn bake_target(w: u32, h: u32, kind: u32) -> u32
+    fn bake_mips(target_id: u32)
+    fn free(kind: u32, id: u32)
+    fn into(target_id: u32, w: u32, h: u32, clear_flags: u32)
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32)
+    fn state(flags: u32)
+    fn full()
+}
+
+// 音響イベント・48kHz ステレオ PCM 転送を抽象化するサービス
+pub service AudioHost {
+    fn pcm(id: u32, samples: [f32])
+    fn sfx(id: u32, gain: f32, pan: f32, pitch: f32)
+    fn layer(id: u32, gain: f32)
+}
+
+// UI・状態通知を抽象化するサービス
+pub service UiHost {
+    fn status(code: u32, v0: i32, v1: i32, v2: i32)
+}
+
+// テスト用の無害な WebGL2 モックレイヤー
+pub layer Gl.Mock: Gl {
+    fn program(vs: [u8], fs: [u8]) -> u32 {
+        let _ = vs.len() + fs.len()
+        1
+    }
+    fn use_prog(prog: u32) {
+        let _ = prog
+    }
+    fn floats(prog: u32, name: [u8], data: [f32]) {
+        let _ = prog
+        let _ = name.len() + data.len()
+    }
+    fn bind(unit: u32, tex: u32) {
+        let _ = unit + tex
+    }
+    fn mesh(verts: [f32], indices: [u32]) -> u32 {
+        let _ = verts.len() + indices.len()
+        1
+    }
+    fn draw(mesh_id: u32, inst_count: u32) {
+        let _ = mesh_id + inst_count
+    }
+    fn draw_range(mesh_id: u32, first: u32, count: u32) {
+        let _ = mesh_id + first + count
+    }
+    fn image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32 {
+        let _ = tex + w + h + fmt
+        let _ = pixels.len()
+        1
+    }
+    fn table(tex: u32, w: u32, h: u32, data: [f32]) -> u32 {
+        let _ = tex + w + h
+        let _ = data.len()
+        1
+    }
+    fn target(w: u32, h: u32, kind: u32, samples: u32) -> u32 {
+        let _ = w + h + kind + samples
+        1
+    }
+    fn bake_target(w: u32, h: u32, kind: u32) -> u32 {
+        let _ = w + h + kind
+        1
+    }
+    fn bake_mips(target_id: u32) {
+        let _ = target_id
+    }
+    fn free(kind: u32, id: u32) {
+        let _ = kind + id
+    }
+    fn into(target_id: u32, w: u32, h: u32, clear_flags: u32) {
+        let _ = target_id + w + h + clear_flags
+    }
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32) {
+        let _ = src_target + dst_target + w + h + flags
+    }
+    fn state(flags: u32) {
+        let _ = flags
+    }
+    fn full() {}
+}
+
+// テスト用の無害な音響モックレイヤー
+pub layer AudioHost.Mock: AudioHost {
+    fn pcm(id: u32, samples: [f32]) {
+        let _ = id
+        let _ = samples.len()
+    }
+    fn sfx(id: u32, gain: f32, pan: f32, pitch: f32) {
+        let _ = id
+        let _ = gain + pan + pitch
+    }
+    fn layer(id: u32, gain: f32) {
+        let _ = id
+        let _ = gain
+    }
+}
+
+// テスト用の無害な UI 通知モックレイヤー
+pub layer UiHost.Mock: UiHost {
+    fn status(code: u32, v0: i32, v1: i32, v2: i32) {
+        let _ = code
+        let _ = v0 + v1 + v2
+    }
+}
+
+// モック接続の最小疎通確認ヘルパー
+pub fn ping_hosts() -> u32 needs { Gl, AudioHost, UiHost } {
+    Gl.state(1)
+    Gl.draw_range(1, 0, 6)
+    Gl.full()
+    AudioHost.sfx(0, 0.5, 0.0, 1.0)
+    UiHost.status(0, 1, 2, 3)
+    42
+}
+
+test "mock host services work" {
+    provide { Gl.Mock, AudioHost.Mock, UiHost.Mock } {
+        assert ping_hosts() == 42
+    }
+}
