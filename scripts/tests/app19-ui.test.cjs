@@ -306,6 +306,11 @@ function createUiHarness(opts = {}) {
       refillOmakaseQueuePure,
       buildQueuePure,
       CORNER_GRADE_CORE_PARTS,
+      KEY_MAP,
+      CODE_MAP,
+      resolvePhysicalKeyIdx,
+      isEditableFocusElement,
+      blurNonEditableFocus,
       normalizeWordStat,
       mergeStatsFromServer,
     };
@@ -1619,7 +1624,7 @@ test('フェーズ6 静的契約: 検索ショートカット・単語検索タ�
   assert.match(TEMPLATE_HTML, /function triggerWordSearchLoad/);
   assert.match(TEMPLATE_HTML, /ensureGradeLoaded\(id, !!forceRetry\)/);
   // 検索入力中に 3D タイプライターへキーが漏れない既存ガードを維持
-  assert.match(TEMPLATE_HTML, /anySheetOpen\(\) \|\| tag === 'INPUT'/);
+  assert.match(TEMPLATE_HTML, /anySheetOpen\(\) \|\| isEditableFocusElement\(document\.activeElement\)/);
 });
 
 test('コース表記刷新: ★1〜★6 定義・累計語数算出・目安ガイド／目安一覧の契約・旧表記の除去', () => {
@@ -2381,8 +2386,8 @@ test('フェーズ8 static contract: 認証必須ガード・共有端末モー�
     assert.match(html, /submitBtn\.setAttribute\('type', 'submit'\);/);
     assert.match(html, /removeSharedAutofillOffAttrs\(el\);\s*el\.removeAttribute\('readonly'\);/);
     assert.match(html, /if \(isSharedDevice\) \{\s*\/\/ 共有端末: 前の利用者の本人確認情報[\s\S]*?\} else \{\s*const initialAuthFormWrap = document\.getElementById\('sync-auth-form'\);\s*upgradeAuthFormForNormalDevice\(document, initialAuthFormWrap, syncNickEl, syncPinEl, btnAuthSubmit\);\s*if \(typeof applyAuthFormAttrs === 'function'\) applyAuthFormAttrs\(\);\s*\}/);
-    // 共有端末: 非<form> のため Enter は keydown、実行ボタンは click 直接リスナーで受ける
-    assert.match(html, /function handleSharedAuthKeydown\(e\) \{\s*if \(!e \|\| e\.key !== 'Enter'\) return;[\s\S]*?e\.preventDefault\(\);\s*markUserInput\(\);\s*submitAuth\(\);\s*\}/);
+    // 共有端末: 非<form> のため Enter は keydown（IME 変換確定 Enter は抑止）、実行ボタンは click 直接リスナーで受ける
+    assert.match(html, /function handleSharedAuthKeydown\(e\) \{\s*if \(!e\) return;\s*if \(e\.isComposing \|\| e\.keyCode === 229\) return;\s*if \(e\.key !== 'Enter'\) return;[\s\S]*?e\.preventDefault\(\);\s*markUserInput\(\);\s*submitAuth\(\);\s*\}/);
     assert.match(html, /btnAuthSubmit\.addEventListener\('click', handleSharedAuthSubmitClick\);/);
     assert.match(html, /btnAuthSubmit\.addEventListener\('click', handleSharedAuthSubmitClick\);[\s\S]*?preventSilentCredentialAccess\(\);/);
     assert.match(html, /function applySharedAutofillOffAttrs\(el\) \{/);
@@ -4076,9 +4081,9 @@ test('フェーズ12 static contract: 紙ズーム閲覧モード（視点6）�
     assert.match(html, /body\.is-paper-zoom #btn-paper-zoom-exit \{ display: inline-flex; \}/);
     assert.match(html, /body\.is-paper-zoom \.corner-bar \{/);
     assert.match(html, /body\.is-paper-zoom \.corner-bar-top \{/);
-    assert.match(html, /btnPaperZoomExit\?\.addEventListener\('click', \(\) => \{ markUserInput\(\); exitPaperZoom\(\); \}\);/);
+    assert.match(html, /btnPaperZoomExit\?\.addEventListener\('click', \(\) => \{ markUserInput\(\); exitPaperZoom\(\); blurNonEditableFocus\(\); \}\);/);
     assert.match(html, /function finishZoomDeskTap\(e, cancelled\) \{[\s\S]*?if \(!isPaperDragExceeded\(dx, dy, d\.pointerType\)\) exitPaperZoom\(\);/);
-    assert.match(html, /if \(e\.key === 'Escape' && !anySheetOpen\(\) && viewMode === VIEW_PAPER_ZOOM\) \{ exitPaperZoom\(\); return; \}/);
+    assert.match(html, /if \(isEsc && !anySheetOpen\(\) && viewMode === VIEW_PAPER_ZOOM\) \{ exitPaperZoom\(\); return; \}/);
     // 紙タップ判定：finishPaperDrag は resolvePaperSurfaceTap を使い enter_zoom で紙ズームへ
     const finishBody = /function finishPaperDrag\(e, cancelled\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(finishBody, 'finishPaperDrag 定義');
@@ -6883,15 +6888,16 @@ test('BS 長押し連続削除 static contract (template.html): 構文正当性�
   assert.match(TEMPLATE_HTML, /function finishSession\(\) \{\s*quiz\.finished = true;\s*if \(typeof stopBsRepeat === 'function'\) stopBsRepeat\(\);/);
   assert.match(TEMPLATE_HTML, /function closeAllSheets\(\) \{[\s\S]*?resetPeekTilt\(\);\s*if \(typeof stopBsRepeat === 'function'\) stopBsRepeat\(\);/);
 
-  // 物理キーボード keydown は repeat 時に Backspace のみ許可し、keyup でも Backspace 解放
+  // 物理キーボード keydown は repeat 時に Backspace のみ連続削除を許可しつつ他ゲーム対象キーは preventDefault、keyup でも resolvePhysicalKeyIdx 経由で Backspace 解放
   const keydownBody = /window\.addEventListener\('keydown', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(TEMPLATE_HTML);
   assert.ok(keydownBody, 'window keydown ハンドラ');
-  assert.match(keydownBody[1], /if \(e\.repeat\) \{\s*if \(e\.key !== 'Backspace'\) return;/);
-  assert.match(keydownBody[1], /anySheetOpen\(\) \|\| tag === 'INPUT' \|\| tag === 'TEXTAREA'/);
-  assert.match(keydownBody[1], /bsRepeat\.handlePhysicalKeydown\(e\)/);
+  assert.match(keydownBody[1], /const keyIdx = resolvePhysicalKeyIdx\(e\);/);
+  assert.match(keydownBody[1], /const isBackspace = keyIdx === KEY_BS_IDX;/);
+  assert.match(keydownBody[1], /if \(e\.repeat\) \{[\s\S]*?anySheetOpen\(\) \|\| isEditableFocusElement\(document\.activeElement\)[\s\S]*?if \(isBackspace\) \{[\s\S]*?bsRepeat\.handlePhysicalKeydown\(e\)[\s\S]*?if \(keyIdx !== undefined \|\| isTab\) \{\s*e\.preventDefault\(\);\s*\}/);
   const keyupBody = /window\.addEventListener\('keyup', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(TEMPLATE_HTML);
   assert.ok(keyupBody, 'window keyup ハンドラ');
-  assert.match(keyupBody[1], /if \(k === 'Backspace'\) \{\s*bsRepeat\.handlePhysicalBackspaceUp\(\);\s*return;\s*\}/);
+  assert.match(keyupBody[1], /const keyIdx = resolvePhysicalKeyIdx\(e\);/);
+  assert.match(keyupBody[1], /if \(keyIdx === KEY_BS_IDX\) \{\s*bsRepeat\.handlePhysicalBackspaceUp\(\);\s*return;\s*\}/);
 });
 
 test('3D キー長押しコンテキストメニュー抑止・右クリックガード・CSS・音声解禁非干渉の検証', () => {
@@ -7090,6 +7096,174 @@ test('全方位多端末対応（app20 準拠）契約: detectDeviceProfile・PC
   assert.match(appSrc, /pub fn app_set_tex_quality\(mut s: AppState, high_res: u32\)/);
   assert.match(appSrc, /s\.render\.tex_quality_override = tqo/);
   assert.match(wasmSrc, /@export\("app_set_tex_quality"\)/);
+});
+
+test('外付けキーボード・日本語 IME オン対応: resolvePhysicalKeyIdx 単体・フォーカス制御・BS リピート IME 互換', () => {
+  const { ui } = createUiHarness();
+  const { KEY_MAP, CODE_MAP, resolvePhysicalKeyIdx, isEditableFocusElement, blurNonEditableFocus } = ui;
+
+  // 1. 通常英字（小文字・大文字）・スペース・ハイフン・Backspace・Enter
+  for (const ch of 'abcdefghijklmnopqrstuvwxyz') {
+    assert.equal(resolvePhysicalKeyIdx({ key: ch, code: 'Key' + ch.toUpperCase() }), KEY_MAP[ch], `通常小文字 ${ch}`);
+    assert.equal(resolvePhysicalKeyIdx({ key: ch.toUpperCase(), code: 'Key' + ch.toUpperCase() }), KEY_MAP[ch], `通常大文字 ${ch.toUpperCase()}`);
+  }
+  assert.equal(resolvePhysicalKeyIdx({ key: ' ', code: 'Space' }), 27);
+  assert.equal(resolvePhysicalKeyIdx({ key: '-', code: 'Minus' }), 27);
+  assert.equal(resolvePhysicalKeyIdx({ key: 'Backspace', code: 'Backspace' }), KEY_MAP.Backspace);
+  assert.equal(resolvePhysicalKeyIdx({ key: 'Enter', code: 'Enter' }), KEY_MAP.Enter);
+  assert.equal(resolvePhysicalKeyIdx({ key: 'Enter', code: 'NumpadEnter' }), KEY_MAP.Enter);
+
+  // 2. 英数入力配列の尊重: e.key が KEY_MAP に一致する場合は e.code より e.key を優先（Dvorak/AZERTY 等）
+  assert.equal(resolvePhysicalKeyIdx({ key: 'q', code: 'KeyA' }), KEY_MAP.q);
+  assert.equal(resolvePhysicalKeyIdx({ key: '-', code: 'Slash' }), KEY_MAP['-']);
+
+  // 3. 日本語 IME オン模擬（e.key === 'Process', isComposing: true / 全角英数 / かな）→ e.code フォールバック
+  for (const ch of 'abcdefghijklmnopqrstuvwxyz') {
+    const code = 'Key' + ch.toUpperCase();
+    assert.equal(CODE_MAP[code], KEY_MAP[ch], `CODE_MAP.${code}`);
+    assert.equal(
+      resolvePhysicalKeyIdx({ key: 'Process', isComposing: true, code }),
+      KEY_MAP[ch],
+      `IME Process + ${code}`,
+    );
+  }
+  assert.equal(resolvePhysicalKeyIdx({ key: 'あ', isComposing: true, code: 'KeyA' }), KEY_MAP.a);
+  assert.equal(resolvePhysicalKeyIdx({ key: 'Ａ', isComposing: false, code: 'KeyA' }), KEY_MAP.a);
+  assert.equal(resolvePhysicalKeyIdx({ key: 'Process', isComposing: true, code: 'Space' }), KEY_MAP[' ']);
+  assert.equal(resolvePhysicalKeyIdx({ key: 'Process', isComposing: true, code: 'Minus' }), KEY_MAP[' ']);
+  assert.equal(resolvePhysicalKeyIdx({ key: 'Process', isComposing: true, code: 'Backspace' }), KEY_MAP.Backspace);
+  assert.equal(resolvePhysicalKeyIdx({ key: 'Process', isComposing: true, code: 'Enter' }), KEY_MAP.Enter);
+  assert.equal(resolvePhysicalKeyIdx({ key: 'Process', isComposing: true, code: 'NumpadEnter' }), KEY_MAP.Enter);
+
+  // 4. 非対象キー・不正値は undefined
+  for (const ev of [
+    null,
+    undefined,
+    {},
+    { key: 'Shift', code: 'ShiftLeft' },
+    { key: 'ArrowLeft', code: 'ArrowLeft' },
+    { key: 'Tab', code: 'Tab' },
+    { key: 'Escape', code: 'Escape' },
+    { key: 'F5', code: 'F5' },
+    { key: 'Process', isComposing: true, code: 'ArrowUp' },
+    { key: 'toString', code: 'constructor' },
+  ]) {
+    assert.equal(resolvePhysicalKeyIdx(ev), undefined);
+  }
+
+  // 5. テキスト入力要素判定と blurNonEditableFocus
+  assert.equal(isEditableFocusElement(null), false);
+  assert.equal(isEditableFocusElement({ tagName: 'INPUT' }), true);
+  assert.equal(isEditableFocusElement({ tagName: 'TEXTAREA' }), true);
+  assert.equal(isEditableFocusElement({ tagName: 'SELECT' }), true);
+  assert.equal(isEditableFocusElement({ tagName: 'DIV', isContentEditable: true }), true);
+  assert.equal(isEditableFocusElement({ tagName: 'BUTTON' }), false);
+
+  let blurCalls = 0;
+  const fakeBody = { tagName: 'BODY', blur() { blurCalls++; } };
+  const fakeDocRoot = { tagName: 'HTML', blur() { blurCalls++; } };
+  const fakeBtn = { tagName: 'BUTTON', blur() { blurCalls++; } };
+  const fakeInput = { tagName: 'INPUT', blur() { blurCalls++; } };
+  assert.equal(blurNonEditableFocus({ body: fakeBody, documentElement: fakeDocRoot, activeElement: fakeBtn }), true);
+  assert.equal(blurCalls, 1, 'BUTTON は blur() される');
+  assert.equal(blurNonEditableFocus({ body: fakeBody, documentElement: fakeDocRoot, activeElement: fakeInput }), false);
+  assert.equal(blurCalls, 1, 'INPUT は blur() されない');
+  assert.equal(blurNonEditableFocus({ body: fakeBody, documentElement: fakeDocRoot, activeElement: fakeBody }), false);
+  assert.equal(blurCalls, 1, 'body 自身は blur() されない');
+
+  // 6. BS リピートコントローラも IME オン時（Process + Backspace）で動作する
+  const bs = createBsRepeatHarness('XYZ');
+  const first = bs.ctrl.handlePhysicalKeydown({ key: 'Process', code: 'Backspace', isComposing: true, repeat: false });
+  assert.equal(first.fired, true);
+  assert.equal(first.preventDefault, true);
+  assert.equal(bs.getBuffer(), 'XY');
+  bs.advanceTime(80);
+  const rep = bs.ctrl.handlePhysicalKeydown({ key: 'Process', code: 'Backspace', isComposing: true, repeat: true });
+  assert.equal(rep.fired, true);
+  assert.equal(rep.preventDefault, true);
+  assert.equal(bs.getBuffer(), 'X');
+  bs.ctrl.handlePhysicalBackspaceUp();
+  assert.equal(bs.isHeld(), false);
+});
+
+test('外付けキーボード契約: keydown/keyup の resolvePhysicalKeyIdx・repeat 誤発火防止・練習開始/ボタン blur 配線', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    const keydownBody = /window\.addEventListener\('keydown', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(html);
+    assert.ok(keydownBody, 'window keydown ハンドラ');
+    assert.match(keydownBody[1], /if \(e\.metaKey \|\| e\.ctrlKey \|\| e\.altKey\) return;/);
+    assert.match(keydownBody[1], /const isTab = e\.key === 'Tab' \|\| e\.code === 'Tab';/);
+    assert.match(keydownBody[1], /const isEsc = e\.key === 'Escape' \|\| e\.code === 'Escape';/);
+    assert.match(keydownBody[1], /const keyIdx = resolvePhysicalKeyIdx\(e\);/);
+    assert.match(keydownBody[1], /if \(e\.repeat\) \{[\s\S]*?if \(anySheetOpen\(\) \|\| isEditableFocusElement\(document\.activeElement\)\) return;[\s\S]*?if \(isBackspace\) \{[\s\S]*?bsRepeat\.handlePhysicalKeydown\(e\)[\s\S]*?\}[\s\S]*?if \(keyIdx !== undefined \|\| isTab\) \{\s*e\.preventDefault\(\);\s*\}\s*return;\s*\}/);
+    assert.match(keydownBody[1], /if \(isEsc && anySheetOpen\(\)\) \{ closeAllSheets\(\); return; \}/);
+    assert.match(keydownBody[1], /if \(isEsc && !anySheetOpen\(\) && viewMode === VIEW_PAPER_ZOOM\) \{ exitPaperZoom\(\); return; \}/);
+    assert.match(keydownBody[1], /if \(anySheetOpen\(\) \|\| isEditableFocusElement\(document\.activeElement\)\) return;/);
+    assert.match(keydownBody[1], /if \(keyIdx !== undefined && wasmExports && appHandle\) \{[\s\S]*?e\.preventDefault\(\);[\s\S]*?wasmExports\.app_key_held\(appHandle, keyIdx, 1\)/);
+
+    const keyupBody = /window\.addEventListener\('keyup', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(html);
+    assert.ok(keyupBody, 'window keyup ハンドラ');
+    assert.match(keyupBody[1], /const keyIdx = resolvePhysicalKeyIdx\(e\);/);
+    assert.match(keyupBody[1], /if \(keyIdx === KEY_BS_IDX\) \{\s*bsRepeat\.handlePhysicalBackspaceUp\(\);\s*return;\s*\}/);
+    assert.match(keyupBody[1], /if \(keyIdx !== undefined && wasmExports\?\.app_key_held && appHandle\) \{\s*wasmExports\.app_key_held\(appHandle, keyIdx, 0\);\s*\}/);
+
+    // 練習開始時（is-practicing 付与 3 箇所）および練習中ツールバーボタン実行後の blur 配線
+    const practicingBlurMatches = html.match(/document\.body\.classList\.add\('is-practicing'\);\s*blurNonEditableFocus\(\);/g) || [];
+    assert.equal(practicingBlurMatches.length, 3, 'is-practicing 付与箇所すべてに blurNonEditableFocus() が配線されていること');
+    assert.match(html, /btnHint\.addEventListener\('click', \(\) => \{ markUserInput\(\); revealHintChar\(\); blurNonEditableFocus\(\); \}\);/);
+    assert.match(html, /btnFullscreenPlay\?\.addEventListener\('click', \(\) => \{ toggleFullscreen\(\); blurNonEditableFocus\(\); \}\);/);
+    assert.match(html, /btnExitPlay\?\.addEventListener\('click', \(\) => \{ markUserInput\(\); stopPractice\(\); blurNonEditableFocus\(\); \}\);/);
+    assert.match(html, /btnSimplePlay\?\.addEventListener\('click', \(\) => \{\s*markUserInput\(\);\s*setSimpleMode\(!simpleMode, true\);\s*blurNonEditableFocus\(\);\s*\}\);/);
+    assert.match(html, /btnBgmStop\?\.addEventListener\('click', \(\) => \{\s*markUserInput\(\);\s*stopGymnopedie\(\);\s*blurNonEditableFocus\(\);\s*\}\);/);
+  }
+});
+
+test('共有端末認証欄 handleSharedAuthKeydown: IME 変換確定 Enter（isComposing / keyCode=229）を無視し通常 Enter のみ送信', () => {
+  const fnSrc = extractFunctionSource(BUILT_HTML, 'function handleSharedAuthKeydown(e)');
+  let submitCalls = 0;
+  let markCalls = 0;
+  const btnAuthSubmit = { disabled: false };
+  const sandbox = {
+    btnAuthSubmit,
+    markUserInput() { markCalls++; },
+    submitAuth() { submitCalls++; },
+  };
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(fnSrc + '\nglobalThis.__fn = handleSharedAuthKeydown;', ctx);
+  const fn = ctx.__fn;
+
+  // 1. isComposing: true の Enter は無視（preventDefault も呼ばない）
+  let prev1 = 0;
+  fn({ key: 'Enter', isComposing: true, keyCode: 13, preventDefault() { prev1++; } });
+  assert.equal(submitCalls, 0);
+  assert.equal(markCalls, 0);
+  assert.equal(prev1, 0);
+
+  // 2. keyCode === 229（Safari 等の IME 確定直後）の Enter も無視
+  let prev2 = 0;
+  fn({ key: 'Enter', isComposing: false, keyCode: 229, preventDefault() { prev2++; } });
+  assert.equal(submitCalls, 0);
+  assert.equal(markCalls, 0);
+  assert.equal(prev2, 0);
+
+  // 3. Process + keyCode=229 も無視
+  let prev3 = 0;
+  fn({ key: 'Process', isComposing: true, keyCode: 229, preventDefault() { prev3++; } });
+  assert.equal(submitCalls, 0);
+  assert.equal(prev3, 0);
+
+  // 4. 通常の Enter（isComposing: false, keyCode: 13）は送信される
+  let prev4 = 0;
+  fn({ key: 'Enter', isComposing: false, keyCode: 13, preventDefault() { prev4++; } });
+  assert.equal(prev4, 1);
+  assert.equal(markCalls, 1);
+  assert.equal(submitCalls, 1);
+
+  // 5. 送信ボタン disabled 中は通常 Enter でも送信しない
+  btnAuthSubmit.disabled = true;
+  let prev5 = 0;
+  fn({ key: 'Enter', isComposing: false, keyCode: 13, preventDefault() { prev5++; } });
+  assert.equal(prev5, 0);
+  assert.equal(submitCalls, 1);
 });
 
 

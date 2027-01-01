@@ -11415,6 +11415,60 @@
     const st = state || {};
     return !st.isPracticing && st.viewMode !== VIEW_PAPER_ZOOM && !st.anySheetOpen;
   }
+
+  // 完全3段29キー配列＋PC物理キーボードのハイフン互換（'-' はスペースキー27へ写像し全ハイフン語と完全互換）
+  const KEY_MAP = {
+    'q':0,'w':1,'e':2,'r':3,'t':4,'y':5,'u':6,'i':7,'o':8,'p':9,
+    'a':10,'s':11,'d':12,'f':13,'g':14,'h':15,'j':16,'k':17,'l':18,'Backspace':19,
+    'z':20,'x':21,'c':22,'v':23,'b':24,'n':25,'m':26,' ':27,'-':27,'Enter':28,
+  };
+  // 日本語 IME オン時（e.key === 'Process' / isComposing / 全角・かな等）の物理キーコードフォールバック表
+  const CODE_MAP = {
+    KeyQ: KEY_MAP.q, KeyW: KEY_MAP.w, KeyE: KEY_MAP.e, KeyR: KEY_MAP.r, KeyT: KEY_MAP.t,
+    KeyY: KEY_MAP.y, KeyU: KEY_MAP.u, KeyI: KEY_MAP.i, KeyO: KEY_MAP.o, KeyP: KEY_MAP.p,
+    KeyA: KEY_MAP.a, KeyS: KEY_MAP.s, KeyD: KEY_MAP.d, KeyF: KEY_MAP.f, KeyG: KEY_MAP.g,
+    KeyH: KEY_MAP.h, KeyJ: KEY_MAP.j, KeyK: KEY_MAP.k, KeyL: KEY_MAP.l, Backspace: KEY_MAP.Backspace,
+    KeyZ: KEY_MAP.z, KeyX: KEY_MAP.x, KeyC: KEY_MAP.c, KeyV: KEY_MAP.v, KeyB: KEY_MAP.b,
+    KeyN: KEY_MAP.n, KeyM: KEY_MAP.m, Space: KEY_MAP[' '], Minus: KEY_MAP[' '],
+    Enter: KEY_MAP.Enter, NumpadEnter: KEY_MAP.Enter,
+  };
+
+  // 物理キーボードイベントから 3D キー番号（0〜28）を解決する。
+  // 1) まず e.key（1 文字なら小文字化）で KEY_MAP を照合（US / JIS / Dvorak 等の英数配列を尊重）
+  // 2) 一致しない場合（日本語 IME オン時の Process / 全角英数・かな等）に限り e.code で CODE_MAP を照合
+  function resolvePhysicalKeyIdx(e) {
+    if (!e) return undefined;
+    const rawKey = typeof e.key === 'string' ? e.key : '';
+    const k = rawKey.length === 1 ? rawKey.toLowerCase() : rawKey;
+    if (k && Object.prototype.hasOwnProperty.call(KEY_MAP, k)) {
+      return KEY_MAP[k];
+    }
+    const code = typeof e.code === 'string' ? e.code : '';
+    if (code && Object.prototype.hasOwnProperty.call(CODE_MAP, code)) {
+      return CODE_MAP[code];
+    }
+    return undefined;
+  }
+
+  // フォーム入力要素（<input> / <textarea> / <select> / contentEditable）にフォーカス中かを判定
+  function isEditableFocusElement(el) {
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
+  }
+
+  // 練習開始時や練習中ボタン操作後に、テキスト入力要素以外へ残留したフォーカスを解除する
+  function blurNonEditableFocus(doc) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    const active = d && d.activeElement;
+    if (!active || active === d.body || active === d.documentElement) return false;
+    if (isEditableFocusElement(active)) return false;
+    if (typeof active.blur === 'function') {
+      try { active.blur(); } catch (_) {}
+      return true;
+    }
+    return false;
+  }
   // TESTABLE-APP19-UI-END
 
   // TESTABLE-APP19-BS-REPEAT-START
@@ -11576,9 +11630,10 @@
       if (!ev || ev.metaKey || ev.ctrlKey || ev.altKey) {
         return { handled: false, preventDefault: false, fired: false };
       }
+      const isBs = ev.key === 'Backspace' || ev.code === 'Backspace';
       if (ev.repeat) {
         // 他の文字キーの誤連打防止は維持し、Backspace のみ特例で許可する
-        if (ev.key !== 'Backspace') {
+        if (!isBs) {
           return { handled: true, preventDefault: false, fired: false };
         }
         if (!isWasmReady() || isBlocked() || getBufferLength() <= 0) {
@@ -11594,7 +11649,7 @@
         fireRepeatKey();
         return { handled: true, preventDefault: true, fired: true };
       }
-      if (ev.key !== 'Backspace') {
+      if (!isBs) {
         return { handled: false, preventDefault: false, fired: false };
       }
       if (!isWasmReady() || isBlocked()) {
@@ -12398,6 +12453,7 @@
     document.body.classList.remove('is-paper-zoom');
     isPracticing = true;
     document.body.classList.add('is-practicing');
+    blurNonEditableFocus();
     lastActivityAt = Date.now();
     scheduleSharedAutoLogoutTimer();
     startSession(opts, resetVisual);
@@ -14141,7 +14197,9 @@
   }
 
   function handleSharedAuthKeydown(e) {
-    if (!e || e.key !== 'Enter') return;
+    if (!e) return;
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key !== 'Enter') return;
     if (btnAuthSubmit && btnAuthSubmit.disabled) return;
     e.preventDefault();
     markUserInput();
@@ -17230,15 +17288,15 @@
   btnSharedSwitch?.addEventListener('click', () => { markUserInput(); performSharedSwitch(); });
   btnUserBadge?.addEventListener('click', () => { markUserInput(); openSettingsSheet({ focusAuth: true }); });
   btnSettings?.addEventListener('click', () => { markUserInput(); openSettingsSheet(); });
-  btnExitPlay?.addEventListener('click', () => { markUserInput(); stopPractice(); });
-  btnPaperZoomExit?.addEventListener('click', () => { markUserInput(); exitPaperZoom(); });
+  btnExitPlay?.addEventListener('click', () => { markUserInput(); stopPractice(); blurNonEditableFocus(); });
+  btnPaperZoomExit?.addEventListener('click', () => { markUserInput(); exitPaperZoom(); blurNonEditableFocus(); });
   btnCourseChip.addEventListener('click', () => { markUserInput(); openCourseSheet(); });
   btnCourse.addEventListener('click', () => { markUserInput(); openCourseSheet(); });
   btnKarte.addEventListener('click', () => { markUserInput(); openKarteSheet('summary'); });
   btnWordSearch?.addEventListener('click', () => { markUserInput(); openKarteSheet('search'); });
-  btnHint.addEventListener('click', () => { markUserInput(); revealHintChar(); });
+  btnHint.addEventListener('click', () => { markUserInput(); revealHintChar(); blurNonEditableFocus(); });
   btnFullscreen?.addEventListener('click', () => { toggleFullscreen(); });
-  btnFullscreenPlay?.addEventListener('click', () => { toggleFullscreen(); });
+  btnFullscreenPlay?.addEventListener('click', () => { toggleFullscreen(); blurNonEditableFocus(); });
   document.addEventListener('fullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(true); });
   document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(true); });
   const onOrientationReset = () => { gyroBridge.resetBase(); scheduleSyncSize(); };
@@ -18141,62 +18199,63 @@
     applyPaperViewTarget(target, false);
   }, { passive: false });
 
-  // 完全3段29キー配列＋PC物理キーボードのハイフン互換（'-' はスペースキー27へ写像し全ハイフン語と完全互換）
-  const KEY_MAP = {
-    'q':0,'w':1,'e':2,'r':3,'t':4,'y':5,'u':6,'i':7,'o':8,'p':9,
-    'a':10,'s':11,'d':12,'f':13,'g':14,'h':15,'j':16,'k':17,'l':18,'Backspace':19,
-    'z':20,'x':21,'c':22,'v':23,'b':24,'n':25,'m':26,' ':27,'-':27,'Enter':28
-  };
+  // 物理キーボード入力（KEY_MAP / CODE_MAP / resolvePhysicalKeyIdx は TESTABLE-APP19-UI 内に定義）
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const isTab = e.key === 'Tab' || e.code === 'Tab';
+    const isEsc = e.key === 'Escape' || e.code === 'Escape';
+    const keyIdx = resolvePhysicalKeyIdx(e);
+    const isBackspace = keyIdx === KEY_BS_IDX;
     if (e.repeat) {
-      if (e.key !== 'Backspace') return;
-      const tag = document.activeElement?.tagName;
-      if (anySheetOpen() || tag === 'INPUT' || tag === 'TEXTAREA') return;
-      const res = bsRepeat.handlePhysicalKeydown(e);
-      if (res.preventDefault) e.preventDefault();
-      if (res.fired) {
-        interacted = true;
-        ensureAudio();
+      if (anySheetOpen() || isEditableFocusElement(document.activeElement)) return;
+      if (isBackspace) {
+        const res = bsRepeat.handlePhysicalKeydown(e);
+        if (res.preventDefault) e.preventDefault();
+        if (res.fired) {
+          interacted = true;
+          ensureAudio();
+        }
+        return;
+      }
+      // ボタンフォーカス残留時の Enter / Space 長押し誤発火を防ぐため、ゲーム対象キーは repeat でも抑止
+      if (keyIdx !== undefined || isTab) {
+        e.preventDefault();
       }
       return;
     }
     markUserInput();
     wakeLoop(true);
-    if (e.key === 'Escape' && anySheetOpen()) { closeAllSheets(); return; }
+    if (isEsc && anySheetOpen()) { closeAllSheets(); return; }
     // フェーズ12：PC の Esc で紙ズーム閲覧モードから待機アングルへ戻る（シート非表示時のみ）
-    if (e.key === 'Escape' && !anySheetOpen() && viewMode === VIEW_PAPER_ZOOM) { exitPaperZoom(); return; }
-    const tag = document.activeElement?.tagName;
-    if (anySheetOpen() || tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (isEsc && !anySheetOpen() && viewMode === VIEW_PAPER_ZOOM) { exitPaperZoom(); return; }
+    if (anySheetOpen() || isEditableFocusElement(document.activeElement)) return;
     interacted = true;
     ensureAudio();
-    if (e.key === 'Tab') {
+    if (isTab) {
       e.preventDefault();
       revealHintChar();
       return;
     }
-    if (e.key === 'Backspace' && wasmExports && appHandle) {
+    if (isBackspace && wasmExports && appHandle) {
       const res = bsRepeat.handlePhysicalKeydown(e);
       if (res.preventDefault) e.preventDefault();
       return;
     }
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (k in KEY_MAP && wasmExports && appHandle) {
+    if (keyIdx !== undefined && wasmExports && appHandle) {
       e.preventDefault();
-      const idx = KEY_MAP[k];
-      if (typeof wasmExports.app_key_held === 'function') wasmExports.app_key_held(appHandle, idx, 1);
-      else wasmExports.app_key?.(appHandle, idx);
+      if (typeof wasmExports.app_key_held === 'function') wasmExports.app_key_held(appHandle, keyIdx, 1);
+      else wasmExports.app_key?.(appHandle, keyIdx);
     }
   });
   window.addEventListener('keyup', (e) => {
-    // シートが開いた直後の keyup も必ず WASM へ届けて 3D キーの押しっぱなし固着を防ぐ
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (k === 'Backspace') {
+    // シートが開いた直後の keyup や IME オン時の keyup も必ず WASM へ届けて 3D キーの押しっぱなし固着を防ぐ
+    const keyIdx = resolvePhysicalKeyIdx(e);
+    if (keyIdx === KEY_BS_IDX) {
       bsRepeat.handlePhysicalBackspaceUp();
       return;
     }
-    if (k in KEY_MAP && wasmExports?.app_key_held && appHandle) {
-      wasmExports.app_key_held(appHandle, KEY_MAP[k], 0);
+    if (keyIdx !== undefined && wasmExports?.app_key_held && appHandle) {
+      wasmExports.app_key_held(appHandle, keyIdx, 0);
     }
   });
 
@@ -18239,6 +18298,7 @@
   btnSimplePlay?.addEventListener('click', () => {
     markUserInput();
     setSimpleMode(!simpleMode, true);
+    blurNonEditableFocus();
   });
   btnCase?.addEventListener('click', () => {
     markUserInput();
@@ -18247,6 +18307,7 @@
   btnBgmStop?.addEventListener('click', () => {
     markUserInput();
     stopGymnopedie();
+    blurNonEditableFocus();
   });
   btnMute.addEventListener('click', () => {
     interacted = true;
@@ -18680,6 +18741,7 @@
             }
             isPracticing = true;
             document.body.classList.add('is-practicing');
+            blurNonEditableFocus();
             viewMode = VIEW_PLAY_ZOOM;
             wasmExports.app_set_view?.(appHandle, VIEW_PLAY_ZOOM);
             wasmExports.app_restore_paper_state?.(appHandle, typedBuffer.length, paperHistory.length, restoredTapeGrow);
@@ -18979,6 +19041,7 @@
         closeAllSheets();
         isPracticing = true;
         document.body.classList.add('is-practicing');
+        blurNonEditableFocus();
         quiz.mode = 'normal';
         quiz.queue = list;
         quiz.targetCount = list.length;
