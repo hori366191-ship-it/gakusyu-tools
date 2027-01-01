@@ -289,9 +289,14 @@ function createUiHarness(opts = {}) {
       mergeTwoWordStats,
       migrateStatsMap,
       migrateSessionSnapshot,
-      TIER_EXTRA_LABEL,
-      tierExtraBadgeHtml,
+      getWordPlacementsMeta,
+      gradesOfWordId,
+      posBadgeHtml,
+      gradeTierBadgesHtml,
+      resolveRestoredQueueItem,
       summarizeTierStats,
+      summarizeGradeStatsPure,
+      summarizeAllStatsPure,
       computePartPages,
       orderUnseenWave,
       orderFourPriorityBands,
@@ -363,7 +368,7 @@ test('静的契約・PWAマニフェスト・横画面ロック未使用の検�
   assert.ok(fs.existsSync(path.join(ROOT, 'site', 'app19', 'favicon.svg')));
 
   const dataManifest = JSON.parse(fs.readFileSync(DATA_MANIFEST_PATH, 'utf8'));
-  assert.equal(dataManifest.version, 2);
+  assert.equal(dataManifest.version, 3);
   assert.ok(dataManifest.total > 7000);
 
   // 3. 必須メタタグ・CSS・ボタン・ガード配線・横画面ロック禁止
@@ -1455,29 +1460,41 @@ function loadAllSourceWords() {
       if (Array.isArray(r)) {
         const en = String(r[4] || '');
         const acc = Array.isArray(r[6]) && r[6].length ? r[6].map((x) => String(x)) : (en ? [en] : []);
-        out.push({ id: String(r[0] || ''), grade: String(r[1] || grade), part: Number(r[2]) || 1, pos: String(r[3] || 'other'), en, ja: String(r[5] || ''), accepts: acc });
+        const tier = (r.length > 11 && String(r[11]) === 'extra') ? 'extra' : 'core';
+        out.push({ id: String(r[0] || ''), grade: String(r[1] || grade), part: Number(r[2]) || 1, pos: String(r[3] || 'other'), tier, en, ja: String(r[5] || ''), accepts: acc });
       } else if (r) {
         const en = String(r.en || '');
         const acc = Array.isArray(r.accepts) && r.accepts.length ? r.accepts.map((x) => String(x)) : (en ? [en] : []);
-        out.push({ id: String(r.id || ''), grade: String(r.grade || grade), part: Number(r.part) || 1, pos: String(r.pos || 'other'), en, ja: String(r.ja || ''), accepts: acc });
+        const tier = String(r.tier || '') === 'extra' ? 'extra' : 'core';
+        out.push({ id: String(r.id || ''), grade: String(r.grade || grade), part: Number(r.part) || 1, pos: String(r.pos || 'other'), tier, en, ja: String(r.ja || ''), accepts: acc });
       }
     }
   }
   return out;
 }
 
-test('フェーズ6 収録単語検索: still 優先順位・日本語検索・級/品詞フィルタ・上限80件', () => {
+test('フェーズ6 収録単語検索: still 優先順位・日本語検索・級/品詞フィルタ・上限80件・複数級共有集約', () => {
   const h = createUiHarness();
   const ui = h.ui;
   const words = loadAllSourceWords();
   assert.equal(ui.WORD_SEARCH_LIMIT, 80);
-  assert.equal(words.length, 7787);
+  // v3 複数級共有：ユニーク語数 7,787・延べ配置数 8,073
+  assert.equal(words.length, 8073);
+  assert.equal(new Set(words.map((w) => w.id)).size, 7787);
 
-  // 1. still 検索（大文字小文字・前後空白を無視）: 4級 P11（形容詞）と 3級 P11（副詞）が最上部に並ぶ
+  // 実データから still の 2 語（adj / adv）を動的に取得して検証
+  const stillAdjRow = words.find((w) => w.en === 'still' && w.pos === 'adj');
+  const stillAdvRow = words.find((w) => w.en === 'still' && w.pos === 'adv');
+  assert.ok(stillAdjRow && stillAdvRow, 'still の形容詞・副詞が実データに存在する');
+
+  // 1. still 検索（大文字小文字・前後空白を無視）: 4級（形容詞）と 3級（副詞）が最上部に並ぶ
   for (const q of ['still', 'STILL', '  Still  ']) {
     const r = ui.searchWordList(words, { query: q });
     assert.ok(r.total >= 2, 'still hits: ' + r.total);
-    assert.deepEqual(Array.from(r.items.slice(0, 2).map((w) => `${w.grade}:${w.part}:${w.pos}`)), ['4:11:adj', '3:11:adv']);
+    assert.deepEqual(
+      Array.from(r.items.slice(0, 2).map((w) => `${w.grade}:${w.part}:${w.pos}`)),
+      [`${stillAdjRow.grade}:${stillAdjRow.part}:adj`, `${stillAdvRow.grade}:${stillAdvRow.part}:adv`],
+    );
   }
   const still = ui.searchWordList(words, { query: 'still' }).items;
   assert.match(still[0].ja, /静か/);
@@ -1493,10 +1510,10 @@ test('フェーズ6 収録単語検索: still 優先順位・日本語検索・�
   assert.equal(jaPrefix.total, 2);
   assert.equal(jaPrefix.items[0].id, 'b'); // 前方一致(3級)が部分一致(5級)に勝つ
   assert.equal(jaPrefix.items[1].id, 'a');
-  // 実データ「まだ」検索: 3級 P11（still）が上位グループに含まれること
+  // 実データ「まだ」検索: 3級 still（副詞）が上位グループに含まれること
   const jaReal = ui.searchWordList(words, { query: 'まだ' });
   assert.ok(jaReal.total >= 1);
-  assert.ok(jaReal.items.slice(0, 3).some((w) => w.grade === '3' && w.part === 11 && w.en === 'still'));
+  assert.ok(jaReal.items.slice(0, 3).some((w) => w.grade === stillAdvRow.grade && w.part === stillAdvRow.part && w.en === 'still'));
 
   // 3. 英語クエリ優先順位: en完全一致 → accepts完全一致 → en前方一致 → en部分一致 → accepts部分一致
   const synth = [
@@ -1518,14 +1535,14 @@ test('フェーズ6 収録単語検索: still 優先順位・日本語検索・�
   assert.deepEqual(Array.from(gradeOrder.items, (w) => w.id), ['g5', 'g3p1', 'g3p2', 'pre1']);
 
   // 4. 級フィルタ・品詞フィルタ
-  const stillG3 = ui.searchWordList(words, { query: 'still', grade: '3' });
+  const stillG3 = ui.searchWordList(words, { query: 'still', grade: stillAdvRow.grade });
   assert.ok(stillG3.total >= 1);
-  assert.ok(stillG3.items.every((w) => w.grade === '3'));
-  assert.ok(stillG3.items.some((w) => w.part === 11));
+  assert.ok(stillG3.items.every((w) => w.grade === stillAdvRow.grade));
+  assert.ok(stillG3.items.some((w) => w.part === stillAdvRow.part));
   const stillAdj = ui.searchWordList(words, { query: 'still', pos: 'adj' });
   assert.ok(stillAdj.total >= 1);
   assert.ok(stillAdj.items.every((w) => w.pos === 'adj'));
-  assert.ok(stillAdj.items.some((w) => w.grade === '4' && w.part === 11));
+  assert.ok(stillAdj.items.some((w) => w.grade === stillAdjRow.grade && w.part === stillAdjRow.part));
   const stillNone = ui.searchWordList(words, { query: 'still', grade: '5', pos: 'adv' });
   assert.equal(stillNone.total, 0);
 
@@ -1630,14 +1647,14 @@ test('フェーズ6 静的契約: 検索ショートカット・単語検索タ�
 test('コース表記刷新: ★1〜★6 定義・累計語数算出・目安ガイド／目安一覧の契約・旧表記の除去', () => {
   const { ui } = createUiHarness();
 
-  // 1. GRADES 6段階の定義（内部 id は不変・表示は ★1〜★6）
+  // 1. GRADES 6段階の定義（内部 id は不変・表示は ★1〜★6・計画書 §4.5 確定文言）
   const EXPECTED_GRADES = [
     { id: '5', short: '★1', label: '★1', cumRange: '★1', guide: '英検5級合格〜網羅目安（中学入門）', shortGuide: '5級合格〜網羅' },
-    { id: '4', short: '★2', label: '★2', cumRange: '★1〜2', guide: '英検4級網羅 / 3級合格目安（中学基礎）', shortGuide: '4級網羅 / 3級合格' },
-    { id: '3', short: '★3', label: '★3', cumRange: '★1〜3', guide: '英検3級網羅 / 準2級の土台（中学卒業）', shortGuide: '3級網羅 / 準2級土台' },
-    { id: 'pre2', short: '★4', label: '★4', cumRange: '★1〜4', guide: '英検準2級合格〜網羅（高校標準）', shortGuide: '準2級合格〜網羅' },
-    { id: '2', short: '★5', label: '★5', cumRange: '★1〜5', guide: '英検2級合格〜網羅（高校卒業・入試）', shortGuide: '2級合格〜網羅' },
-    { id: 'pre1', short: '★6', label: '★6', cumRange: '★1〜6', guide: '英検準1級挑戦・網羅（難関大レベル）', shortGuide: '準1級挑戦・網羅' },
+    { id: '4', short: '★2', label: '★2', cumRange: '★1〜2', guide: '英検4級合格〜網羅目安（中学基礎）', shortGuide: '4級合格〜網羅' },
+    { id: '3', short: '★3', label: '★3', cumRange: '★1〜3', guide: '英検3級合格〜網羅目安（中学卒業・高校入試）', shortGuide: '3級合格〜網羅' },
+    { id: 'pre2', short: '★4', label: '★4', cumRange: '★1〜4', guide: '英検準2級合格〜網羅目安（高校標準）', shortGuide: '準2級合格〜網羅' },
+    { id: '2', short: '★5', label: '★5', cumRange: '★1〜5', guide: '英検2級合格〜網羅目安（高校卒業・共通テスト）', shortGuide: '2級合格〜網羅' },
+    { id: 'pre1', short: '★6', label: '★6', cumRange: '★1〜6', guide: '英検準1級挑戦・網羅目安（難関大レベル）', shortGuide: '準1級挑戦・網羅' },
   ];
   const gradesBlock = extractBetween(TEMPLATE_HTML, 'const GRADES = [', '];');
   for (const g of EXPECTED_GRADES) {
@@ -1650,22 +1667,21 @@ test('コース表記刷新: ★1〜★6 定義・累計語数算出・目安ガ
     assert.match(html, /function formatWordCount\(n\)/);
   }
 
-  // 2. 累計語数はマニフェストから GRADES 順に動的算出（単体・累計とも data と一致）
+  // 2. 累計語数はマニフェストの uniqueCumulative から動的算出（水増しなし・単体/基本/累計とも data と一致）
   const dataManifest = JSON.parse(fs.readFileSync(DATA_MANIFEST_PATH, 'utf8'));
   const metaMap = new Map(dataManifest.grades.map((g) => [g.grade, g]));
-  let expectedCum = 0;
+  const expectedUniqueCum = { '5': 700, '4': 1279, '3': 2244, 'pre2': 3138, '2': 4988, 'pre1': 7787 };
   for (const g of EXPECTED_GRADES) {
-    const total = Number(metaMap.get(g.id).total);
-    expectedCum += total;
+    const meta = metaMap.get(g.id);
+    const total = Number(meta.total);
+    const coreCount = Number(meta.coreCount);
     const stat = ui.getGradeWordStats(g.id, EXPECTED_GRADES, metaMap);
-    assert.equal(stat.count, total, `${g.short} 単体語数`);
-    assert.equal(stat.cumulative, expectedCum, `${g.short} 累計語数`);
-    assert.equal(ui.getGradeCumulativeCount(g.id, EXPECTED_GRADES, metaMap), expectedCum);
+    assert.equal(stat.count, total, `${g.short} 単体収録語数`);
+    assert.equal(stat.coreCount, coreCount, `${g.short} 基本語数`);
+    assert.equal(stat.cumulative, expectedUniqueCum[g.id], `${g.short} ユニーク累計語数`);
+    assert.equal(ui.getGradeCumulativeCount(g.id, EXPECTED_GRADES, metaMap), expectedUniqueCum[g.id]);
   }
-  // 例示どおりの数値（★1=675, ★2 累計=1,103）とカンマ区切り表示
-  assert.equal(ui.getGradeWordStats('5', EXPECTED_GRADES, metaMap).count, 675);
-  assert.equal(ui.getGradeWordStats('4', EXPECTED_GRADES, metaMap).cumulative, 1103);
-  assert.equal(ui.formatWordCount(1103), '1,103');
+  assert.equal(ui.formatWordCount(1279), '1,279');
   assert.equal(ui.formatWordCount(7787), '7,787');
   assert.equal(ui.formatWordCount(0), '0');
 
@@ -1715,10 +1731,13 @@ test('コース表記刷新: ★1〜★6 定義・累計語数算出・目安ガ
     // カルテのタブ見出しは「レベル別習熟度」（旧「級別習熟度」は残さない）
     assert.match(html, /data-ktab="summary">レベル別習熟度</);
     assert.doesNotMatch(html, /級別習熟度/, '旧「級別習熟度」表記が残っていないこと');
-    // 単語検索フィルター：レベル: ／ すべて ／ [★N Pn] タグは short 由来
+    // 単語検索フィルター：レベル: ／ すべて ／ 先頭品詞バッジ＋末尾レベル区分バッジ群
     assert.match(html, /<span class="seg-label">レベル:<\/span>/);
     assert.match(html, /\[\{ id: 'all', label: 'すべて' \}\]/);
-    assert.match(html, /gradeShortMap = new Map\(GRADES\.map\(\(g\) => \[g\.id, g\.short\]\)\)/);
+    assert.match(html, /posBadgeHtml\(w\.pos, w\.subpos\)[\s\S]*?gradeTierBadgesHtml\(w\)/);
+    // 1 行ガイドバーは基本・全・累計を動的表記
+    assert.match(html, /基本\$\{formatWordCount\(gs\.coreCount\)\}語・全\$\{formatWordCount\(gs\.count\)\}語/);
+    assert.match(html, /累計\$\{formatWordCount\(gs\.cumulative\)\}語/);
   }
 });
 
@@ -4451,80 +4470,95 @@ test('フェーズ13 tier 集計・パート範囲ページング（基本/発�
   assert.equal(pPre1[pPre1.length - 1].end, 142);
   for (let i = 1; i < pPre1.length; i++) assert.equal(pPre1[i].start, pPre1[i - 1].end + 1);
 
-  // 3. tierExtraBadgeHtml: 発展語のみバッジを返す
-  assert.equal(ui.tierExtraBadgeHtml('core'), '');
-  assert.equal(ui.tierExtraBadgeHtml(undefined), '');
-  assert.match(ui.tierExtraBadgeHtml('extra'), /発展・読めればOK/);
-  assert.equal(ui.TIER_EXTRA_LABEL, '発展・読めればOK');
+  // 3. 新バッジ関数: 先頭品詞バッジ（5 区分）＆末尾レベル区分バッジ群（昇順）
+  assert.equal(ui.posBadgeHtml('noun'), '<span class="pos-badge pos-badge-noun">名詞</span>');
+  assert.equal(ui.posBadgeHtml('verb'), '<span class="pos-badge pos-badge-verb">動詞</span>');
+  assert.equal(ui.posBadgeHtml('adj'), '<span class="pos-badge pos-badge-adj">形容詞</span>');
+  assert.equal(ui.posBadgeHtml('adv'), '<span class="pos-badge pos-badge-adv">副詞</span>');
+  assert.equal(ui.posBadgeHtml('other'), '<span class="pos-badge pos-badge-other">その他</span>');
+  assert.equal(ui.posBadgeHtml('prep'), '<span class="pos-badge pos-badge-other">その他</span>');
+  assert.equal(ui.posBadgeHtml(''), '');
+  assert.equal(
+    ui.gradeTierBadgesHtml([['4', 'core', 1], ['5', 'extra', 28]]),
+    '<span class="grade-tier-badges"><span class="gt-badge gt-badge-extra">★1発展</span><span class="gt-badge gt-badge-core">★2基本</span></span>',
+  );
+  assert.equal(
+    ui.gradeTierBadgesHtml([{ grade: '5', tier: 'core' }]),
+    '<span class="grade-tier-badges"><span class="gt-badge gt-badge-core">★1基本</span></span>',
+  );
+  assert.equal(ui.gradeTierBadgesHtml(null), '');
 });
 
-test('フェーズ13 発展 UI 契約: コース分離・コースラベル・プロンプト/完了レポート/検索/カルテの発展バッジ・紙ズーム重なり修正', () => {
+test('フェーズ13＋v3 バッジ UI 契約: 発展・読めればOK全廃・先頭品詞/末尾レベル区分統一・プレイ中非表示・セクション見出し維持', () => {
   const h = createUiHarness();
   const ui = h.ui;
 
-  // 1. コースラベル: 発展パート（coreParts 超）は「発展P15」、基本パートは従来どおり
-  assert.equal(ui.formatCornerCourseLabel({ grade: '5', mode: 'normal', part: 14 }), '★1 P14 ▾');
-  assert.equal(ui.formatCornerCourseLabel({ grade: '5', mode: 'normal', part: 15 }), '★1 発展P15 ▾');
+  // 1. コースラベル: v3 実測の coreParts 境界（★1=26, ★2=32, ★3=48, ★4=30, ★5=55, ★6=46）で基本／発展を切替
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.CORNER_GRADE_CORE_PARTS)), {
+    '5': 26, '4': 32, '3': 48, pre2: 30, '2': 55, pre1: 46,
+  });
+  assert.equal(ui.formatCornerCourseLabel({ grade: '5', mode: 'normal', part: 26 }), '★1 P26 ▾');
+  assert.equal(ui.formatCornerCourseLabel({ grade: '5', mode: 'normal', part: 27 }), '★1 発展P27 ▾');
   assert.equal(ui.formatCornerCourseLabel({ grade: '5', mode: 'normal', part: 0 }), '★1 おまかせ ▾');
-  assert.equal(ui.formatCornerCourseLabel({ grade: '4', mode: 'normal', part: 18 }), '★2 P18 ▾');
-  assert.equal(ui.formatCornerCourseLabel({ grade: '4', mode: 'normal', part: 19 }), '★2 発展P19 ▾');
-  assert.equal(ui.CORNER_GRADE_CORE_PARTS['5'], 14);
-  assert.equal(ui.CORNER_GRADE_CORE_PARTS['pre1'], 60);
-  // マニフェスト（metaMap）を渡した場合も同じ境界判定になる
-  const metaMap = new Map([['5', { grade: '5', parts: 34, coreParts: 14 }]]);
-  assert.equal(ui.formatCornerCourseLabel({ grade: '5', mode: 'normal', part: 15 }, metaMap), '★1 発展P15 ▾');
+  assert.equal(ui.formatCornerCourseLabel({ grade: '4', mode: 'normal', part: 32 }), '★2 P32 ▾');
+  assert.equal(ui.formatCornerCourseLabel({ grade: '4', mode: 'normal', part: 33 }), '★2 発展P33 ▾');
+  // マニフェスト（metaMap）を渡した場合も渡した coreParts 境界が優先される
+  const metaMap = new Map([['5', { grade: '5', parts: 36, coreParts: 26 }]]);
+  assert.equal(ui.formatCornerCourseLabel({ grade: '5', mode: 'normal', part: 27 }, metaMap), '★1 発展P27 ▾');
 
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    // 2. コース選択シート: おまかせ（基本 N語）・基本/発展セクション分離・実力テスト案内
+    // 2. 旧「発展・読めればOK」バッジ・スタンプ・チップが完全に撤去されていること
+    assert.doesNotMatch(html, /発展・読めればOK/, '旧「発展・読めればOK」表記が撤去されていること');
+    assert.doesNotMatch(html, /TIER_EXTRA_LABEL/, 'TIER_EXTRA_LABEL が撤去されていること');
+    assert.doesNotMatch(html, /tierExtraBadgeHtml/, 'tierExtraBadgeHtml が撤去されていること');
+    assert.doesNotMatch(html, /drawTierExtraStamp/, 'drawTierExtraStamp が撤去されていること');
+    assert.doesNotMatch(html, /chip-tier-extra/, 'chip-tier-extra が撤去されていること');
+    assert.doesNotMatch(html, /tier-chip-extra/, 'tier-chip-extra が撤去されていること');
+    assert.doesNotMatch(html, /tier-badge-extra/, 'tier-badge-extra が撤去されていること');
+
+    // 3. コース選択シート: 見出し「基本（書けるようにする）」「発展（読めればOK）」・次パート案内・品詞切替ピルを維持
     assert.match(html, /おまかせ（基本 \$\{meta\.coreCount\}語）/);
     assert.match(html, /書き取り必須語を自動で出題/);
     assert.doesNotMatch(html, /やさしい Part から段階出題/);
     assert.match(html, /基本（書けるようにする）/);
     assert.match(html, /発展（読めればOK）/);
+    assert.match(html, /発展（読めればOK・\$\{extraTotal\}語）/);
     assert.match(html, /part-section-head/);
     assert.match(html, /part-card\$\{isExtraPart \? ' is-extra' : ''\}/);
-    assert.match(html, /tier-chip-extra">読めればOK</);
     assert.match(html, /基本 \$\{meta\.coreCount\}語からランダム 20問・ヒントなし/);
     assert.match(html, /computePartPages\(meta\)/);
     assert.match(html, /pg\.extra \? ' is-extra' : ''/);
-
-    // 3. 練習中トップバー: 発展語出題中だけ「発展・読めればOK」タグを表示
-    assert.match(html, /id="chip-tier-extra"[^>]*>発展・読めればOK<\/span>/);
-    assert.match(html, /chipTierExtra\.style\.display = showTier \? '' : 'none';/);
     assert.match(html, /quiz\.part > coreParts\) \? ` 発展P\$\{quiz\.part\}` : ` P\$\{quiz\.part\}`/);
-
-    // 4. 出題中プロンプト: makePromptTapeItem が tier を保持し、ロール紙・簡易モード右余白にスタンプを描画
-    assert.match(html, /const tier = \(w && w\.tier === 'extra'\) \? 'extra' : 'core';\s*\n\s*return \{ text: w\.ja, kind: 'prompt', pos: badgePos, subpos: badgePos, lines: wrapped, wordCount, tier \};/);
-    assert.match(html, /function drawTierExtraStamp\(ctx, anchorX, centerY, alpha, fontPx, mode\)/);
-    assert.match(html, /TIER_EXTRA_LABEL = '発展・読めればOK'/);
-    assert.match(html, /if \(itemTier === 'extra'\) \{\s*\n\s*drawTierExtraStamp\(tapeCtx, rightEdge,/);
-    assert.match(html, /function drawSimplePromptColumn\(ctx, jaText, rawPos, wordCount, startX, rightEdge, y, alpha, tier\)/);
-    assert.match(html, /if \(tier === 'extra' && \(rightEdge - curX\) >= 136\)/);
-    assert.match(html, /activeTarget\.tier \|\| 'core'/);
-
-    // 5. 完了レポート＆印字履歴: tier を保持し、発展語にバッジ表示／次パート案内
-    assert.match(html, /tier: target\.tier === 'extra' \? 'extra' : 'core',/);
-    assert.match(html, /quiz\.wrongWords\.push\(\{ en: target\.en, ja: target\.ja, typed: answer, tier: target\.tier === 'extra' \? 'extra' : 'core' \}\);/);
-    assert.match(html, /<span class="weak-en">\$\{w\.en\}<\/span> — \$\{w\.ja\} \$\{tierExtraBadgeHtml\(w\.tier\)\}/);
-    assert.match(html, /\$\{h\.ja \? `（\$\{h\.ja\}）` : ''\}\$\{tierExtraBadgeHtml\(h\.tier\)\}/);
     assert.match(html, /`発展 Part \$\{nextPart\} へ（読めればOK）`/);
 
-    // 6. 単語検索・苦手タブ: 発展語カードにバッジ
-    assert.match(html, /<span class="search-ja">\$\{escapeHtmlAttr\(w\.ja\)\}<\/span>\$\{tierExtraBadgeHtml\(w\.tier\)\}<span class="weak-badge search-mastery/);
+    // 4. プレイ中プロンプト（ロール紙・簡易用紙）: 品詞バッジのみ維持しレベル区分スタンプを描画しない
+    assert.match(html, /function drawSimplePromptColumn\(ctx, jaText, rawPos, wordCount, startX, rightEdge, y, alpha, tier\)/);
+    assert.match(html, /activeTarget\.tier \|\| 'core'/);
 
-    // 7. 学習カルテ summary: 基本主指標＋発展補助表示、未ロード級の並列ロード再描画
+    // 5. 5 つのリスト画面すべてで左端＝品詞バッジ、末尾＝レベル区分バッジ群へ統一
+    // 5a. 完了レポート：誤答一覧
+    assert.match(html, /quiz\.wrongWords\.push\(\{\s*id: target\.id,\s*grade: target\.grade,\s*pos: target\.pos \|\| 'other',/);
+    assert.match(html, /\$\{posBadgeHtml\(w\.pos, w\.subpos\)\}<span class="weak-en">\$\{escapeHtmlAttr\(w\.en\)\}<\/span><span>— \$\{escapeHtmlAttr\(w\.ja\)\}<\/span>\$\{gradeTierBadgesHtml\(w\)\}/);
+    // 5b. 単語検索結果（先頭 [★N Pn] 撤去・左端品詞・末尾レベル区分）
+    assert.match(html, /<div class="weak-item search-item"><span class="weak-item-main">\$\{posBadgeHtml\(w\.pos, w\.subpos\)\}<span class="weak-en">\$\{escapeHtmlAttr\(disp\)\}<\/span><span class="search-ja">\$\{escapeHtmlAttr\(w\.ja\)\}<\/span><span class="weak-badge search-mastery \$\{ml\.cls\}">\$\{ml\.text\}<\/span>\$\{gradeTierBadgesHtml\(w\)\}<\/span>/);
+    // 5c. 印字履歴（wordId / grade / mainPos を追加保持し、Canvas 用 pos は維持）
+    assert.match(html, /wordId: target\.id,\s*grade: target\.grade,\s*mainPos: target\.pos \|\| 'other',/);
+    assert.match(html, /\$\{pBadge\}<span class="history-num">#\$\{typedRows\.length - i\}<\/span><span class="weak-en">\$\{escapeHtmlAttr\(formatTypedDisplay\(h\.text, lowercaseMode\)\)\}<\/span>/);
+
+    // 6. 学習カルテ summary: 基本主指標＋発展（読めればOK）補助表示、未ロード級の並列ロード再描画
     assert.match(html, /基本（書き取り）/);
     assert.match(html, /tier-main-label/);
-    assert.match(html, /tier-extra-line">発展/);
+    assert.match(html, /tier-extra-line">発展（読めればOK）/);
     assert.match(html, /const missingSummaryGrades = GRADES\.filter\(\(g\) => !isGradeLoaded\(g\.id\) && !GRADE_LOAD_ERRORS\.has\(g\.id\)\);/);
     assert.match(html, /Promise\.all\(missingSummaryGrades\.map\(\(g\) => ensureGradeLoaded\(g\.id\)\.catch\(\(\) => null\)\)\)/);
     assert.match(html, /function summarizeTierStats\(words, stats\)/);
-    assert.match(html, /out\.core = split\.core;\s*\n\s*out\.extra = split\.extra;/);
+    assert.match(html, /function summarizeGradeStatsPure\(grade, meta, loadedWords, stats, ctx\)/);
+    assert.match(html, /function summarizeAllStatsPure\(manifestInfo, stats, ctx\)/);
 
-    // 8. フェーズ12 エッジケース: 紙ズーム中は右上 .play-bar を隠して「戻る ×」との重なりを防ぐ
+    // 7. フェーズ12 エッジケース: 紙ズーム中は右上 .play-bar を隠して「戻る ×」との重なりを防ぐ
     assert.match(html, /body\.is-paper-zoom \.play-bar \{\s*\n\s*opacity: 0; pointer-events: none;\s*\n\s*\}/);
 
-    // 9. 品詞別（mode === 'pos'）基本／発展切替と 0 語ガードの静的契約
+    // 8. 品詞別（mode === 'pos'）基本／発展切替と 0 語ガードの静的契約
     assert.match(html, /var PREF_POS_TIERS = \['core', 'extra'\];/);
     assert.match(html, /const defaultPrefs = \{[\s\S]*?idleViewMode: 0,\s*\n\s*posTier: 'core',/);
     assert.match(html, /function defaultPrefs\(\) \{[\s\S]*?idleViewMode: 0,\s*\n\s*posTier: 'core',/);
@@ -6409,13 +6443,12 @@ test('待機時ボタン上下分離＆設定シート＆プレイ中バー整�
       /body:not\(\.is-practicing\):not\(\.is-paper-zoom\) \.bgm-pill\s*\{\s*top:\s*max\(44px,\s*calc\(env\(safe-area-inset-top\) \+ 42px\)\);\s*\}/,
     );
 
-    // 2. .play-bar は #btn-case-play を含まない 6 要素
+    // 2. .play-bar は #btn-case-play・#chip-tier-extra を含まない 5 要素
     const playMatch = html.match(/<div class="play-bar"[^>]*>([\s\S]*?)<\/div>/);
     assert.ok(playMatch, '.play-bar が存在する');
     const playIds = Array.from(playMatch[1].matchAll(/id="([^"]+)"/g), (m) => m[1]);
     assert.deepEqual(playIds, [
       'btn-course-chip',
-      'chip-tier-extra',
       'btn-hint',
       'btn-simple-play',
       'btn-fullscreen-play',
@@ -7265,6 +7298,206 @@ test('共有端末認証欄 handleSharedAuthKeydown: IME 変換確定 Enter（is
   assert.equal(prev5, 0);
   assert.equal(submitCalls, 1);
 });
+
+// ===== v3 複数級共有（実体統一）＋バッジ UI 刷新 回帰テスト =====
+
+test('v3 複数級共有: getWordPlacementsMeta / gradesOfWordId・進捗/苦手連動・おまかせ先取り習得', () => {
+  const { ui } = createUiHarness();
+  const manifest = JSON.parse(fs.readFileSync(DATA_MANIFEST_PATH, 'utf8'));
+  const words = loadAllSourceWords();
+  const ctx = {
+    sharedPlacements: manifest.sharedPlacements,
+    relocatedPlacements: manifest.relocatedPlacements,
+    placementsById: new Map(),
+  };
+
+  // 実データから ★1発展 → ★2基本 の共有語と、★4→★1 へ移設された単一語を取得
+  const sharedEntry = Object.entries(manifest.sharedPlacements).find(([, ps]) => ps[0][0] === '5' && ps[1][0] === '4');
+  assert.ok(sharedEntry, '★1発展→★2基本の共有語が存在する');
+  const [sharedId, sharedTuples] = sharedEntry;
+
+  const relocEntry = Object.entries(manifest.relocatedPlacements).find(([id, ps]) => id.startsWith('ep2:') && ps[0][0] === '5');
+  assert.ok(relocEntry, 'ep2: プレフィックスで★1へ移設された語が存在する');
+  const [relocId] = relocEntry;
+
+  // 1. 未ロード状態でも共有語・移設語の配置メタと所属級配列が 100% 正確
+  const spMeta = JSON.parse(JSON.stringify(ui.getWordPlacementsMeta(sharedId, ctx)));
+  assert.equal(spMeta.length, 2);
+  assert.equal(spMeta[0].grade, '5');
+  assert.equal(spMeta[0].tier, 'extra');
+  assert.equal(spMeta[1].grade, '4');
+  assert.equal(spMeta[1].tier, 'core');
+  assert.deepEqual(Array.from(ui.gradesOfWordId(sharedId, ctx)), ['5', '4']);
+  assert.deepEqual(Array.from(ui.gradesOfWordId(relocId, ctx)), ['5']);
+
+  // 2. 進捗の双方向連動: ★2 基本完了 → ★1 発展も自動完了扱い、★1 発展先取り習得 → ★2 基本も習得済み扱い
+  const g5Words = words.filter((w) => w.grade === '5');
+  const g4Words = words.filter((w) => w.grade === '4');
+  const g5Shared = g5Words.find((w) => w.id === sharedId);
+  const g4Shared = g4Words.find((w) => w.id === sharedId);
+  assert.ok(g5Shared && g5Shared.tier === 'extra', '共有語は★1では発展配置');
+  assert.ok(g4Shared && g4Shared.tier === 'core', '共有語は★2では基本配置');
+
+  // ★2 基本で習得完了（mastered）したら ★1 発展でも完了扱い
+  const statsMastered = { [sharedId]: { status: 'mastered', streak: 3, lastAt: 1000 } };
+  const g5Split = ui.summarizeTierStats(g5Words, statsMastered);
+  const g4Split = ui.summarizeTierStats(g4Words, statsMastered);
+  assert.equal(g5Split.extra.mastered, 1);
+  assert.equal(g4Split.core.mastered, 1);
+
+  // ★1 発展で先取り習得（learning, attempts: 1）したら ★2 基本のおまかせでも未出題帯ではなく学習中（復習）帯へ分類される
+  const statsPrelearned = { [sharedId]: { status: 'learning', attempts: 1, streak: 1, lastAt: 1000 } };
+  const g4Unseen = g4Words.filter((w) => w.id !== sharedId && w.tier === 'core').slice(0, 10);
+  const pool = [g4Shared, ...g4Unseen];
+  const bands = ui.orderFourPriorityBands(pool, statsPrelearned, { shuffle: (a) => a });
+  assert.equal(bands[bands.length - 1].id, sharedId, '先取り習得済み語が未出題帯ではなく学習中（復習）帯へ分類される');
+
+  // 3. 苦手状態（weak）の両級完全連動＆末尾 2 バッジ表示
+  const statsWeak = { [sharedId]: { status: 'weak', weakClear: 0, lastAt: 2000 } };
+  assert.equal(ui.summarizeTierStats(g5Words, statsWeak).extra.weak, 1);
+  assert.equal(ui.summarizeTierStats(g4Words, statsWeak).core.weak, 1);
+  assert.equal(
+    ui.gradeTierBadgesHtml(sharedId, ctx),
+    '<span class="grade-tier-badges"><span class="gt-badge gt-badge-extra">★1発展</span><span class="gt-badge gt-badge-core">★2基本</span></span>',
+  );
+  assert.equal(spMeta[0].part, sharedTuples[0][2]);
+  assert.equal(spMeta[1].part, sharedTuples[1][2]);
+});
+
+test('v3 複数級共有: 単語検索のレベルすべて時重複排除＆特定級絞り込み・全レベル苦手重複排除', () => {
+  const { ui } = createUiHarness();
+  const manifest = JSON.parse(fs.readFileSync(DATA_MANIFEST_PATH, 'utf8'));
+  const words = loadAllSourceWords();
+  const [sharedId] = Object.entries(manifest.sharedPlacements).find(([, ps]) => ps[0][0] === '5' && ps[1][0] === '4');
+  const g5Placement = words.find((w) => w.id === sharedId && w.grade === '5');
+  const g4Placement = words.find((w) => w.id === sharedId && w.grade === '4');
+  assert.ok(g5Placement && g4Placement);
+
+  // 1. レベル「すべて」検索: 共有語は 1 行へ集約され、core 配置（★2 基本）が代表として選ばれる
+  const allRes = ui.searchWordList(words, { query: g5Placement.en, grade: 'all', pos: g5Placement.pos });
+  const matchedAll = allRes.items.filter((w) => w.id === sharedId);
+  assert.equal(matchedAll.length, 1, 'レベルすべて時は同一 word_id が 1 行に集約される');
+  assert.equal(matchedAll[0].grade, '4', '重複時は core 配置が代表として優先される');
+  assert.equal(matchedAll[0].tier, 'core');
+
+  // 2. 特定級（★1）絞り込み: 当該級（★1 発展）の配置 1 行が返る
+  const g5Res = ui.searchWordList(words, { query: g5Placement.en, grade: '5', pos: g5Placement.pos });
+  const matchedG5 = g5Res.items.filter((w) => w.id === sharedId);
+  assert.equal(matchedG5.length, 1);
+  assert.equal(matchedG5[0].grade, '5');
+  assert.equal(matchedG5[0].tier, 'extra');
+
+  // 3. テンプレート内の getWeakWords('all') が seen Set で word_id 重複排除する実装契約
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /function getWeakWords\(scope\) \{[\s\S]*?const seen = new Set\(\);[\s\S]*?if \(!w \|\| !w\.id \|\| seen\.has\(w\.id\)\) continue;[\s\S]*?seen\.add\(w\.id\);[\s\S]*?out\.push\(WORD_BY_ID\.get\(w\.id\) \|\| w\);/);
+    assert.match(html, /function getGradesNeededForWeak\(scope\) \{[\s\S]*?if \(placements\.some\(\(p\) => WORDS_BY_GRADE\.has\(p\.grade\)\)\) continue;/);
+  }
+});
+
+test('v3 カルテ集計: 全体サマリー二重カウント防止（4690+3097=7787）＆未ロード級の共有/移設語正確集計', () => {
+  const { ui } = createUiHarness();
+  const manifest = JSON.parse(fs.readFileSync(DATA_MANIFEST_PATH, 'utf8'));
+  const words = loadAllSourceWords();
+  const placementsById = new Map();
+  for (const w of words) {
+    let arr = placementsById.get(w.id);
+    if (!arr) { arr = []; placementsById.set(w.id, arr); }
+    arr.push(w);
+  }
+  const fullCtx = {
+    sharedPlacements: manifest.sharedPlacements,
+    relocatedPlacements: manifest.relocatedPlacements,
+    placementsById,
+  };
+
+  // 1. 全 7,787 ユニーク語が mastered でも二重カウントゼロ・分母一致
+  const allMasteredStats = {};
+  for (const id of placementsById.keys()) {
+    allMasteredStats[id] = { status: 'mastered', streak: 3, lastAt: 1000 };
+  }
+  const allSum = ui.summarizeAllStatsPure(manifest, allMasteredStats, fullCtx);
+  assert.equal(allSum.total, 7787);
+  assert.equal(allSum.mastered, 7787);
+  assert.equal(allSum.learned, 7787);
+  assert.equal(allSum.core.total, 4690);
+  assert.equal(allSum.extra.total, 3097);
+  assert.equal(allSum.core.total + allSum.extra.total, 7787);
+  assert.equal(allSum.core.mastered, 4690);
+  assert.equal(allSum.extra.mastered, 3097);
+
+  // 2. 未ロード級でも sharedPlacements / relocatedPlacements 経由で正確に core / extra へ計上される
+  const unloadedCtx = {
+    sharedPlacements: manifest.sharedPlacements,
+    relocatedPlacements: manifest.relocatedPlacements,
+    placementsById: new Map(),
+  };
+  const [shared54] = Object.entries(manifest.sharedPlacements).find(([, ps]) => ps[0][0] === '5' && ps[1][0] === '4');
+  const [relocTo5] = Object.entries(manifest.relocatedPlacements).find(([id, ps]) => id.startsWith('ep2:') && ps[0][0] === '5' && ps[0][1] === 'core');
+  const sampleStats = {
+    [shared54]: { status: 'mastered', streak: 3, lastAt: 1000 },
+    [relocTo5]: { status: 'learning', streak: 1, lastAt: 1000 },
+  };
+  const g5Meta = manifest.grades.find((g) => g.grade === '5');
+  const g4Meta = manifest.grades.find((g) => g.grade === '4');
+  const g5Unloaded = ui.summarizeGradeStatsPure('5', g5Meta, null, sampleStats, unloadedCtx);
+  const g4Unloaded = ui.summarizeGradeStatsPure('4', g4Meta, null, sampleStats, unloadedCtx);
+  assert.equal(g5Unloaded.extra.mastered, 1, '未ロード★1でも共有語が発展へ計上される');
+  assert.equal(g5Unloaded.core.learned, 1, '未ロード★1でも ep2: 移設語が基本へ計上される');
+  assert.equal(g4Unloaded.core.mastered, 1, '未ロード★2でも★1からの共有流入語が基本へ計上される');
+
+  // 全体サマリーも未ロード状態で共有語＋移設語を二重カウントせず基本 2 語として集計
+  const partialAll = ui.summarizeAllStatsPure(manifest, sampleStats, unloadedCtx);
+  assert.equal(partialAll.learned, 2);
+  assert.equal(partialAll.core.learned, 2);
+  assert.equal(partialAll.extra.learned, 0);
+});
+
+test('v3 中断スナップショット復元: (grade, id) ペア優先照合で★1発展が★2基本へ化けない', () => {
+  const { ui } = createUiHarness();
+  const g5Extra = { id: 'e5:address:noun', grade: '5', part: 28, pos: 'noun', tier: 'extra', en: 'address', ja: '住所' };
+  const g4Core = { id: 'e5:address:noun', grade: '4', part: 3, pos: 'noun', tier: 'core', en: 'address', ja: '住所' };
+  const byPair = new Map([
+    ['5|e5:address:noun', g5Extra],
+    ['4|e5:address:noun', g4Core],
+  ]);
+  const getPlacement = (id, grade) => byPair.get(`${grade}|${id}`) || null;
+  const getWordById = (id) => (id === 'e5:address:noun' ? g4Core : null); // 代表語は core 優先で ★2 基本
+
+  // 1. ★1 発展セッション中に中断した場合、(grade='5', id) で ★1 発展配置のまま復元される
+  const restoredG5 = ui.resolveRestoredQueueItem(
+    { id: 'e5:address:noun', grade: '5', part: 28, tier: 'extra', en: 'address', ja: '住所' },
+    { map: {}, removed: [] },
+    getPlacement,
+    getWordById,
+    '5',
+  );
+  assert.equal(restoredG5.grade, '5');
+  assert.equal(restoredG5.tier, 'extra');
+  assert.equal(restoredG5.part, 28);
+
+  // 2. ★2 基本セッション中に中断した場合は ★2 基本配置へ復元される
+  const restoredG4 = ui.resolveRestoredQueueItem(
+    { id: 'e5:address:noun', grade: '4', part: 3, tier: 'core', en: 'address', ja: '住所' },
+    { map: {}, removed: [] },
+    getPlacement,
+    getWordById,
+    '4',
+  );
+  assert.equal(restoredG4.grade, '4');
+  assert.equal(restoredG4.tier, 'core');
+
+  // 3. 旧 ID 移行で級が変わった場合は代表語（getWordById）へ安全フォールバックする
+  const restoredMigrated = ui.resolveRestoredQueueItem(
+    { id: 'legacy:addr:noun', grade: '3', part: 1, tier: 'core', en: 'address', ja: '住所' },
+    { map: { 'legacy:addr:noun': 'e5:address:noun' }, removed: [] },
+    getPlacement,
+    getWordById,
+    '3',
+  );
+  assert.equal(restoredMigrated.id, 'e5:address:noun');
+  assert.equal(restoredMigrated.grade, '4');
+});
+
 
 
 

@@ -327,6 +327,9 @@
     .level-guide-text .lg-guide-part { text-wrap: pretty; word-break: auto-phrase; }
     .level-guide-text .lg-count-part { white-space: normal; }
     .level-guide-toggle { font-size: 10px; padding: 2px 6px; }
+    .level-guide-row { grid-template-columns: 30px minmax(0, 1fr); row-gap: 1px; }
+    .lg-row-count { grid-column: 2; white-space: normal; font-size: 10px; }
+    .lg-row-guide { grid-column: 2; font-size: 10.5px; }
   }
   .level-guide-row {
     appearance: none; display: grid; grid-template-columns: 34px minmax(0, auto) minmax(0, 1fr);
@@ -420,31 +423,9 @@
     border-color: rgba(51, 65, 92, .42);
   }
   .part-card.is-extra:not(:disabled):hover { border-color: #33415c; background: rgba(247, 249, 253, .99); }
-  .tier-chip-extra {
-    display: inline-block; border: 1px solid rgba(51, 65, 92, .78); color: #33415c;
-    background: rgba(51, 65, 92, .08); border-radius: 2px; padding: 0 4px;
-    font-size: 10px; font-weight: 700; white-space: nowrap;
-  }
-  .tier-badge-extra {
-    display: inline-block; border: 1px solid rgba(51, 65, 92, .72); color: #33415c;
-    background: rgba(51, 65, 92, .08); border-radius: 2px; padding: 0 4px;
-    font-size: 10px; font-weight: 700; white-space: nowrap; font-family: inherit;
-  }
   .part-sub { margin-top: 2px; font-size: 10.5px; font-weight: 600; color: #5c4930; }
   .tier-main-label { margin-top: 4px; font-size: 11px; font-weight: 700; color: #2f4a33; }
   .tier-extra-line { margin-top: 4px; font-size: 10.5px; font-weight: 600; color: #4a5a78; }
-  .play-bar .tier-chip-extra { cursor: default; pointer-events: none; flex: 0 0 auto; }
-  /* 発展・読めればOK チップは暗い木目背景でも一目で読める高コントラスト配色にする（モバイル上書きより優先） */
-  .play-bar .tier-chip-extra,
-  html.is-mobile .play-bar .tier-chip-extra,
-  html.is-mobile .chip.tier-chip-extra {
-    background: rgba(24, 54, 86, .94);
-    border-color: rgba(147, 197, 253, .62);
-    color: #eaf4ff;
-    font-weight: 700;
-    letter-spacing: .01em;
-    text-shadow: 0 1px 1px rgba(0, 0, 0, .40);
-  }
   .prog-bar {
     position: relative; height: 6px; background: #d6c5a6; border: 1px solid rgba(92, 67, 36, .30);
     border-radius: 1px; overflow: hidden; margin: 6px 0 4px;
@@ -494,12 +475,55 @@
   .btn-classroom:hover:not(:disabled) { background: linear-gradient(180deg, #ba763b 0%, #985a26 100%); }
   .weak-list { max-height: 100%; overflow-y: auto; border: 1px solid rgba(98, 72, 40, .38); border-radius: 2px; background: rgba(252, 248, 238, .92); }
   .weak-item {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px;
     padding: 6px 10px; border-bottom: 1px solid rgba(98, 72, 40, .18); font-size: 12.5px;
   }
   .weak-item:last-child { border-bottom: none; }
-  .weak-item-main { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
-  .weak-item-actions { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .weak-item-main {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+    min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere;
+  }
+  .weak-item-actions { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; margin-left: auto; }
+  /* 先頭品詞バッジ：5 区分固定幅・中央揃えで単語の左開始ラインを縦に揃える */
+  .pos-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 3.4em; flex: 0 0 auto;
+    padding: 1px 5px; border-radius: 2px;
+    font-size: 10.5px; font-weight: 700; line-height: 1.35;
+    font-family: "BIZ UDGothic", "Yu Gothic", "Hiragino Sans", sans-serif;
+    border: 1px solid rgba(98, 72, 40, .34);
+    background: #e9dec7; color: #3d2d1c;
+    white-space: nowrap;
+  }
+  .pos-badge-noun { background: #e3ece4; border-color: rgba(47, 78, 55, .42); color: #24402b; }
+  .pos-badge-verb { background: #f4e2de; border-color: rgba(138, 35, 25, .40); color: #7a1e15; }
+  .pos-badge-adj { background: #e1e9f3; border-color: rgba(38, 66, 102, .42); color: #213a5a; }
+  .pos-badge-adv { background: #f3eadb; border-color: rgba(125, 76, 28, .42); color: #6a3f15; }
+  .pos-badge-other { background: #eae5dc; border-color: rgba(82, 75, 68, .38); color: #443e38; }
+  /* 末尾レベル区分バッジ群（基本＝深緑／発展＝スレート藍） */
+  .grade-tier-badges {
+    display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    margin-left: auto; flex: 0 0 auto;
+  }
+  .gt-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 1px 6px; border-radius: 2px;
+    font-size: 10.5px; font-weight: 700; line-height: 1.35;
+    font-family: "BIZ UDGothic", "Yu Gothic", "Hiragino Sans", sans-serif;
+    white-space: nowrap; letter-spacing: .01em;
+  }
+  .gt-badge-core {
+    background: #e1ede3; border: 1px solid rgba(45, 92, 58, .55); color: #214a2c;
+  }
+  .gt-badge-extra {
+    background: #e5ebf3; border: 1px solid rgba(51, 65, 92, .52); color: #2e3e59;
+  }
+  .gt-badge-neutral {
+    background: #ede4d2; border: 1px solid rgba(98, 72, 40, .42); color: #4e3b24;
+  }
+  .history-num {
+    font-family: "Courier New", Consolas, monospace; font-size: 11px; font-weight: 700; color: #6a5233;
+  }
   .word-search-link {
     display: inline-flex; align-items: center; justify-content: center;
     width: 32px; height: 32px; flex: 0 0 32px; border-radius: 3px;
@@ -740,9 +764,7 @@
   /* 狭幅プレイ中の退避は幅 520px 以下のみ（高さ 460px 以下のみの横向き画面は上段のまま） */
   @media (max-width: 520px) {
     body.is-practicing .bgm-pill { top: max(36px, calc(env(safe-area-inset-top) + 32px)); }
-    /* フェーズ13：狭幅練習中は発展タグ追加で横はみ出ししないよう折り返しを許可 */
     body.is-practicing .play-bar { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
-    .play-bar .tier-chip-extra { order: -1; }
     /* 狭幅待機中は右上メニュー（.corner-bar-top）直下へ .bgm-pill と .toast を逃がし重なりを防ぐ */
     body:not(.is-practicing):not(.is-paper-zoom) .bgm-pill { top: max(44px, calc(env(safe-area-inset-top) + 42px)); }
     body.is-bgm-playing:not(.is-practicing):not(.is-paper-zoom) .toast { top: max(76px, calc(env(safe-area-inset-top) + 74px)); }
@@ -768,15 +790,6 @@
   html.is-low-tier .pill:not(.pill-start):not(.user-badge) { background: rgba(18, 12, 8, .88); }
   html.is-low-tier .bgm-pill { background: rgba(24, 16, 10, .92); }
   html.is-low-tier .sheet-backdrop { background: rgba(12, 8, 4, .86); backdrop-filter: none; -webkit-backdrop-filter: none; }
-  html.is-low-tier .play-bar .tier-chip-extra,
-  html.is-low-tier .chip.tier-chip-extra {
-    background: rgba(24, 54, 86, .94);
-    border-color: rgba(147, 197, 253, .62);
-    color: #eaf4ff;
-    font-weight: 700;
-    letter-spacing: .01em;
-    text-shadow: 0 1px 1px rgba(0, 0, 0, .40);
-  }
   /* フェーズ7 P7-6：モバイル（pointer: coarse）はライブ 3D 上の backdrop-filter を無効化して省電力化。
      PC のすりガラス演出は変更せず、モバイルのみ背景不透明度を少し上げて視認性を保つ */
   @media (pointer: coarse) {
@@ -797,7 +810,6 @@
 <button id="btn-paper-zoom-exit" type="button" aria-label="紙ズームを閉じる">戻る ×</button>
 <div class="play-bar" aria-label="練習ステータス">
   <button id="btn-course-chip" class="chip" type="button">★1 おまかせ <span class="accent">1/10</span></button>
-  <span id="chip-tier-extra" class="chip tier-chip-extra" style="display:none">発展・読めればOK</span>
   <button id="btn-hint" class="chip" type="button">ヒント</button>
   <button id="btn-simple-play" class="chip" type="button" aria-pressed="true">簡易: ON</button>
   <button id="btn-fullscreen-play" class="chip" type="button" aria-pressed="false" aria-label="全画面切替">⛶ 全画面</button>
@@ -1070,7 +1082,6 @@
   const btnExitPlay = document.getElementById('btn-exit-play');
   const btnPaperZoomExit = document.getElementById('btn-paper-zoom-exit');
   const btnCourseChip = document.getElementById('btn-course-chip');
-  const chipTierExtra = document.getElementById('chip-tier-extra');
   const btnCourse = document.getElementById('btn-course');
   const btnWordSearch = document.getElementById('btn-word-search');
   const btnKarte = document.getElementById('btn-karte');
@@ -1127,11 +1138,11 @@
 
   const GRADES = [
     { id: '5', short: '★1', label: '★1', cumRange: '★1', guide: '英検5級合格〜網羅目安（中学入門）', shortGuide: '5級合格〜網羅' },
-    { id: '4', short: '★2', label: '★2', cumRange: '★1〜2', guide: '英検4級網羅 / 3級合格目安（中学基礎）', shortGuide: '4級網羅 / 3級合格' },
-    { id: '3', short: '★3', label: '★3', cumRange: '★1〜3', guide: '英検3級網羅 / 準2級の土台（中学卒業）', shortGuide: '3級網羅 / 準2級土台' },
-    { id: 'pre2', short: '★4', label: '★4', cumRange: '★1〜4', guide: '英検準2級合格〜網羅（高校標準）', shortGuide: '準2級合格〜網羅' },
-    { id: '2', short: '★5', label: '★5', cumRange: '★1〜5', guide: '英検2級合格〜網羅（高校卒業・入試）', shortGuide: '2級合格〜網羅' },
-    { id: 'pre1', short: '★6', label: '★6', cumRange: '★1〜6', guide: '英検準1級挑戦・網羅（難関大レベル）', shortGuide: '準1級挑戦・網羅' },
+    { id: '4', short: '★2', label: '★2', cumRange: '★1〜2', guide: '英検4級合格〜網羅目安（中学基礎）', shortGuide: '4級合格〜網羅' },
+    { id: '3', short: '★3', label: '★3', cumRange: '★1〜3', guide: '英検3級合格〜網羅目安（中学卒業・高校入試）', shortGuide: '3級合格〜網羅' },
+    { id: 'pre2', short: '★4', label: '★4', cumRange: '★1〜4', guide: '英検準2級合格〜網羅目安（高校標準）', shortGuide: '準2級合格〜網羅' },
+    { id: '2', short: '★5', label: '★5', cumRange: '★1〜5', guide: '英検2級合格〜網羅目安（高校卒業・共通テスト）', shortGuide: '2級合格〜網羅' },
+    { id: 'pre1', short: '★6', label: '★6', cumRange: '★1〜6', guide: '英検準1級挑戦・網羅目安（難関大レベル）', shortGuide: '準1級挑戦・網羅' },
   ];
   const POS_LIST = [
     { id: 'noun', label: '名詞' },
@@ -1142,37 +1153,80 @@
   ];
   const PART_RANGE_SIZE = 20;
   const DEFAULT_PREFIX_MAP = { e5: '5', e4: '4', e3: '3', ep2: 'pre2', e2: '2', ep1: 'pre1' };
+  const GRADE_ORDER_RANK = { '5': 0, '4': 1, '3': 2, 'pre2': 3, '2': 4, 'pre1': 5 };
   const GRADE_META = new Map();
   const PREFIX_TO_GRADE = new Map();
   let TOTAL_WORD_COUNT = 0;
+  let UNIQUE_TIER_COUNTS = { core: 0, extraOnly: 0 };
+  let SHARED_PLACEMENTS = {};
+  let RELOCATED_PLACEMENTS = {};
 
   function rebuildManifestIndex(manifest) {
-    WORDS_MANIFEST = (manifest && typeof manifest === 'object') ? manifest : { version: 2, total: 0, grades: [] };
+    WORDS_MANIFEST = (manifest && typeof manifest === 'object') ? manifest : { version: 3, total: 0, grades: [] };
     GRADE_META.clear();
     PREFIX_TO_GRADE.clear();
     for (const [pfx, g] of Object.entries(DEFAULT_PREFIX_MAP)) PREFIX_TO_GRADE.set(pfx, g);
     let sumTotal = 0;
+    let sumCore = 0;
+    let sumExtra = 0;
     const list = Array.isArray(WORDS_MANIFEST.grades) ? WORDS_MANIFEST.grades : [];
     for (let i = 0; i < list.length; i++) {
       const g = list[i];
       if (!g || !g.grade) continue;
       GRADE_META.set(g.grade, g);
       if (g.prefix) PREFIX_TO_GRADE.set(g.prefix, g.grade);
-      sumTotal += Number(g.total) || 0;
+      const t = Number(g.total) || 0;
+      const c = (g.coreCount != null && Number.isFinite(Number(g.coreCount))) ? Number(g.coreCount) : t;
+      const e = (g.extraCount != null && Number.isFinite(Number(g.extraCount))) ? Number(g.extraCount) : Math.max(0, t - c);
+      sumTotal += t;
+      sumCore += c;
+      sumExtra += e;
     }
-    TOTAL_WORD_COUNT = Number(WORDS_MANIFEST.total) || sumTotal;
+    TOTAL_WORD_COUNT = Number(WORDS_MANIFEST.uniqueTotal || WORDS_MANIFEST.total) || sumTotal;
+    const ut = WORDS_MANIFEST.uniqueTierCounts;
+    if (ut && typeof ut === 'object') {
+      UNIQUE_TIER_COUNTS = {
+        core: Number(ut.core) || 0,
+        extraOnly: Number(ut.extraOnly != null ? ut.extraOnly : ut.extra) || 0,
+      };
+    } else if (WORDS_MANIFEST.tierCounts && typeof WORDS_MANIFEST.tierCounts === 'object') {
+      UNIQUE_TIER_COUNTS = {
+        core: Number(WORDS_MANIFEST.tierCounts.core) || 0,
+        extraOnly: Number(WORDS_MANIFEST.tierCounts.extra) || 0,
+      };
+    } else {
+      UNIQUE_TIER_COUNTS = { core: sumCore, extraOnly: sumExtra };
+    }
+    SHARED_PLACEMENTS = (WORDS_MANIFEST.sharedPlacements && typeof WORDS_MANIFEST.sharedPlacements === 'object' && !Array.isArray(WORDS_MANIFEST.sharedPlacements))
+      ? WORDS_MANIFEST.sharedPlacements
+      : {};
+    RELOCATED_PLACEMENTS = (WORDS_MANIFEST.relocatedPlacements && typeof WORDS_MANIFEST.relocatedPlacements === 'object' && !Array.isArray(WORDS_MANIFEST.relocatedPlacements))
+      ? WORDS_MANIFEST.relocatedPlacements
+      : {};
+    // テストハーネス単体実行や初期化前 TDZ を避けつつ、マニフェストの coreParts を既定表へ自動同期する
+    try {
+      if (typeof CORNER_GRADE_CORE_PARTS === 'object' && CORNER_GRADE_CORE_PARTS) {
+        for (let i = 0; i < list.length; i++) {
+          const g = list[i];
+          if (g && g.grade && Number(g.coreParts) > 0) {
+            CORNER_GRADE_CORE_PARTS[String(g.grade)] = Number(g.coreParts);
+          }
+        }
+      }
+    } catch (_) {}
   }
   rebuildManifestIndex(WORDS_MANIFEST);
 
   const WORDS_BY_GRADE = new Map();
   const WORD_BY_ID = new Map();
+  const PLACEMENTS_BY_ID = new Map();
   const GRADE_LOAD_PROMISES = new Map();
   const GRADE_LOAD_ERRORS = new Map();
 
   function getGradeMeta(grade) {
     const meta = GRADE_META.get(grade);
     if (meta) {
-      // フェーズ13：基本（core）/ 発展（extra）の語数・パート境界を必ず返す（未定義時は total/parts で補完）
+      // 基本（core）/ 発展（extra）の語数・パート境界を必ず返す（未定義時は total/parts で補完）
       const total = Number(meta.total) || 0;
       const parts = Number(meta.parts) || 0;
       const coreCount = (meta.coreCount != null && Number.isFinite(Number(meta.coreCount))) ? Number(meta.coreCount) : total;
@@ -1199,13 +1253,54 @@
     return w ? w.grade : '';
   }
 
+  // 代表語比較：core 配置を優先し、同じ tier なら低い級を優先する
+  function pickRepresentativeWord(placements) {
+    if (!Array.isArray(placements) || !placements.length) return null;
+    let best = placements[0];
+    for (let i = 1; i < placements.length; i++) {
+      const cand = placements[i];
+      if (!cand) continue;
+      const candCore = cand.tier !== 'extra';
+      const bestCore = best.tier !== 'extra';
+      if (candCore && !bestCore) { best = cand; continue; }
+      if (!candCore && bestCore) continue;
+      const cg = GRADE_ORDER_RANK[String(cand.grade)] ?? 99;
+      const bg = GRADE_ORDER_RANK[String(best.grade)] ?? 99;
+      if (cg < bg) best = cand;
+    }
+    return best;
+  }
+
+  // 特定級の配置オブジェクトを取得する（未ロード・未所属なら null）
+  function getWordPlacement(wordId, grade) {
+    const s = String(wordId || '');
+    const g = String(grade || '');
+    if (!s || !g) return null;
+    const list = PLACEMENTS_BY_ID.get(s);
+    if (!Array.isArray(list)) return null;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && String(list[i].grade) === g) return list[i];
+    }
+    return null;
+  }
+
+  function buildPlacementRuntimeCtx() {
+    return {
+      sharedPlacements: SHARED_PLACEMENTS,
+      relocatedPlacements: RELOCATED_PLACEMENTS,
+      placementsById: PLACEMENTS_BY_ID,
+      prefixToGrade: PREFIX_TO_GRADE,
+      wordById: WORD_BY_ID,
+    };
+  }
+
   function unpackWordRow(a, fallbackGrade) {
     if (Array.isArray(a)) {
       const en = String(a[4] || '');
       const accepts = Array.isArray(a[6]) && a[6].length ? a[6].map((x) => String(x)) : (en ? [en] : []);
       const pos = String(a[3] || 'other');
       const subpos = (a.length > 10 && a[10]) ? String(a[10]) : pos;
-      // フェーズ13：12番目の要素に tier（'core' / 'extra'）を保持する
+      // 12番目の要素に tier（'core' / 'extra'）を保持する
       const tier = (a.length > 11 && String(a[11]) === 'extra') ? 'extra' : 'core';
       return {
         id: String(a[0] || ''),
@@ -1244,10 +1339,44 @@
   }
 
   function registerGradeWords(grade, rawRows) {
-    const words = rawRows.map((row) => unpackWordRow(row, grade));
-    WORDS_BY_GRADE.set(grade, words);
+    const gStr = String(grade || '');
+    // 同級を再登録する場合に備え、旧配置を PLACEMENTS_BY_ID から除去しておく
+    const prevWords = WORDS_BY_GRADE.get(gStr);
+    if (Array.isArray(prevWords) && prevWords.length) {
+      for (let i = 0; i < prevWords.length; i++) {
+        const pid = prevWords[i] && prevWords[i].id;
+        if (!pid) continue;
+        const arr = PLACEMENTS_BY_ID.get(pid);
+        if (!arr) continue;
+        const nextArr = arr.filter((p) => String(p.grade) !== gStr);
+        if (nextArr.length) {
+          PLACEMENTS_BY_ID.set(pid, nextArr);
+          const rep = pickRepresentativeWord(nextArr);
+          if (rep) WORD_BY_ID.set(pid, rep);
+        } else {
+          PLACEMENTS_BY_ID.delete(pid);
+          WORD_BY_ID.delete(pid);
+        }
+      }
+    }
+    const words = rawRows.map((row) => unpackWordRow(row, gStr));
+    WORDS_BY_GRADE.set(gStr, words);
     for (let i = 0; i < words.length; i++) {
-      if (words[i].id) WORD_BY_ID.set(words[i].id, words[i]);
+      const w = words[i];
+      if (!w || !w.id) continue;
+      let arr = PLACEMENTS_BY_ID.get(w.id);
+      if (!arr) {
+        arr = [w];
+        PLACEMENTS_BY_ID.set(w.id, arr);
+      } else {
+        const existingIdx = arr.findIndex((p) => String(p.grade) === String(w.grade));
+        if (existingIdx >= 0) arr[existingIdx] = w;
+        else arr.push(w);
+        arr.sort((a, b) => (GRADE_ORDER_RANK[String(a.grade)] ?? 99) - (GRADE_ORDER_RANK[String(b.grade)] ?? 99));
+      }
+      // WORD_BY_ID は後勝ち上書きをやめ、core 優先（同 tier なら低級優先）の代表語を保持する
+      const rep = pickRepresentativeWord(arr);
+      if (rep) WORD_BY_ID.set(w.id, rep);
     }
     return words;
   }
@@ -1289,20 +1418,33 @@
 
   function getWeakWordIds(scope) {
     const s = scope || 'all';
+    const ctx = buildPlacementRuntimeCtx();
     const out = [];
     for (const [wid, st] of Object.entries(store.stats)) {
       if (!st || st.status !== 'weak') continue;
-      if (s === 'all' || gradeFromWordId(wid) === s) out.push(wid);
+      if (s === 'all' || gradesOfWordId(wid, ctx).includes(s)) out.push(wid);
     }
     return out;
   }
 
   function getGradesNeededForWeak(scope) {
+    const s = scope || 'all';
     const needed = new Set();
-    const ids = getWeakWordIds(scope);
+    const ids = getWeakWordIds(s);
+    if (!ids.length) return [];
+    if (s !== 'all') {
+      if (GRADE_META.has(s)) needed.add(s);
+      return Array.from(needed);
+    }
+    const ctx = buildPlacementRuntimeCtx();
     for (let i = 0; i < ids.length; i++) {
-      const g = gradeFromWordId(ids[i]);
-      if (g && GRADE_META.has(g)) needed.add(g);
+      const placements = getWordPlacementsMeta(ids[i], ctx);
+      if (!placements.length) continue;
+      // 複数級共有語は所属級のいずれか 1 級がロード済みなら追加ロード不要
+      if (placements.some((p) => WORDS_BY_GRADE.has(p.grade))) continue;
+      const coreP = placements.find((p) => p.tier === 'core');
+      const repGrade = coreP ? coreP.grade : placements[0].grade;
+      if (repGrade && GRADE_META.has(repGrade)) needed.add(repGrade);
     }
     return Array.from(needed);
   }
@@ -1315,65 +1457,16 @@
 
   function summarizeGradeFromStats(grade) {
     const meta = getGradeMeta(grade);
-    let mastered = 0, learning = 0, weak = 0;
-    for (const [wid, st] of Object.entries(store.stats)) {
-      if (!st || st.status === 'new') continue;
-      if (gradeFromWordId(wid) !== grade) continue;
-      if (st.status === 'mastered') mastered++;
-      else if (st.status === 'learning') learning++;
-      else if (st.status === 'weak') weak++;
-    }
-    const out = { total: meta.total, mastered, learned: mastered + learning, weak };
-    // フェーズ13：ロード済み級は基本（core）と発展（extra）を分離集計する
     const words = WORDS_BY_GRADE.get(grade);
-    if (Array.isArray(words) && words.length) {
-      const split = summarizeTierStats(words, store.stats);
-      out.core = split.core;
-      out.extra = split.extra;
-      out.tierSplit = true;
-    } else {
-      // 未ロード級は coreCount ベースの暫定表示（学習カルテはバックグラウンドで読込後に再描画される）
-      const coreTotal = Number(meta.coreCount) || Number(meta.total) || 0;
-      const extraTotal = Number(meta.extraCount) || 0;
-      out.core = {
-        total: coreTotal,
-        mastered: Math.min(mastered, coreTotal),
-        learned: Math.min(mastered + learning, coreTotal),
-        weak,
-        provisional: true,
-      };
-      out.extra = { total: extraTotal, mastered: 0, learned: 0, weak: 0, provisional: true };
-      out.tierSplit = false;
-    }
-    return out;
+    return summarizeGradeStatsPure(grade, meta, words, store.stats, buildPlacementRuntimeCtx());
   }
 
   function summarizeAllFromStats() {
-    let mastered = 0, learning = 0, weak = 0;
-    for (const [wid, st] of Object.entries(store.stats)) {
-      if (!st || st.status === 'new') continue;
-      if (!gradeFromWordId(wid)) continue;
-      if (st.status === 'mastered') mastered++;
-      else if (st.status === 'learning') learning++;
-      else if (st.status === 'weak') weak++;
-    }
-    // フェーズ13：全 6 級の基本（core）／発展（extra）を分離集計して集約する
-    const core = { total: 0, mastered: 0, learned: 0, weak: 0 };
-    const extra = { total: 0, mastered: 0, learned: 0, weak: 0 };
-    for (let i = 0; i < GRADES.length; i++) {
-      const sum = summarizeGradeFromStats(GRADES[i].id);
-      const c = sum.core || { total: 0, mastered: 0, learned: 0, weak: 0 };
-      const e = sum.extra || { total: 0, mastered: 0, learned: 0, weak: 0 };
-      core.total += Number(c.total) || 0;
-      core.mastered += Number(c.mastered) || 0;
-      core.learned += Number(c.learned) || 0;
-      core.weak += Number(c.weak) || 0;
-      extra.total += Number(e.total) || 0;
-      extra.mastered += Number(e.mastered) || 0;
-      extra.learned += Number(e.learned) || 0;
-      extra.weak += Number(e.weak) || 0;
-    }
-    return { total: TOTAL_WORD_COUNT, mastered, learned: mastered + learning, weak, core, extra };
+    return summarizeAllStatsPure(
+      { uniqueTotal: TOTAL_WORD_COUNT, uniqueTierCounts: UNIQUE_TIER_COUNTS },
+      store.stats,
+      buildPlacementRuntimeCtx(),
+    );
   }
 
   const VALID_GRADE_MODES = ['normal', 'pos', 'test'];
@@ -1722,36 +1815,8 @@
     const wrapped = wrapJapaneseLines(w.ja, 5, 6);
     const wordCount = countEnglishWords(w.en);
     const badgePos = w.subpos || w.pos || 'other';
-    // フェーズ13：発展語（extra）はロール紙・簡易モードで「発展・読めればOK」スタンプを出すため tier を保持
     const tier = (w && w.tier === 'extra') ? 'extra' : 'core';
     return { text: w.ja, kind: 'prompt', pos: badgePos, subpos: badgePos, lines: wrapped, wordCount, tier };
-  }
-
-  // 発展語（tier === 'extra'）専用の落ち着いたスレート藍系スタンプ「発展・読めればOK」を 2D キャンバスへ描画する
-  // anchorX: mode 'left' なら左端、'right' なら右端。描画矩形 { x, y, w, h } を返す
-  function drawTierExtraStamp(ctx, anchorX, centerY, alpha, fontPx, mode) {
-    const px = Math.max(10, Math.round(Number(fontPx) || 16));
-    const font = `700 ${px}px "BIZ UDGothic", "Yu Gothic", "Hiragino Sans", sans-serif`;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, Number(alpha) || 0));
-    ctx.font = font;
-    const padX = Math.round(px * 0.42);
-    const textW = ctx.measureText(TIER_EXTRA_LABEL).width;
-    const w = Math.ceil(textW + padX * 2);
-    const h = Math.round(px * 1.62);
-    const x = (mode === 'left') ? Math.round(anchorX) : Math.round(anchorX - w);
-    const y = Math.round(centerY - h / 2);
-    ctx.fillStyle = TIER_EXTRA_BG;
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = 'rgba(51, 65, 92, 0.92)';
-    ctx.lineWidth = Math.max(1.4, px * 0.07);
-    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-    ctx.fillStyle = TIER_EXTRA_INK;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(TIER_EXTRA_LABEL, x + w / 2, centerY + 0.5, w - padX * 2);
-    ctx.restore();
-    return { x, y, w, h };
   }
 
   function promptFeedLines(item) {
@@ -1895,14 +1960,172 @@
     });
   }
 
-  // ===== フェーズ13：tier（core/extra）集計・おまかせ波乗り出題・パート範囲ページングの純粋ロジック =====
-  const TIER_EXTRA_LABEL = '発展・読めればOK';
-  const TIER_EXTRA_INK = '#33415c';
-  const TIER_EXTRA_BG = 'rgba(51, 65, 92, 0.10)';
+  // ===== 複数級共有配置・新バッジ UI・tier（core/extra）集計の純粋ロジック =====
+  const PLACEMENT_DEFAULT_PREFIX_MAP = { e5: '5', e4: '4', e3: '3', ep2: 'pre2', e2: '2', ep1: 'pre1' };
+  const PLACEMENT_GRADE_ORDER = { '5': 0, '4': 1, '3': 2, 'pre2': 3, '2': 4, 'pre1': 5 };
 
-  // 発展語バッジ HTML（基本語は空文字でバッジ無しのすっきり表示にする）
-  function tierExtraBadgeHtml(tier) {
-    return (tier === 'extra') ? `<span class="tier-badge-extra">${TIER_EXTRA_LABEL}</span>` : '';
+  function placementGradeRank(grade) {
+    const r = PLACEMENT_GRADE_ORDER[String(grade || '')];
+    return typeof r === 'number' ? r : 99;
+  }
+
+  function normalizePlacementRows(rows) {
+    if (!Array.isArray(rows) || !rows.length) return [];
+    const out = [];
+    const seen = new Set();
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      let grade = '';
+      let tier = null;
+      let part = 0;
+      if (Array.isArray(r)) {
+        grade = String(r[0] || '');
+        tier = r[1] === 'extra' ? 'extra' : (r[1] === 'core' ? 'core' : null);
+        part = Number(r[2]) || 0;
+      } else if (r && typeof r === 'object') {
+        grade = String(r.grade || '');
+        tier = r.tier === 'extra' ? 'extra' : (r.tier === 'core' ? 'core' : null);
+        part = Number(r.part) || 0;
+      }
+      if (!grade || seen.has(grade)) continue;
+      seen.add(grade);
+      out.push({ grade, tier, part });
+    }
+    out.sort((a, b) => placementGradeRank(a.grade) - placementGradeRank(b.grade));
+    return out;
+  }
+
+  // word_id から全所属配置 [{ grade, tier, part }]（級昇順）を返す（未ロード級でも 100% 正確）
+  function getWordPlacementsMeta(wordId, ctx) {
+    const wid = String(wordId || '');
+    if (!wid) return [];
+    const c = (ctx && typeof ctx === 'object') ? ctx : null;
+    let shared = c ? c.sharedPlacements : null;
+    if (!shared) {
+      try { if (typeof SHARED_PLACEMENTS === 'object' && SHARED_PLACEMENTS) shared = SHARED_PLACEMENTS; } catch (_) {}
+    }
+    if (shared && Array.isArray(shared[wid]) && shared[wid].length) {
+      return normalizePlacementRows(shared[wid]);
+    }
+    let relocated = c ? c.relocatedPlacements : null;
+    if (!relocated) {
+      try { if (typeof RELOCATED_PLACEMENTS === 'object' && RELOCATED_PLACEMENTS) relocated = RELOCATED_PLACEMENTS; } catch (_) {}
+    }
+    if (relocated && Array.isArray(relocated[wid]) && relocated[wid].length) {
+      return normalizePlacementRows(relocated[wid]);
+    }
+    let byId = c ? c.placementsById : null;
+    if (!byId) {
+      try { if (typeof PLACEMENTS_BY_ID !== 'undefined' && PLACEMENTS_BY_ID && typeof PLACEMENTS_BY_ID.get === 'function') byId = PLACEMENTS_BY_ID; } catch (_) {}
+    }
+    if (byId && typeof byId.get === 'function') {
+      const loaded = byId.get(wid);
+      if (Array.isArray(loaded) && loaded.length) {
+        return normalizePlacementRows(loaded);
+      }
+    }
+    // 非共有・非移動かつ未ロードの語はプレフィックスから単一級を確定する（tier は未確定 null）
+    let pfxMap = c ? c.prefixToGrade : null;
+    if (!pfxMap) {
+      try { if (typeof PREFIX_TO_GRADE !== 'undefined' && PREFIX_TO_GRADE && typeof PREFIX_TO_GRADE.get === 'function') pfxMap = PREFIX_TO_GRADE; } catch (_) {}
+    }
+    let g = '';
+    const sep = wid.indexOf(':');
+    if (sep > 0) {
+      const pfx = wid.slice(0, sep);
+      if (pfxMap && typeof pfxMap.get === 'function') g = pfxMap.get(pfx) || '';
+      else if (pfxMap && typeof pfxMap === 'object') g = pfxMap[pfx] || '';
+      if (!g) g = PLACEMENT_DEFAULT_PREFIX_MAP[pfx] || '';
+    }
+    if (!g) {
+      let wordById = c ? c.wordById : null;
+      if (!wordById) {
+        try { if (typeof WORD_BY_ID !== 'undefined' && WORD_BY_ID && typeof WORD_BY_ID.get === 'function') wordById = WORD_BY_ID; } catch (_) {}
+      }
+      const w = (wordById && typeof wordById.get === 'function') ? wordById.get(wid) : null;
+      if (w && w.grade) {
+        return [{ grade: String(w.grade), tier: w.tier === 'extra' ? 'extra' : 'core', part: Number(w.part) || 0 }];
+      }
+    }
+    return g ? [{ grade: String(g), tier: null, part: 0 }] : [];
+  }
+
+  // word_id が所属する全レベル配列（級昇順）を返す
+  function gradesOfWordId(wordId, ctx) {
+    return getWordPlacementsMeta(wordId, ctx).map((p) => p.grade);
+  }
+
+  // 品詞バッジ（先頭配置・5 区分へ正規化・空時は空文字）
+  function normalizeMainPosKey(pos, subpos) {
+    const raw = String(pos || subpos || '').trim();
+    if (!raw) return '';
+    if (raw === 'noun' || raw === 'verb' || raw === 'adj' || raw === 'adv' || raw === 'other') return raw;
+    return 'other';
+  }
+
+  function posBadgeHtml(pos, subpos) {
+    const key = normalizeMainPosKey(pos, subpos);
+    if (!key) return '';
+    const label = CORNER_POS_LABEL[key] || CORNER_POS_LABEL.other;
+    return `<span class="pos-badge pos-badge-${key}">${label}</span>`;
+  }
+
+  // 末尾レベル区分バッジ群（例：[★1発展][★2基本]・昇順）
+  function gradeTierBadgesHtml(placementsOrWord, ctx) {
+    let list = [];
+    if (Array.isArray(placementsOrWord)) {
+      list = normalizePlacementRows(placementsOrWord);
+    } else if (typeof placementsOrWord === 'string') {
+      list = getWordPlacementsMeta(placementsOrWord, ctx);
+    } else if (placementsOrWord && typeof placementsOrWord === 'object') {
+      const wid = String(placementsOrWord.id || placementsOrWord.wordId || '');
+      const fallbackGrade = String(placementsOrWord.grade || '');
+      const fallbackTier = placementsOrWord.tier === 'extra' ? 'extra' : (placementsOrWord.tier === 'core' ? 'core' : null);
+      if (wid) {
+        list = getWordPlacementsMeta(wid, ctx);
+        // 単一非共有語で未ロード由来の tier=null の場合、オブジェクト自身の tier で補完する
+        if (list.length === 1 && list[0].tier === null && fallbackTier && (!fallbackGrade || list[0].grade === fallbackGrade)) {
+          list = [{ grade: list[0].grade, tier: fallbackTier, part: Number(placementsOrWord.part) || list[0].part || 0 }];
+        }
+      }
+      if (!list.length && fallbackGrade) {
+        list = [{ grade: fallbackGrade, tier: fallbackTier || 'core', part: Number(placementsOrWord.part) || 0 }];
+      }
+    }
+    if (!list.length) return '';
+    const chips = [];
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const short = CORNER_GRADE_SHORT[String(p.grade)];
+      if (!short) continue;
+      if (p.tier === 'core') {
+        chips.push(`<span class="gt-badge gt-badge-core">${short}基本</span>`);
+      } else if (p.tier === 'extra') {
+        chips.push(`<span class="gt-badge gt-badge-extra">${short}発展</span>`);
+      } else {
+        chips.push(`<span class="gt-badge gt-badge-neutral">${short}</span>`);
+      }
+    }
+    return chips.length ? `<span class="grade-tier-badges">${chips.join('')}</span>` : '';
+  }
+
+  // 中断スナップショットの 1 語を (grade, id) ペア優先で再紐付けする純粋ヘルパー
+  function resolveRestoredQueueItem(item, migration, getPlacementFn, getWordByIdFn, fallbackGrade, unpackFn) {
+    const src = (item && typeof item === 'object') ? item : {};
+    const cid = canonicalizeWordId(String(src.id || ''), migration);
+    if (cid) {
+      if (typeof getPlacementFn === 'function' && src.grade) {
+        const exact = getPlacementFn(cid, src.grade);
+        if (exact) return exact;
+      }
+      if (typeof getWordByIdFn === 'function') {
+        const fallback = getWordByIdFn(cid);
+        if (fallback) return fallback;
+      }
+    }
+    const merged = Object.assign({}, src, { id: cid || src.id || '' });
+    if (typeof unpackFn === 'function') return unpackFn(merged, src.grade || fallbackGrade);
+    return merged;
   }
 
   // 級の単語一覧を基本（core）と発展（extra）に分離集計する
@@ -1925,6 +2148,147 @@
       else if (st.status === 'weak') { bucket.weak++; }
     }
     return out;
+  }
+
+  // 級別カルテ集計（ロード済み級は実配置で正確集計、未ロード級も共有・移設マップで正確集計）
+  function summarizeGradeStatsPure(grade, meta, loadedWords, stats, ctx) {
+    const gStr = String(grade || '');
+    const m = meta || {};
+    const stMap = (stats && typeof stats === 'object') ? stats : {};
+    const totalMeta = Number(m.total) || 0;
+    if (Array.isArray(loadedWords) && loadedWords.length) {
+      const split = summarizeTierStats(loadedWords, stMap);
+      return {
+        total: totalMeta || loadedWords.length,
+        mastered: split.core.mastered + split.extra.mastered,
+        learned: split.core.learned + split.extra.learned,
+        weak: split.core.weak + split.extra.weak,
+        core: split.core,
+        extra: split.extra,
+        tierSplit: true,
+      };
+    }
+    const coreTotal = (m.coreCount != null && Number.isFinite(Number(m.coreCount))) ? Number(m.coreCount) : totalMeta;
+    const extraTotal = (m.extraCount != null && Number.isFinite(Number(m.extraCount))) ? Number(m.extraCount) : Math.max(0, totalMeta - coreTotal);
+    let coreMastered = 0, coreLearning = 0, coreWeak = 0;
+    let extraMastered = 0, extraLearning = 0, extraWeak = 0;
+    let unknownMastered = 0, unknownLearning = 0, unknownWeak = 0;
+    const keys = Object.keys(stMap);
+    for (let i = 0; i < keys.length; i++) {
+      const wid = keys[i];
+      const st = stMap[wid];
+      if (!st || st.status === 'new') continue;
+      const placements = getWordPlacementsMeta(wid, ctx);
+      const hit = placements.find((p) => p.grade === gStr);
+      if (!hit) continue;
+      if (hit.tier === 'core') {
+        if (st.status === 'mastered') coreMastered++;
+        else if (st.status === 'learning') coreLearning++;
+        else if (st.status === 'weak') coreWeak++;
+      } else if (hit.tier === 'extra') {
+        if (st.status === 'mastered') extraMastered++;
+        else if (st.status === 'learning') extraLearning++;
+        else if (st.status === 'weak') extraWeak++;
+      } else {
+        if (st.status === 'mastered') unknownMastered++;
+        else if (st.status === 'learning') unknownLearning++;
+        else if (st.status === 'weak') unknownWeak++;
+      }
+    }
+    const mastered = coreMastered + extraMastered + unknownMastered;
+    const learned = mastered + coreLearning + extraLearning + unknownLearning;
+    const weak = coreWeak + extraWeak + unknownWeak;
+    return {
+      total: totalMeta,
+      mastered,
+      learned,
+      weak,
+      core: {
+        total: coreTotal,
+        mastered: Math.min(coreMastered + unknownMastered, coreTotal),
+        learned: Math.min(coreMastered + coreLearning + unknownMastered + unknownLearning, coreTotal),
+        weak: coreWeak + unknownWeak,
+        provisional: true,
+      },
+      extra: {
+        total: extraTotal,
+        mastered: Math.min(extraMastered, extraTotal),
+        learned: Math.min(extraMastered + extraLearning, extraTotal),
+        weak: extraWeak,
+        provisional: true,
+      },
+      tierSplit: false,
+    };
+  }
+
+  // カルテ全体サマリー集計（ユニーク word_id 単位で 1 回だけ走査し、二重カウントを完全に排除）
+  function summarizeAllStatsPure(manifestInfo, stats, ctx) {
+    const info = manifestInfo || {};
+    const stMap = (stats && typeof stats === 'object') ? stats : {};
+    const uniqueTotal = Number(info.uniqueTotal || info.total) || 0;
+    const ut = (info.uniqueTierCounts && typeof info.uniqueTierCounts === 'object') ? info.uniqueTierCounts : {};
+    const coreTotal = Number(ut.core) || 0;
+    const extraTotal = Number(ut.extraOnly != null ? ut.extraOnly : ut.extra) || 0;
+
+    let mastered = 0, learning = 0, weak = 0;
+    let coreMastered = 0, coreLearning = 0, coreWeak = 0;
+    let extraMastered = 0, extraLearning = 0, extraWeak = 0;
+    let hasProvisional = false;
+
+    const keys = Object.keys(stMap);
+    for (let i = 0; i < keys.length; i++) {
+      const wid = keys[i];
+      const st = stMap[wid];
+      if (!st || st.status === 'new') continue;
+      const placements = getWordPlacementsMeta(wid, ctx);
+      if (!placements.length) continue;
+      if (st.status === 'mastered') mastered++;
+      else if (st.status === 'learning') learning++;
+      else if (st.status === 'weak') weak++;
+
+      const hasCore = placements.some((p) => p.tier === 'core');
+      const allExtra = placements.every((p) => p.tier === 'extra');
+      if (hasCore) {
+        if (st.status === 'mastered') coreMastered++;
+        else if (st.status === 'learning') coreLearning++;
+        else if (st.status === 'weak') coreWeak++;
+      } else if (allExtra) {
+        if (st.status === 'mastered') extraMastered++;
+        else if (st.status === 'learning') extraLearning++;
+        else if (st.status === 'weak') extraWeak++;
+      } else {
+        // 未ロードかつ非共有・非移動語で tier 未確定の間のみ暫定的に基本側へ計上
+        hasProvisional = true;
+        if (st.status === 'mastered') coreMastered++;
+        else if (st.status === 'learning') coreLearning++;
+        else if (st.status === 'weak') coreWeak++;
+      }
+    }
+
+    const core = {
+      total: coreTotal,
+      mastered: coreTotal > 0 ? Math.min(coreMastered, coreTotal) : coreMastered,
+      learned: coreTotal > 0 ? Math.min(coreMastered + coreLearning, coreTotal) : (coreMastered + coreLearning),
+      weak: coreWeak,
+    };
+    const extra = {
+      total: extraTotal,
+      mastered: extraTotal > 0 ? Math.min(extraMastered, extraTotal) : extraMastered,
+      learned: extraTotal > 0 ? Math.min(extraMastered + extraLearning, extraTotal) : (extraMastered + extraLearning),
+      weak: extraWeak,
+    };
+    if (hasProvisional) {
+      core.provisional = true;
+      extra.provisional = true;
+    }
+    return {
+      total: uniqueTotal,
+      mastered,
+      learned: mastered + learning,
+      weak,
+      core,
+      extra,
+    };
   }
 
   // パート範囲ページング：基本（P1〜coreParts）と発展（coreParts+1〜parts）を混在させずに区切る
@@ -2930,8 +3294,18 @@
   // ※ UI テストハーネス単体でも動くよう GRADES / POS_LIST に依存しない純粋関数として持つ
   const CORNER_GRADE_SHORT = { '5': '★1', '4': '★2', '3': '★3', 'pre2': '★4', '2': '★5', 'pre1': '★6' };
   const CORNER_POS_LABEL = { noun: '名詞', verb: '動詞', adj: '形容詞', adv: '副詞', other: 'その他' };
-  // フェーズ13：マニフェスト未取得時でも基本パート境界（coreParts）を判定できる既定表（新語彙データ準拠）
-  const CORNER_GRADE_CORE_PARTS = { '5': 14, '4': 18, '3': 26, 'pre2': 35, '2': 48, 'pre1': 60 };
+  // マニフェスト未取得時でも基本パート境界（coreParts）を判定できる既定表（v3 実測値準拠・実行時はマニフェストから自動同期）
+  const CORNER_GRADE_CORE_PARTS = { '5': 26, '4': 32, '3': 48, 'pre2': 30, '2': 55, 'pre1': 46 };
+  try {
+    if (typeof WORDS_MANIFEST !== 'undefined' && WORDS_MANIFEST && Array.isArray(WORDS_MANIFEST.grades)) {
+      for (let i = 0; i < WORDS_MANIFEST.grades.length; i++) {
+        const g = WORDS_MANIFEST.grades[i];
+        if (g && g.grade && Number(g.coreParts) > 0) {
+          CORNER_GRADE_CORE_PARTS[String(g.grade)] = Number(g.coreParts);
+        }
+      }
+    }
+  } catch (_) {}
   function formatCornerCourseLabel(prefs, metaMap) {
     const p = (prefs && typeof prefs === 'object') ? prefs : {};
     const mode = (p.mode === 'weak' || p.mode === 'pos' || p.mode === 'test') ? p.mode : 'normal';
@@ -3288,6 +3662,7 @@
     if (!rawQuery) return { query: rawQuery, total: 0, items: [], limited: false };
     const isJa = isJapaneseSearchQuery(rawQuery);
     const hits = [];
+    const byId = (gradeFilter === 'all') ? new Map() : null;
     for (let i = 0; i < list.length; i++) {
       const w = list[i];
       if (!w) continue;
@@ -3295,7 +3670,26 @@
       if (posFilter !== 'all' && String(w.pos) !== posFilter) continue;
       const tier = wordSearchTier(w, rawQuery, isJa);
       if (tier < 0) continue;
-      hits.push({ w, tier, order: i });
+      const entry = { w, tier, order: i };
+      // レベル「すべて」時は複数級共有語を word_id 単位で 1 行へ集約（core 配置優先、同 tier なら低級優先）
+      if (byId && w.id) {
+        const prev = byId.get(w.id);
+        if (!prev) {
+          byId.set(w.id, entry);
+          hits.push(entry);
+        } else {
+          const candCore = w.tier !== 'extra';
+          const prevCore = prev.w.tier !== 'extra';
+          const replace = (candCore && !prevCore)
+            || (candCore === prevCore && wordSearchGradeRank(w.grade) < wordSearchGradeRank(prev.w.grade));
+          if (replace) {
+            prev.w = w;
+            prev.tier = Math.min(prev.tier, tier);
+          }
+        }
+      } else {
+        hits.push(entry);
+      }
     }
     hits.sort((a, b) => {
       if (a.tier !== b.tier) return a.tier - b.tier;
@@ -3393,22 +3787,28 @@
     return base;
   }
 
-  // 9. レベル表記（★1〜★6）の単体語数・累計語数ヘルパー
+  // 9. レベル表記（★1〜★6）の単体語数・基本語数・ユニーク累計語数ヘルパー
   //    GRADE_META（マニフェスト）から GRADES 順に動的に算出し、ハードコードしない
   function getGradeWordStats(gradeId, gradesList, metaMap) {
     const list = Array.isArray(gradesList) ? gradesList : (typeof GRADES !== 'undefined' ? GRADES : []);
     const map = metaMap && typeof metaMap.get === 'function'
       ? metaMap
       : (typeof GRADE_META !== 'undefined' && GRADE_META && typeof GRADE_META.get === 'function' ? GRADE_META : null);
-    let cumulative = 0;
+    let fallbackCum = 0;
     for (let i = 0; i < list.length; i++) {
       const g = list[i];
       const meta = map ? map.get(g.id) : null;
       const count = Number(meta && meta.total) || 0;
-      cumulative += count;
-      if (g.id === gradeId) return { id: g.id, count, cumulative };
+      const coreCount = (meta && meta.coreCount != null && Number.isFinite(Number(meta.coreCount)))
+        ? Number(meta.coreCount)
+        : count;
+      fallbackCum += count;
+      const cumulative = (meta && meta.uniqueCumulative != null && Number.isFinite(Number(meta.uniqueCumulative)))
+        ? Number(meta.uniqueCumulative)
+        : fallbackCum;
+      if (g.id === gradeId) return { id: g.id, count, coreCount, cumulative };
     }
-    return { id: gradeId, count: 0, cumulative: 0 };
+    return { id: gradeId, count: 0, coreCount: 0, cumulative: 0 };
   }
 
   function getGradeCumulativeCount(gradeId, gradesList, metaMap) {
@@ -4375,16 +4775,21 @@
     return evaluatePaperHistoryRecord(raw, store.learner?.nickname || '', Date.now());
   }
 
-  // 指定範囲の苦手単語一覧を返す（ロード済み級から抽出。件数判定には getWeakWordIds を使用）
+  // 指定範囲の苦手単語一覧を返す（ロード済み級から抽出。全レベル時は word_id 単位で重複排除し代表語を返す）
   function getWeakWords(scope) {
     const s = scope || 'all';
     const out = [];
     if (s === 'all') {
+      const seen = new Set();
       for (let gi = 0; gi < GRADES.length; gi++) {
         const list = WORDS_BY_GRADE.get(GRADES[gi].id);
         if (!list) continue;
         for (let i = 0; i < list.length; i++) {
-          if (store.stats[list[i].id]?.status === 'weak') out.push(list[i]);
+          const w = list[i];
+          if (!w || !w.id || seen.has(w.id)) continue;
+          if (store.stats[w.id]?.status !== 'weak') continue;
+          seen.add(w.id);
+          out.push(WORD_BY_ID.get(w.id) || w);
         }
       }
       return out;
@@ -4475,14 +4880,6 @@
     const totalCount = getSessionTotalCount(quiz);
     const cur = totalCount > 0 ? Math.min(quiz.index + 1, totalCount) : 0;
     btnCourseChip.innerHTML = `${label} <span class="accent">${cur}/${totalCount}</span>`;
-    // フェーズ13：発展語（extra）出題中だけ控えめな「発展・読めればOK」タグを表示する
-    if (chipTierExtra) {
-      const curWord = (isPracticing && quiz.queue.length > 0)
-        ? quiz.queue[Math.min(quiz.index, quiz.queue.length - 1)]
-        : null;
-      const showTier = !!(curWord && curWord.tier === 'extra');
-      chipTierExtra.style.display = showTier ? '' : 'none';
-    }
     syncCornerCourseLabel();
     if (btnHint) {
       const isTest = quiz.mode === 'test';
@@ -5080,12 +5477,6 @@
         tapeCtx.restore();
       }
 
-      // フェーズ13：発展語（extra）は基本語と一目で分かるよう、ブロック上の余白へ「発展・読めればOK」スタンプを印字
-      const itemTier = (typeof item === 'object' && item && item.tier === 'extra') ? 'extra' : 'core';
-      if (itemTier === 'extra') {
-        drawTierExtraStamp(tapeCtx, rightEdge, Math.max(24, blockTop - 26), alphaFade, 22, 'right');
-      }
-
       // 日本語本体（太字明朝体＋濃い墨色＋活版インク重ねでスマホ縮小時も掠れずくっきり左揃え）
       tapeCtx.textAlign = 'left';
       tapeCtx.textBaseline = 'middle';
@@ -5357,12 +5748,6 @@
       ctx.font = `700 ${compact ? 18 : 24}px ${GOTHIC_FONT}`;
       ctx.fillText(badge.ch, bx + badgeSize * 0.5, y + 0.5);
       curX += badgeSize + (compact ? 6 : 9);
-    }
-
-    // 1.5 フェーズ13：発展語（extra）は品詞バッジ横に「発展・読めればOK」スタンプを描画（基本語では非表示）
-    if (tier === 'extra' && (rightEdge - curX) >= 136) {
-      const stamp = drawTierExtraStamp(ctx, curX, y, alpha, compact ? 13 : 15, 'left');
-      curX += stamp.w + 8;
     }
 
     // 2. 複数語（2語以上）スタンプ（1行高に収めて上下行と非干渉）
@@ -8350,7 +8735,7 @@
         pushWordRecordAsync(target.id, true, usedHint, elapsedMs, omakaseCyclePayload);
       }
 
-      // タイプライター用紙へ正解行を印字（同一問の qId と簡易モード用の品詞・語数メタデータも保持）
+      // タイプライター用紙へ正解行を印字（同一問の qId と簡易モード用の品詞・語数メタデータ、印字履歴用の wordId/grade/mainPos も保持）
       if (!currentPaperQId) nextPaperQuestionId();
       paperHistory.push({
         text: answer,
@@ -8359,6 +8744,9 @@
         isBlank: false,
         isRetry: quiz.retryMode,
         qId: currentPaperQId,
+        wordId: target.id,
+        grade: target.grade,
+        mainPos: target.pos || 'other',
         en: target.en,
         correctEn: target.en,
         ja: target.ja,
@@ -8405,6 +8793,9 @@
         strike: true,
         isBlank: false,
         qId: currentPaperQId,
+        wordId: target.id,
+        grade: target.grade,
+        mainPos: target.pos || 'other',
         en: target.en,
         correctEn: target.en,
         ja: target.ja,
@@ -8425,7 +8816,16 @@
         st.status = 'weak';
         st.streak = 0;
         st.weakClear = 0;
-        quiz.wrongWords.push({ en: target.en, ja: target.ja, typed: answer, tier: target.tier === 'extra' ? 'extra' : 'core' });
+        quiz.wrongWords.push({
+          id: target.id,
+          grade: target.grade,
+          pos: target.pos || 'other',
+          subpos: target.subpos || target.pos || 'other',
+          en: target.en,
+          ja: target.ja,
+          typed: answer,
+          tier: target.tier === 'extra' ? 'extra' : 'core',
+        });
         if (typeof markWordDirty === 'function') markWordDirty(target.id);
         const omakaseCyclePayload = consumeCurrentOmakaseWord(target.id);
         saveStore();
@@ -8475,7 +8875,7 @@
       const wrongHtml = quiz.wrongWords.length
         ? `<div style="margin-top:10px;font-weight:700;font-size:12px;color:#7a1d14">今回ミスした単語（苦手登録済）</div>
            <div class="weak-list" style="margin-top:4px">${quiz.wrongWords.map((w) =>
-             `<div class="weak-item"><span class="weak-item-main"><span class="weak-en">${w.en}</span> — ${w.ja} ${tierExtraBadgeHtml(w.tier)}</span><span class="weak-item-actions"><span class="weak-badge">入力: ${formatTypedDisplay(w.typed, lowercaseMode)}</span>${renderWordSearchLinkHtml(w.en)}</span></div>`
+             `<div class="weak-item"><span class="weak-item-main">${posBadgeHtml(w.pos, w.subpos)}<span class="weak-en">${escapeHtmlAttr(w.en)}</span><span>— ${escapeHtmlAttr(w.ja)}</span>${gradeTierBadgesHtml(w)}</span><span class="weak-item-actions"><span class="weak-badge">入力: ${escapeHtmlAttr(formatTypedDisplay(w.typed, lowercaseMode))}</span>${renderWordSearchLinkHtml(w.en)}</span></div>`
            ).join('')}</div>`
         : allWeakCleared
           ? `<div style="margin-top:10px;padding:10px;background:#eef5e8;border:1.5px solid #4e7d55;border-radius:4px;color:#234627;font-weight:700">${scopeName}の苦手単語をすべて克服しました！おめでとうございます！</div>`
@@ -8694,8 +9094,8 @@
     const idx = Math.max(0, GRADES.findIndex((g) => g.id === gInfo.id));
     const gs = getGradeWordStats(gInfo.id);
     const countText = idx === 0
-      ? `${formatWordCount(gs.count)}語`
-      : `+${formatWordCount(gs.count)}語 / ${gInfo.cumRange} 累計 ${formatWordCount(gs.cumulative)}語`;
+      ? `基本${formatWordCount(gs.coreCount)}語・全${formatWordCount(gs.count)}語`
+      : `基本${formatWordCount(gs.coreCount)}語・全${formatWordCount(gs.count)}語 / ${gInfo.cumRange} 累計${formatWordCount(gs.cumulative)}語`;
     courseLevelGuideEl.hidden = false;
     courseLevelGuideEl.innerHTML =
       `<span class="level-guide-text">` +
@@ -8712,8 +9112,8 @@
     courseLevelGuideTableEl.innerHTML = GRADES.map((g, gi) => {
       const s = getGradeWordStats(g.id);
       const cnt = gi === 0
-        ? `${formatWordCount(s.count)}語`
-        : `${formatWordCount(s.count)}語 / 累計 ${formatWordCount(s.cumulative)}語`;
+        ? `基本${formatWordCount(s.coreCount)} / 全${formatWordCount(s.count)}語`
+        : `基本${formatWordCount(s.coreCount)} / 全${formatWordCount(s.count)} / 累計${formatWordCount(s.cumulative)}語`;
       const isAct = g.id === gInfo.id;
       return `<button class="level-guide-row${isAct ? ' active' : ''}" type="button" data-guide-grade="${g.id}"${isAct ? ' aria-current="true"' : ''}>` +
         `<span class="lg-row-star">${g.label}</span>` +
@@ -8834,7 +9234,7 @@
           const isExtraPart = coreParts > 0 && p > coreParts;
           return `
             <button class="part-card${isExtraPart ? ' is-extra' : ''}${draftCourse.part === p ? ' selected' : ''}" type="button" data-part="${p}">
-              <div class="part-top"><span>Part ${p}（${partSize}語）</span>${isExtraPart ? '<span class="tier-chip-extra">読めればOK</span>' : ''}${clear ? '<span class="stamp-clear">完</span>' : ''}</div>
+              <div class="part-top"><span>Part ${p}（${partSize}語）</span>${clear ? '<span class="stamp-clear">完</span>' : ''}</div>
               ${progBarHtml(sum)}
             </button>`;
         };
@@ -8884,7 +9284,7 @@
           rEl.style.display = '';
           rEl.innerHTML =
             `<button class="range-pill${!isExtraTier ? ' active' : ''}" type="button" data-pos-tier="core">基本（${coreTotal}語）</button>` +
-            `<button class="range-pill is-extra${isExtraTier ? ' active' : ''}" type="button" data-pos-tier="extra">発展・読めればOK（${extraTotal}語）</button>`;
+            `<button class="range-pill is-extra${isExtraTier ? ' active' : ''}" type="button" data-pos-tier="extra">発展（読めればOK・${extraTotal}語）</button>`;
         }
         pEl.innerHTML = POS_LIST.map((ps) => {
           const pw = posBuckets.get(ps.id) || [];
@@ -8894,7 +9294,7 @@
           const selected = !isEmpty && draftCourse.pos === ps.id;
           return `
             <button class="part-card${isExtraTier ? ' is-extra' : ''}${selected ? ' selected' : ''}" type="button" data-pos="${ps.id}"${isEmpty ? ' disabled' : ''}>
-              <div class="part-top"><span>${ps.label}（${sum.total}語）</span>${isExtraTier && !isEmpty ? '<span class="tier-chip-extra">読めればOK</span>' : ''}${clear ? '<span class="stamp-clear">完</span>' : ''}</div>
+              <div class="part-top"><span>${ps.label}（${sum.total}語）</span>${clear ? '<span class="stamp-clear">完</span>' : ''}</div>
               ${progBarHtml(sum)}
             </button>`;
         }).join('');
@@ -8973,15 +9373,12 @@
         </div>`;
       if (btnStartCourse) btnStartCourse.disabled = true;
     } else {
-      const showGradeTag = draftCourse.weakScope === 'all';
-      const gradeShortMap = new Map(GRADES.map((g) => [g.id, g.short]));
       pEl.innerHTML = `
         <div class="weak-list" style="grid-column:1/-1">
           ${targetWeaks.map((w) => {
             const st = store.stats[w.id] || {};
             const remain = Math.max(1, 2 - (st.weakClear || 0));
-            const gTag = showGradeTag ? `<span class="weak-grade-tag">[${gradeShortMap.get(w.grade) || w.grade}]</span>` : '';
-            return `<div class="weak-item"><span class="weak-item-main">${gTag}<span class="weak-en">${w.en}</span> — ${w.ja} ${tierExtraBadgeHtml(w.tier)}</span><span class="weak-item-actions"><span class="weak-badge">あと${remain}回連続</span>${renderWordSearchLinkHtml(w.en)}</span></div>`;
+            return `<div class="weak-item"><span class="weak-item-main">${posBadgeHtml(w.pos, w.subpos)}<span class="weak-en">${escapeHtmlAttr(w.en)}</span><span>— ${escapeHtmlAttr(w.ja)}</span>${gradeTierBadgesHtml(w)}</span><span class="weak-item-actions"><span class="weak-badge">あと${remain}回連続</span>${renderWordSearchLinkHtml(w.en)}</span></div>`;
           }).join('')}
         </div>`;
       if (btnStartCourse) btnStartCourse.disabled = false;
@@ -9136,15 +9533,11 @@
     renderKarteSearchStatus(res.limited
       ? `${res.total}件ヒット（上位${res.items.length}件を表示）`
       : `${res.total}件ヒット`);
-    const gradeShortMap = new Map(GRADES.map((g) => [g.id, g.short]));
-    const posLabelMap = new Map(POS_LIST.map((p) => [p.id, p.label]));
     resEl.innerHTML = res.items.map((w) => {
-      const gm = gradeShortMap.get(w.grade) || w.grade;
-      const pl = posLabelMap.get(w.pos) || 'その他';
       const ml = karteWordMasteryMeta(w.id);
       const disp = formatAnswerDisplay(w.en, lowercaseMode);
       const part = Number(w.part) || 1;
-      return `<div class="weak-item search-item"><span class="weak-item-main"><span class="weak-grade-tag">[${escapeHtmlAttr(gm)} P${part}]</span><span class="weak-badge search-pos">${escapeHtmlAttr(pl)}</span><span class="weak-en">${escapeHtmlAttr(disp)}</span><span class="search-ja">${escapeHtmlAttr(w.ja)}</span>${tierExtraBadgeHtml(w.tier)}<span class="weak-badge search-mastery ${ml.cls}">${ml.text}</span></span><span class="weak-item-actions"><button class="btn-sub search-practice-btn" type="button" data-practice-grade="${escapeHtmlAttr(w.grade)}" data-practice-part="${part}">このパートで練習</button>${renderWordSearchLinkHtml(w.en)}</span></div>`;
+      return `<div class="weak-item search-item"><span class="weak-item-main">${posBadgeHtml(w.pos, w.subpos)}<span class="weak-en">${escapeHtmlAttr(disp)}</span><span class="search-ja">${escapeHtmlAttr(w.ja)}</span><span class="weak-badge search-mastery ${ml.cls}">${ml.text}</span>${gradeTierBadgesHtml(w)}</span><span class="weak-item-actions"><button class="btn-sub search-practice-btn" type="button" data-practice-grade="${escapeHtmlAttr(w.grade)}" data-practice-part="${part}">このパートで練習</button>${renderWordSearchLinkHtml(w.en)}</span></div>`;
     }).join('');
   }
 
@@ -9307,7 +9700,6 @@
       if (!weaks.length) {
         body.innerHTML = `<div style="padding:18px;text-align:center;color:#5b462d">現在、苦手単語はありません！</div>`;
       } else {
-        const gradeShortMap = new Map(GRADES.map((g) => [g.id, g.short]));
         body.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
             <span style="font-size:12px;font-weight:700">苦手単語 ${weaks.length}語（ノーヒント2連続正解で卒業）</span>
@@ -9315,8 +9707,7 @@
           </div>
           <div class="weak-list">${weaks.map((w) => {
             const st = store.stats[w.id] || {};
-            const gTag = `<span class="weak-grade-tag">[${gradeShortMap.get(w.grade) || w.grade}]</span>`;
-            return `<div class="weak-item"><span class="weak-item-main">${gTag}<span class="weak-en">${w.en}</span> — ${w.ja} ${tierExtraBadgeHtml(w.tier)}</span><span class="weak-item-actions"><span class="weak-badge">あと${Math.max(1, 2 - (st.weakClear || 0))}回連続</span>${renderWordSearchLinkHtml(w.en)}</span></div>`;
+            return `<div class="weak-item"><span class="weak-item-main">${posBadgeHtml(w.pos, w.subpos)}<span class="weak-en">${escapeHtmlAttr(w.en)}</span><span>— ${escapeHtmlAttr(w.ja)}</span>${gradeTierBadgesHtml(w)}</span><span class="weak-item-actions"><span class="weak-badge">あと${Math.max(1, 2 - (st.weakClear || 0))}回連続</span>${renderWordSearchLinkHtml(w.en)}</span></div>`;
           }).join('')}</div>`;
         document.getElementById('btn-karte-start-weak')?.addEventListener('click', () => {
           requestGyroTiltPermission();
@@ -9333,9 +9724,15 @@
       } else {
         body.innerHTML = `
           <div style="font-size:12px;font-weight:700;margin-bottom:6px">最近の印字履歴（計 ${typedRows.length}語）</div>
-          <div class="weak-list">${typedRows.slice().reverse().map((h, i) =>
-            `<div class="weak-item"><span class="weak-item-main">#${typedRows.length - i} <span class="weak-en">${formatTypedDisplay(h.text, lowercaseMode)}</span>${h.ok === false ? ` → ${h.en}` : ''}${h.ja ? `（${h.ja}）` : ''}${tierExtraBadgeHtml(h.tier)}</span><span class="weak-item-actions"><span class="weak-badge">${h.ok === true ? '✓ 正解' : h.ok === false ? '× ミス' : '試し打ち'}</span>${renderWordSearchLinkHtml(h)}</span></div>`
-          ).join('')}</div>`;
+          <div class="weak-list">${typedRows.slice().reverse().map((h, i) => {
+            const isQuizRow = h.ok === true || h.ok === false;
+            const pBadge = isQuizRow ? posBadgeHtml(h.mainPos || h.pos) : '';
+            const gtTarget = isQuizRow
+              ? (h.wordId ? { id: h.wordId, grade: h.grade, tier: h.tier } : (h.grade ? { grade: h.grade, tier: h.tier } : null))
+              : null;
+            const gtBadges = gtTarget ? gradeTierBadgesHtml(gtTarget) : '';
+            return `<div class="weak-item"><span class="weak-item-main">${pBadge}<span class="history-num">#${typedRows.length - i}</span><span class="weak-en">${escapeHtmlAttr(formatTypedDisplay(h.text, lowercaseMode))}</span>${h.ok === false ? `<span>→ ${escapeHtmlAttr(h.en)}</span>` : ''}${h.ja ? `<span>（${escapeHtmlAttr(h.ja)}）</span>` : ''}${gtBadges}</span><span class="weak-item-actions"><span class="weak-badge">${h.ok === true ? '✓ 正解' : h.ok === false ? '× ミス' : '試し打ち'}</span>${renderWordSearchLinkHtml(h)}</span></div>`;
+          }).join('')}</div>`;
       }
     }
   }
@@ -11019,9 +11416,15 @@
           if (q.grade && GRADE_META.has(q.grade)) gradesToLoad.add(q.grade);
           for (let i = 0; i < q.queue.length; i++) {
             const item = q.queue[i] || {};
-            // フェーズ13：旧 ID から移行した正規 ID の級（移行で級が変わったケースも含む）を読み込む
-            const g = gradeFromWordId(item.id) || item.grade;
+            const cid = canonicalizeWordId(String(item.id || ''), getWordIdMigration());
+            // 複数級共有語は中断時の級（item.grade）を優先ロードし、★1発展が★2基本へ化けるのを防ぐ
+            const cidGrades = gradesOfWordId(cid);
+            const g = (item.grade && GRADE_META.has(item.grade)) ? item.grade : (cidGrades[0] || '');
             if (g && GRADE_META.has(g)) gradesToLoad.add(g);
+            // 旧 ID 移行で所属級が変わった場合は正規 ID の所属級も読み込む
+            if (cidGrades.length && (!item.grade || !cidGrades.includes(item.grade)) && GRADE_META.has(cidGrades[0])) {
+              gradesToLoad.add(cidGrades[0]);
+            }
           }
           let loadOk = true;
           try {
@@ -11040,14 +11443,16 @@
             if (q.posTier === 'core' || q.posTier === 'extra') quiz.posTier = q.posTier;
             quiz.count = Number(q.count) || quiz.count;
             quiz.hintEnabled = q.hintEnabled !== false;
-            // フェーズ13：移行済み ID を現行語データへ再紐付けし、現行データに無い語はスナップショット内容で復元する
-            quiz.queue = q.queue.map((w) => {
-              const item = w || {};
-              const cid = canonicalizeWordId(String(item.id || ''), getWordIdMigration());
-              const cur = cid ? WORD_BY_ID.get(cid) : null;
-              if (cur) return cur;
-              return unpackWordRow(Object.assign({}, item, { id: cid || item.id }), item.grade || quiz.grade);
-            });
+            // (item.grade, cid) ペアを優先照合して元の級配置へ復元する（旧 ID 移行で級が変わった場合のみ代表語へフォールバック）
+            const mig = getWordIdMigration();
+            quiz.queue = q.queue.map((w) => resolveRestoredQueueItem(
+              w,
+              mig,
+              getWordPlacement,
+              (id) => WORD_BY_ID.get(id) || null,
+              quiz.grade,
+              unpackWordRow,
+            ));
             quiz.targetCount = isOmakaseCourse(quiz, getGradeMeta(quiz.grade))
               ? (Math.max(quiz.queue.length, Math.floor(Number(q.targetCount) || 0)) || quiz.queue.length)
               : quiz.queue.length;

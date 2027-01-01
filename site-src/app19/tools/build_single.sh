@@ -52,6 +52,7 @@ GRADE_SPECS = [
     ("2", "e2", "eiken2.json"),
     ("pre1", "ep1", "eiken_pre1.json"),
 ]
+PREFIX_TO_GRADE = {prefix: grade for grade, prefix, _ in GRADE_SPECS}
 POS_KEYS = ("noun", "verb", "adj", "adv", "other")
 SUBPOS_KEYS = ("noun", "verb", "adj", "adv", "prep", "conj", "pron", "aux", "num", "other")
 
@@ -101,10 +102,13 @@ def normalize_row(w, default_grade):
     ]
 
 manifest_grades = []
-grand_total = 0
-total_pos_counts = {k: 0 for k in POS_KEYS}
-total_subpos_counts = {k: 0 for k in SUBPOS_KEYS}
-total_tier_counts = {"core": 0, "extra": 0}
+placement_total = 0
+placement_tier_counts = {"core": 0, "extra": 0}
+unique_pos_counts = {k: 0 for k in POS_KEYS}
+unique_subpos_counts = {k: 0 for k in SUBPOS_KEYS}
+placements_by_id = {}
+unique_meta = {}
+unique_source_counts = {grade: 0 for grade, _, _ in GRADE_SPECS}
 has_any_subpos = False
 
 for grade, prefix, filename in GRADE_SPECS:
@@ -130,6 +134,7 @@ for grade, prefix, filename in GRADE_SPECS:
     extra_count = 0
     core_parts = 0
     extra_max_part = 0
+    seen_in_grade = set()
     grade_has_subpos = src_subpos_counts is not None or any(
         (isinstance(w, dict) and bool(w.get("subpos"))) or (isinstance(w, list) and len(w) > 10 and bool(w[10]))
         for w in raw_words
@@ -137,17 +142,20 @@ for grade, prefix, filename in GRADE_SPECS:
     if grade_has_subpos:
         has_any_subpos = True
     for r in compact_rows:
+        wid = r[0]
+        if wid in seen_in_grade:
+            raise ValueError(f"同一級 {grade} 内で word_id が重複しています: {wid}")
+        seen_in_grade.add(wid)
         p = r[2]
         if 1 <= p <= max_part:
             part_sizes[p - 1] += 1
         pk = r[3] if r[3] in pos_counts else "other"
         pos_counts[pk] += 1
-        total_pos_counts[pk] += 1
         spk = r[10] if r[10] in subpos_counts else "other"
         subpos_counts[spk] += 1
-        total_subpos_counts[spk] += 1
+        tier = r[11]
         # tier 別の基本語数・発展語数とパート境界を集計（基本が Part 1〜coreParts、発展がその後に連番）
-        if r[11] == "extra":
+        if tier == "extra":
             extra_count += 1
             if p > extra_max_part:
                 extra_max_part = p
@@ -155,9 +163,20 @@ for grade, prefix, filename in GRADE_SPECS:
             core_count += 1
             if p > core_parts:
                 core_parts = p
+
+        # v3 複数級共有集計: GRADE_SPECS 昇順で初回出現した級が source_grade（最下位級）
+        placements_by_id.setdefault(wid, []).append([grade, tier, p])
+        if wid not in unique_meta:
+            unique_source_counts[grade] += 1
+            unique_meta[wid] = {"pos": pk, "subpos": spk, "has_core": (tier == "core")}
+            unique_pos_counts[pk] += 1
+            unique_subpos_counts[spk] += 1
+        elif tier == "core":
+            unique_meta[wid]["has_core"] = True
+
     extra_parts = (max_part - core_parts) if extra_max_part > 0 else 0
-    total_tier_counts["core"] += core_count
-    total_tier_counts["extra"] += extra_count
+    placement_tier_counts["core"] += core_count
+    placement_tier_counts["extra"] += extra_count
 
     out_grade_path = os.path.join(out_data_dir, filename)
     grade_json = json.dumps(compact_rows, ensure_ascii=False, separators=(",", ":"))
@@ -176,27 +195,63 @@ for grade, prefix, filename in GRADE_SPECS:
         "coreParts": core_parts,
         "extraCount": extra_count,
         "extraParts": extra_parts,
+        "uniqueSourceCount": unique_source_counts[grade],
     }
     if grade_has_subpos:
         grade_entry["subposCounts"] = subpos_counts
     manifest_grades.append(grade_entry)
-    grand_total += len(compact_rows)
-    print(f"[app19] Wrote {out_grade_path} ({len(compact_rows)} words, {max_part} parts, core {core_count}/{core_parts}P, extra {extra_count}/{extra_parts}P, {len(grade_json)} chars)")
+    placement_total += len(compact_rows)
+    print(f"[app19] Wrote {out_grade_path} ({len(compact_rows)} words, {max_part} parts, core {core_count}/{core_parts}P, extra {extra_count}/{extra_parts}P, own {unique_source_counts[grade]}, {len(grade_json)} chars)")
+
+# 累計ユニーク語数・sharedPlacements・relocatedPlacements の算出と不変条件検証
+cum_unique = 0
+for ge in manifest_grades:
+    cum_unique += ge["uniqueSourceCount"]
+    ge["uniqueCumulative"] = cum_unique
+
+unique_total = len(unique_meta)
+assert cum_unique == unique_total, f"uniqueCumulative 合計不一致: {cum_unique} != {unique_total}"
+
+unique_core = sum(1 for m in unique_meta.values() if m["has_core"])
+unique_extra_only = unique_total - unique_core
+tier_counts = {"core": unique_core, "extra": unique_extra_only}
+unique_tier_counts = {"core": unique_core, "extraOnly": unique_extra_only}
+
+shared_placements = {}
+relocated_placements = {}
+for wid in sorted(placements_by_id.keys()):
+    pl = placements_by_id[wid]
+    if len(pl) == 2:
+        if not (pl[0][1] == "extra" and pl[1][1] == "core"):
+            raise ValueError(f"2配置の tier 契約違反: {wid} -> {pl}")
+        shared_placements[wid] = pl
+    elif len(pl) == 1:
+        prefix = wid.split(":")[0]
+        if PREFIX_TO_GRADE.get(prefix) != pl[0][0]:
+            relocated_placements[wid] = pl
+    else:
+        raise ValueError(f"配置数が 1〜2 以外です: {wid} -> {pl}")
 
 manifest = {
-    "version": 2,
-    "total": grand_total,
-    "tierCounts": total_tier_counts,
-    "posCounts": total_pos_counts,
+    "version": 3,
+    "total": unique_total,
+    "uniqueTotal": unique_total,
+    "placementTotal": placement_total,
+    "tierCounts": tier_counts,
+    "uniqueTierCounts": unique_tier_counts,
+    "placementTierCounts": placement_tier_counts,
+    "posCounts": unique_pos_counts,
     "grades": manifest_grades,
+    "sharedPlacements": shared_placements,
+    "relocatedPlacements": relocated_placements,
 }
 if has_any_subpos:
-    manifest["subposCounts"] = total_subpos_counts
+    manifest["subposCounts"] = unique_subpos_counts
 manifest_path = os.path.join(out_data_dir, "manifest.json")
 manifest_json = json.dumps(manifest, ensure_ascii=False, separators=(",", ":"))
 with open(manifest_path, "w", encoding="utf-8", newline="\n") as f:
     f.write(manifest_json)
-print(f"[app19] Wrote {manifest_path} (total={grand_total}, tierCounts={total_tier_counts}, {len(manifest_json)} chars)")
+print(f"[app19] Wrote {manifest_path} (unique={unique_total}, placement={placement_total}, shared={len(shared_placements)}, relocated={len(relocated_placements)}, {len(manifest_json)} chars)")
 
 # 旧 ID → 新 ID 移行マップをインライン埋め込み用と静的配信先の両方へ出力
 migration_src = os.path.join(src_data_dir, "word_id_migration.json")
@@ -232,7 +287,7 @@ bundle_info = bundle_single_html(
     },
     label="app19",
 )
-print(f"[app19] Embedded manifest ({len(embed_manifest)} chars JSON, total={grand_total} words)")
+print(f"[app19] Embedded manifest ({len(embed_manifest)} chars JSON, unique={unique_total}, placement={placement_total})")
 print(f"[app19] Embedded word_id_migration ({len(embed_migration)} chars JSON)")
 print(f"[app19] Embedded gymnopedie.js ({len(gym_js)} chars)")
 print(f"[app19] Wrote {out_path} ({bundle_info['html_chars']} chars / {bundle_info['html_bytes']} bytes)")

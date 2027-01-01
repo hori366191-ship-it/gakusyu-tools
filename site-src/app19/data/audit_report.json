@@ -1,20 +1,69 @@
 {
+  "version": 3,
   "ok": true,
   "errorCount": 0,
   "errors": [],
+  "exactJaCollisions": 0,
+  "enPosCollisions": 0,
+  "idDuplicatesInGrade": 0,
+  "uniqueTotal": 7787,
+  "placementTotal": 8073,
+  "sharedCount": 286,
+  "relocatedCount": 369,
+  "uniqueTierCounts": {
+    "core": 4690,
+    "extraOnly": 3097
+  },
+  "placementTierCounts": {
+    "core": 4690,
+    "extra": 3383
+  },
+  "jumpDistribution": {
+    "+0": 4404,
+    "+1": 246,
+    "+2": 37,
+    "+3": 3,
+    "+4": 0,
+    "+5": 0,
+    "None": 3097
+  },
+  "jaCollisionOverrides": [
+    {
+      "id": "e3:awful:adj",
+      "en": "awful",
+      "pos": "adj",
+      "ja": "ひどい・とても嫌な"
+    },
+    {
+      "id": "ep2:certainly:adv",
+      "en": "certainly",
+      "pos": "adv",
+      "ja": "確かに・間違いなく"
+    }
+  ],
   "summary": {
     "totalWords": 7787,
+    "uniqueTotal": 7787,
+    "placementTotal": 8073,
+    "sharedCount": 286,
+    "relocatedCount": 369,
     "tierCounts": {
-      "core": 4020,
-      "extra": 3767
+      "core": 4690,
+      "extra": 3097
+    },
+    "uniqueTierCounts": {
+      "core": 4690,
+      "extraOnly": 3097
+    },
+    "placementTierCounts": {
+      "core": 4690,
+      "extra": 3383
     },
     "exactJaCollisions": 0,
-    "collisionsResolved": 0,
-    "collisionResolutions": [],
-    "gradeMoveCount": 221,
-    "mergedCount": 19,
-    "removedCount": 14,
+    "enPosCollisions": 0,
+    "idDuplicatesInGrade": 0,
     "mapCount": 230,
+    "removedCount": 14,
     "mapMissingValues": 0,
     "mapSelfLoops": 0,
     "mapChains": 0,
@@ -23,429 +72,1051 @@
   "grades": [
     {
       "grade": "5",
-      "total": 675,
-      "coreCount": 280,
-      "coreParts": 14,
-      "extraCount": 395,
-      "extraParts": 20,
-      "parts": 34,
-      "coreRange": [
-        250,
-        300
-      ],
-      "coreInRange": true,
-      "coreRangeOk": true
+      "star": "★1",
+      "uniqueSourceCount": 700,
+      "uniqueCumulative": 700,
+      "coreCount": 504,
+      "inflowCount": 0,
+      "coreParts": 26,
+      "extraCount": 196,
+      "extraParts": 10,
+      "total": 700,
+      "parts": 36,
+      "partSizes": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        4,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        16
+      ]
     },
     {
       "grade": "4",
-      "total": 428,
-      "coreCount": 360,
-      "coreParts": 18,
-      "extraCount": 68,
-      "extraParts": 4,
-      "parts": 22,
-      "coreRange": [
-        350,
-        450
-      ],
-      "coreInRange": true,
-      "coreRangeOk": true
+      "star": "★2",
+      "uniqueSourceCount": 579,
+      "uniqueCumulative": 1279,
+      "coreCount": 640,
+      "inflowCount": 143,
+      "coreParts": 32,
+      "extraCount": 82,
+      "extraParts": 5,
+      "total": 722,
+      "parts": 37,
+      "partSizes": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        2
+      ]
     },
     {
       "grade": "3",
-      "total": 747,
-      "coreCount": 520,
-      "coreParts": 26,
-      "extraCount": 227,
-      "extraParts": 12,
-      "parts": 38,
-      "coreRange": [
-        450,
-        600
-      ],
-      "coreInRange": true,
-      "coreRangeOk": true
+      "star": "★3",
+      "uniqueSourceCount": 965,
+      "uniqueCumulative": 2244,
+      "coreCount": 951,
+      "inflowCount": 90,
+      "coreParts": 48,
+      "extraCount": 104,
+      "extraParts": 6,
+      "total": 1055,
+      "parts": 54,
+      "partSizes": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        11,
+        20,
+        20,
+        20,
+        20,
+        20,
+        4
+      ]
     },
     {
       "grade": "pre2",
-      "total": 1145,
-      "coreCount": 700,
-      "coreParts": 35,
-      "extraCount": 445,
-      "extraParts": 23,
-      "parts": 58,
-      "coreRange": [
-        600,
-        800
-      ],
-      "coreInRange": true,
-      "coreRangeOk": true
+      "star": "★4",
+      "uniqueSourceCount": 894,
+      "uniqueCumulative": 3138,
+      "coreCount": 589,
+      "inflowCount": 12,
+      "coreParts": 30,
+      "extraCount": 317,
+      "extraParts": 16,
+      "total": 906,
+      "parts": 46,
+      "partSizes": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        9,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        17
+      ]
     },
     {
       "grade": "2",
-      "total": 1970,
-      "coreCount": 960,
-      "coreParts": 48,
-      "extraCount": 1010,
-      "extraParts": 51,
-      "parts": 99,
-      "coreRange": [
-        800,
-        1100
-      ],
-      "coreInRange": true,
-      "coreRangeOk": true
+      "star": "★5",
+      "uniqueSourceCount": 1850,
+      "uniqueCumulative": 4988,
+      "coreCount": 1093,
+      "inflowCount": 29,
+      "coreParts": 55,
+      "extraCount": 786,
+      "extraParts": 40,
+      "total": 1879,
+      "parts": 95,
+      "partSizes": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        13,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        6
+      ]
     },
     {
       "grade": "pre1",
-      "total": 2822,
-      "coreCount": 1200,
-      "coreParts": 60,
-      "extraCount": 1622,
-      "extraParts": 82,
-      "parts": 142,
-      "coreRange": [
-        1000,
-        1400
-      ],
-      "coreInRange": true,
-      "coreRangeOk": true
+      "star": "★6",
+      "uniqueSourceCount": 2799,
+      "uniqueCumulative": 7787,
+      "coreCount": 913,
+      "inflowCount": 12,
+      "coreParts": 46,
+      "extraCount": 1898,
+      "extraParts": 95,
+      "total": 2811,
+      "parts": 141,
+      "partSizes": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        13,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        18
+      ]
+    }
+  ],
+  "v3Samples": [
+    {
+      "id": "e5:internet:noun",
+      "en": "Internet",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "4",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 31
+        },
+        {
+          "grade": "4",
+          "tier": "core",
+          "part": 27
+        }
+      ]
+    },
+    {
+      "id": "e5:airplane:noun",
+      "en": "airplane",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "4",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 31
+        },
+        {
+          "grade": "4",
+          "tier": "core",
+          "part": 28
+        }
+      ]
+    },
+    {
+      "id": "e5:hometown:noun",
+      "en": "hometown",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "4",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 33
+        },
+        {
+          "grade": "4",
+          "tier": "core",
+          "part": 31
+        }
+      ]
+    },
+    {
+      "id": "e5:basketball:noun",
+      "en": "basketball",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "4",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 32
+        },
+        {
+          "grade": "4",
+          "tier": "core",
+          "part": 31
+        }
+      ]
+    },
+    {
+      "id": "e5:volleyball:noun",
+      "en": "volleyball",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "4",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 33
+        },
+        {
+          "grade": "4",
+          "tier": "core",
+          "part": 32
+        }
+      ]
+    },
+    {
+      "id": "e5:grandfather:noun",
+      "en": "grandfather",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "4",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 32
+        },
+        {
+          "grade": "4",
+          "tier": "core",
+          "part": 32
+        }
+      ]
+    },
+    {
+      "id": "e5:grandmother:noun",
+      "en": "grandmother",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "4",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 31
+        },
+        {
+          "grade": "4",
+          "tier": "core",
+          "part": 31
+        }
+      ]
+    },
+    {
+      "id": "e5:girlfriend:noun",
+      "en": "girlfriend",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "4",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 33
+        },
+        {
+          "grade": "4",
+          "tier": "core",
+          "part": 32
+        }
+      ]
+    },
+    {
+      "id": "e5:t-shirt:noun",
+      "en": "T-shirt",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "4",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 32
+        },
+        {
+          "grade": "4",
+          "tier": "core",
+          "part": 32
+        }
+      ]
+    },
+    {
+      "id": "e5:living_room:noun",
+      "en": "living room",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "4",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 33
+        },
+        {
+          "grade": "4",
+          "tier": "core",
+          "part": 32
+        }
+      ]
+    },
+    {
+      "id": "e4:last_name:noun",
+      "en": "last name",
+      "pos": "noun",
+      "source_grade": "4",
+      "core_grade": "4",
+      "placements": [
+        {
+          "grade": "4",
+          "tier": "core",
+          "part": 32
+        }
+      ]
+    },
+    {
+      "id": "ep2:high_school:noun",
+      "en": "high school",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "4",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 34
+        },
+        {
+          "grade": "4",
+          "tier": "core",
+          "part": 32
+        }
+      ]
+    },
+    {
+      "id": "e5:mobile_phone:noun",
+      "en": "mobile phone",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "3",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 35
+        },
+        {
+          "grade": "3",
+          "tier": "core",
+          "part": 47
+        }
+      ]
+    },
+    {
+      "id": "e5:swimming_pool:noun",
+      "en": "swimming pool",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": "3",
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 35
+        },
+        {
+          "grade": "3",
+          "tier": "core",
+          "part": 48
+        }
+      ]
+    },
+    {
+      "id": "e4:dining_room:noun",
+      "en": "dining room",
+      "pos": "noun",
+      "source_grade": "4",
+      "core_grade": "3",
+      "placements": [
+        {
+          "grade": "4",
+          "tier": "extra",
+          "part": 35
+        },
+        {
+          "grade": "3",
+          "tier": "core",
+          "part": 47
+        }
+      ]
+    },
+    {
+      "id": "e4:dictionary:noun",
+      "en": "dictionary",
+      "pos": "noun",
+      "source_grade": "4",
+      "core_grade": "3",
+      "placements": [
+        {
+          "grade": "4",
+          "tier": "extra",
+          "part": 33
+        },
+        {
+          "grade": "3",
+          "tier": "core",
+          "part": 35
+        }
+      ]
+    },
+    {
+      "id": "ep2:environment:noun",
+      "en": "environment",
+      "pos": "noun",
+      "source_grade": "3",
+      "core_grade": "3",
+      "placements": [
+        {
+          "grade": "3",
+          "tier": "core",
+          "part": 29
+        }
+      ]
+    },
+    {
+      "id": "e4:restaurant:noun",
+      "en": "restaurant",
+      "pos": "noun",
+      "source_grade": "4",
+      "core_grade": "3",
+      "placements": [
+        {
+          "grade": "4",
+          "tier": "extra",
+          "part": 33
+        },
+        {
+          "grade": "3",
+          "tier": "core",
+          "part": 12
+        }
+      ]
+    },
+    {
+      "id": "ep2:strawberry:noun",
+      "en": "strawberry",
+      "pos": "noun",
+      "source_grade": "4",
+      "core_grade": "3",
+      "placements": [
+        {
+          "grade": "4",
+          "tier": "extra",
+          "part": 34
+        },
+        {
+          "grade": "3",
+          "tier": "core",
+          "part": 43
+        }
+      ]
+    },
+    {
+      "id": "e4:supermarket:noun",
+      "en": "supermarket",
+      "pos": "noun",
+      "source_grade": "4",
+      "core_grade": "3",
+      "placements": [
+        {
+          "grade": "4",
+          "tier": "extra",
+          "part": 33
+        },
+        {
+          "grade": "3",
+          "tier": "core",
+          "part": 41
+        }
+      ]
+    },
+    {
+      "id": "e5:apron:noun",
+      "en": "apron",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": null,
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 36
+        }
+      ]
+    },
+    {
+      "id": "e5:vase:noun",
+      "en": "vase",
+      "pos": "noun",
+      "source_grade": "5",
+      "core_grade": null,
+      "placements": [
+        {
+          "grade": "5",
+          "tier": "extra",
+          "part": 36
+        }
+      ]
+    },
+    {
+      "id": "e3:tights:noun",
+      "en": "tights",
+      "pos": "noun",
+      "source_grade": "3",
+      "core_grade": null,
+      "placements": [
+        {
+          "grade": "3",
+          "tier": "extra",
+          "part": 52
+        }
+      ]
+    },
+    {
+      "id": "e3:swimsuit:noun",
+      "en": "swimsuit",
+      "pos": "noun",
+      "source_grade": "3",
+      "core_grade": null,
+      "placements": [
+        {
+          "grade": "3",
+          "tier": "extra",
+          "part": 52
+        }
+      ]
+    },
+    {
+      "id": "e3:pronunciation:noun",
+      "en": "pronunciation",
+      "pos": "noun",
+      "source_grade": "3",
+      "core_grade": "2",
+      "placements": [
+        {
+          "grade": "3",
+          "tier": "extra",
+          "part": 49
+        },
+        {
+          "grade": "2",
+          "tier": "core",
+          "part": 53
+        }
+      ]
+    },
+    {
+      "id": "e3:advertisement:noun",
+      "en": "advertisement",
+      "pos": "noun",
+      "source_grade": "3",
+      "core_grade": "2",
+      "placements": [
+        {
+          "grade": "3",
+          "tier": "extra",
+          "part": 49
+        },
+        {
+          "grade": "2",
+          "tier": "core",
+          "part": 53
+        }
+      ]
+    },
+    {
+      "id": "e3:psychologist:noun",
+      "en": "psychologist",
+      "pos": "noun",
+      "source_grade": "3",
+      "core_grade": "pre1",
+      "placements": [
+        {
+          "grade": "3",
+          "tier": "extra",
+          "part": 49
+        },
+        {
+          "grade": "pre1",
+          "tier": "core",
+          "part": 43
+        }
+      ]
+    },
+    {
+      "id": "e4:nationality:noun",
+      "en": "nationality",
+      "pos": "noun",
+      "source_grade": "4",
+      "core_grade": "pre2",
+      "placements": [
+        {
+          "grade": "4",
+          "tier": "extra",
+          "part": 36
+        },
+        {
+          "grade": "pre2",
+          "tier": "core",
+          "part": 29
+        }
+      ]
+    },
+    {
+      "id": "ep2:haven:noun",
+      "en": "haven",
+      "pos": "noun",
+      "source_grade": "pre2",
+      "core_grade": null,
+      "placements": [
+        {
+          "grade": "pre2",
+          "tier": "extra",
+          "part": 34
+        }
+      ]
+    },
+    {
+      "id": "ep1:means:noun",
+      "en": "means",
+      "pos": "noun",
+      "source_grade": "pre1",
+      "core_grade": "pre1",
+      "placements": [
+        {
+          "grade": "pre1",
+          "tier": "core",
+          "part": 20
+        }
+      ]
     }
   ],
   "tierSample": {
     "5": {
       "part1": [
         {
-          "id": "e5:i:other",
-          "en": "I",
-          "pos": "other",
-          "ja": "私は・私が",
-          "tier": "core"
-        },
-        {
-          "id": "e5:go:verb",
-          "en": "go",
+          "id": "e5:may:verb",
+          "en": "may",
           "pos": "verb",
-          "ja": "行く",
+          "ja": "〜してもよい・〜かもしれない",
           "tier": "core"
         },
         {
-          "id": "e5:bad:adj",
-          "en": "bad",
-          "pos": "adj",
-          "ja": "悪い",
-          "tier": "core"
-        },
-        {
-          "id": "e5:now:adv",
-          "en": "now",
-          "pos": "adv",
-          "ja": "今",
-          "tier": "core"
-        },
-        {
-          "id": "e5:bag:noun",
-          "en": "bag",
+          "id": "e5:may:noun",
+          "en": "May",
           "pos": "noun",
-          "ja": "かばん",
-          "tier": "core"
-        },
-        {
-          "id": "e5:near:other",
-          "en": "near",
-          "pos": "other",
-          "ja": "〜の近くに",
-          "tier": "core"
-        },
-        {
-          "id": "e5:buy:verb",
-          "en": "buy",
-          "pos": "verb",
-          "ja": "買う",
-          "tier": "core"
-        },
-        {
-          "id": "e5:big:adj",
-          "en": "big",
-          "pos": "adj",
-          "ja": "大きい",
-          "tier": "core"
-        },
-        {
-          "id": "e5:here:adv",
-          "en": "here",
-          "pos": "adv",
-          "ja": "ここに",
-          "tier": "core"
-        },
-        {
-          "id": "e5:cat:noun",
-          "en": "cat",
-          "pos": "noun",
-          "ja": "猫",
-          "tier": "core"
-        },
-        {
-          "id": "e5:with:other",
-          "en": "with",
-          "pos": "other",
-          "ja": "〜と一緒に",
-          "tier": "core"
-        },
-        {
-          "id": "e5:eat:verb",
-          "en": "eat",
-          "pos": "verb",
-          "ja": "食べる",
-          "tier": "core"
-        },
-        {
-          "id": "e5:hot:adj",
-          "en": "hot",
-          "pos": "adj",
-          "ja": "暑い・熱い",
-          "tier": "core"
-        },
-        {
-          "id": "e5:very:adv",
-          "en": "very",
-          "pos": "adv",
-          "ja": "とても",
-          "tier": "core"
-        },
-        {
-          "id": "e5:dog:noun",
-          "en": "dog",
-          "pos": "noun",
-          "ja": "犬",
-          "tier": "core"
-        },
-        {
-          "id": "e5:as:other",
-          "en": "as",
-          "pos": "other",
-          "ja": "〜として／〜なので",
-          "tier": "core"
-        },
-        {
-          "id": "e5:run:verb",
-          "en": "run",
-          "pos": "verb",
-          "ja": "走る",
-          "tier": "core"
-        },
-        {
-          "id": "e5:new:adj",
-          "en": "new",
-          "pos": "adj",
-          "ja": "新しい",
-          "tier": "core"
-        },
-        {
-          "id": "e5:well:adv",
-          "en": "well",
-          "pos": "adv",
-          "ja": "上手に・よく",
-          "tier": "core"
-        },
-        {
-          "id": "e5:pen:noun",
-          "en": "pen",
-          "pos": "noun",
-          "ja": "ペン",
-          "tier": "core"
-        }
-      ],
-      "part2": [
-        {
-          "id": "e5:at:other",
-          "en": "at",
-          "pos": "other",
-          "ja": "〜に・〜で",
-          "tier": "core"
-        },
-        {
-          "id": "e5:see:verb",
-          "en": "see",
-          "pos": "verb",
-          "ja": "見る・会う（目に入る）",
-          "tier": "core"
-        },
-        {
-          "id": "e5:old:adj",
-          "en": "old",
-          "pos": "adj",
-          "ja": "古い・年をとった",
-          "tier": "core"
-        },
-        {
-          "id": "e5:bike:noun",
-          "en": "bike",
-          "pos": "noun",
-          "ja": "自転車",
-          "tier": "core"
-        },
-        {
-          "id": "e5:by:other",
-          "en": "by",
-          "pos": "other",
-          "ja": "〜のそばに／〜によって",
-          "tier": "core"
-        },
-        {
-          "id": "e5:sit:verb",
-          "en": "sit",
-          "pos": "verb",
-          "ja": "座る",
-          "tier": "core"
-        },
-        {
-          "id": "e5:sad:adj",
-          "en": "sad",
-          "pos": "adj",
-          "ja": "悲しい",
-          "tier": "core"
-        },
-        {
-          "id": "e5:book:noun",
-          "en": "book",
-          "pos": "noun",
-          "ja": "本",
-          "tier": "core"
-        },
-        {
-          "id": "e5:he:other",
-          "en": "he",
-          "pos": "other",
-          "ja": "彼は・彼が",
-          "tier": "core"
-        },
-        {
-          "id": "e5:try:verb",
-          "en": "try",
-          "pos": "verb",
-          "ja": "試す・努力する",
-          "tier": "core"
-        },
-        {
-          "id": "e5:busy:adj",
-          "en": "busy",
-          "pos": "adj",
-          "ja": "忙しい",
-          "tier": "core"
-        },
-        {
-          "id": "e5:desk:noun",
-          "en": "desk",
-          "pos": "noun",
-          "ja": "机",
-          "tier": "core"
-        },
-        {
-          "id": "e5:if:other",
-          "en": "if",
-          "pos": "other",
-          "ja": "もし〜なら",
-          "tier": "core"
-        },
-        {
-          "id": "e5:use:verb",
-          "en": "use",
-          "pos": "verb",
-          "ja": "使う",
-          "tier": "core"
-        },
-        {
-          "id": "e5:cold:adj",
-          "en": "cold",
-          "pos": "adj",
-          "ja": "寒い・冷たい",
-          "tier": "core"
-        },
-        {
-          "id": "e5:milk:noun",
-          "en": "milk",
-          "pos": "noun",
-          "ja": "牛乳",
-          "tier": "core"
-        },
-        {
-          "id": "e5:in:other",
-          "en": "in",
-          "pos": "other",
-          "ja": "〜の中に・〜に",
-          "tier": "core"
-        },
-        {
-          "id": "e5:call:verb",
-          "en": "call",
-          "pos": "verb",
-          "ja": "電話する・呼ぶ",
-          "tier": "core"
-        },
-        {
-          "id": "e5:cute:adj",
-          "en": "cute",
-          "pos": "adj",
-          "ja": "かわいい",
-          "tier": "core"
-        },
-        {
-          "id": "e5:park:noun",
-          "en": "park",
-          "pos": "noun",
-          "ja": "公園",
-          "tier": "core"
-        }
-      ],
-      "part3": [
-        {
-          "id": "e5:it:other",
-          "en": "it",
-          "pos": "other",
-          "ja": "それ（を・は）",
-          "tier": "core"
-        },
-        {
-          "id": "e5:come:verb",
-          "en": "come",
-          "pos": "verb",
-          "ja": "来る",
-          "tier": "core"
-        },
-        {
-          "id": "e5:fast:adj",
-          "en": "fast",
-          "pos": "adj",
-          "ja": "速い",
-          "tier": "core"
-        },
-        {
-          "id": "e5:room:noun",
-          "en": "room",
-          "pos": "noun",
-          "ja": "部屋",
-          "tier": "core"
-        },
-        {
-          "id": "e5:me:other",
-          "en": "me",
-          "pos": "other",
-          "ja": "私を・私に",
-          "tier": "core"
-        },
-        {
-          "id": "e5:cook:verb",
-          "en": "cook",
-          "pos": "verb",
-          "ja": "料理する",
-          "tier": "core"
-        },
-        {
-          "id": "e5:good:adj",
-          "en": "good",
-          "pos": "adj",
-          "ja": "良い",
+          "ja": "5月",
           "tier": "core"
         },
         {
@@ -456,24 +1127,45 @@
           "tier": "core"
         },
         {
-          "id": "e5:of:other",
-          "en": "of",
+          "id": "e5:one:other",
+          "en": "one",
           "pos": "other",
-          "ja": "〜の",
+          "ja": "1（いち）・一つの",
           "tier": "core"
         },
         {
-          "id": "e5:have:verb",
-          "en": "have",
-          "pos": "verb",
-          "ja": "持っている・食べる",
+          "id": "e5:back:noun",
+          "en": "back",
+          "pos": "noun",
+          "ja": "背中・後ろ・裏",
           "tier": "core"
         },
         {
-          "id": "e5:kind:adj",
-          "en": "kind",
-          "pos": "adj",
-          "ja": "親切な",
+          "id": "e5:day:noun",
+          "en": "day",
+          "pos": "noun",
+          "ja": "日・1日・昼間",
+          "tier": "core"
+        },
+        {
+          "id": "e5:book:noun",
+          "en": "book",
+          "pos": "noun",
+          "ja": "本",
+          "tier": "core"
+        },
+        {
+          "id": "e5:hand:noun",
+          "en": "hand",
+          "pos": "noun",
+          "ja": "手・（時計の）針",
+          "tier": "core"
+        },
+        {
+          "id": "e5:back:adv",
+          "en": "back",
+          "pos": "adv",
+          "ja": "後ろへ・戻って",
           "tier": "core"
         },
         {
@@ -484,6 +1176,234 @@
           "tier": "core"
         },
         {
+          "id": "e5:house:noun",
+          "en": "house",
+          "pos": "noun",
+          "ja": "家（建物）",
+          "tier": "core"
+        },
+        {
+          "id": "e5:with:other",
+          "en": "with",
+          "pos": "other",
+          "ja": "〜と一緒に",
+          "tier": "core"
+        },
+        {
+          "id": "e5:year:noun",
+          "en": "year",
+          "pos": "noun",
+          "ja": "年・1年間",
+          "tier": "core"
+        },
+        {
+          "id": "e5:head:noun",
+          "en": "head",
+          "pos": "noun",
+          "ja": "頭・頭脳",
+          "tier": "core"
+        },
+        {
+          "id": "e5:eye:noun",
+          "en": "eye",
+          "pos": "noun",
+          "ja": "目・視力",
+          "tier": "core"
+        },
+        {
+          "id": "e5:two:other",
+          "en": "two",
+          "pos": "other",
+          "ja": "二（2）",
+          "tier": "core"
+        },
+        {
+          "id": "e5:try:verb",
+          "en": "try",
+          "pos": "verb",
+          "ja": "試す・努力する",
+          "tier": "core"
+        },
+        {
+          "id": "e5:face:noun",
+          "en": "face",
+          "pos": "noun",
+          "ja": "顔・表情",
+          "tier": "core"
+        },
+        {
+          "id": "e5:i:other",
+          "en": "I",
+          "pos": "other",
+          "ja": "私は・私が",
+          "tier": "core"
+        },
+        {
+          "id": "e5:water:noun",
+          "en": "water",
+          "pos": "noun",
+          "ja": "水",
+          "tier": "core"
+        }
+      ],
+      "part2": [
+        {
+          "id": "e5:body:noun",
+          "en": "body",
+          "pos": "noun",
+          "ja": "体・身体",
+          "tier": "core"
+        },
+        {
+          "id": "e5:room:noun",
+          "en": "room",
+          "pos": "noun",
+          "ja": "部屋",
+          "tier": "core"
+        },
+        {
+          "id": "e5:today:adv",
+          "en": "today",
+          "pos": "adv",
+          "ja": "今日",
+          "tier": "core"
+        },
+        {
+          "id": "e5:week:noun",
+          "en": "week",
+          "pos": "noun",
+          "ja": "週・1週間",
+          "tier": "core"
+        },
+        {
+          "id": "e5:night:noun",
+          "en": "night",
+          "pos": "noun",
+          "ja": "夜",
+          "tier": "core"
+        },
+        {
+          "id": "e5:like:verb",
+          "en": "like",
+          "pos": "verb",
+          "ja": "好きである",
+          "tier": "core"
+        },
+        {
+          "id": "e5:love:verb",
+          "en": "love",
+          "pos": "verb",
+          "ja": "大好きである・愛する",
+          "tier": "core"
+        },
+        {
+          "id": "e5:look:verb",
+          "en": "look",
+          "pos": "verb",
+          "ja": "見る（目を向ける）",
+          "tier": "core"
+        },
+        {
+          "id": "e5:hair:noun",
+          "en": "hair",
+          "pos": "noun",
+          "ja": "髪の毛・毛",
+          "tier": "core"
+        },
+        {
+          "id": "e5:run:verb",
+          "en": "run",
+          "pos": "verb",
+          "ja": "走る",
+          "tier": "core"
+        },
+        {
+          "id": "e5:man:noun",
+          "en": "man",
+          "pos": "noun",
+          "ja": "男性・男",
+          "tier": "core"
+        },
+        {
+          "id": "e5:music:noun",
+          "en": "music",
+          "pos": "noun",
+          "ja": "音楽",
+          "tier": "core"
+        },
+        {
+          "id": "e5:stop:verb",
+          "en": "stop",
+          "pos": "verb",
+          "ja": "止まる・止める",
+          "tier": "core"
+        },
+        {
+          "id": "e5:call:verb",
+          "en": "call",
+          "pos": "verb",
+          "ja": "電話する・呼ぶ",
+          "tier": "core"
+        },
+        {
+          "id": "e5:when:other",
+          "en": "when",
+          "pos": "other",
+          "ja": "いつ（疑問詞）",
+          "tier": "core"
+        },
+        {
+          "id": "e5:open:verb",
+          "en": "open",
+          "pos": "verb",
+          "ja": "開ける",
+          "tier": "core"
+        },
+        {
+          "id": "e5:hour:noun",
+          "en": "hour",
+          "pos": "noun",
+          "ja": "1時間・時刻",
+          "tier": "core"
+        },
+        {
+          "id": "e5:six:other",
+          "en": "six",
+          "pos": "other",
+          "ja": "6（六）",
+          "tier": "core"
+        },
+        {
+          "id": "e5:to:other",
+          "en": "to",
+          "pos": "other",
+          "ja": "〜へ・〜まで",
+          "tier": "core"
+        },
+        {
+          "id": "e5:of:other",
+          "en": "of",
+          "pos": "other",
+          "ja": "〜の",
+          "tier": "core"
+        }
+      ],
+      "part3": [
+        {
+          "id": "e5:in:other",
+          "en": "in",
+          "pos": "other",
+          "ja": "〜の中に・〜に",
+          "tier": "core"
+        },
+        {
+          "id": "e5:it:other",
+          "en": "it",
+          "pos": "other",
+          "ja": "それ（を・は）",
+          "tier": "core"
+        },
+        {
           "id": "e5:on:other",
           "en": "on",
           "pos": "other",
@@ -491,17 +1411,24 @@
           "tier": "core"
         },
         {
-          "id": "e5:help:verb",
-          "en": "help",
-          "pos": "verb",
-          "ja": "手伝う・助ける",
+          "id": "e5:at:other",
+          "en": "at",
+          "pos": "other",
+          "ja": "〜に・〜で",
           "tier": "core"
         },
         {
-          "id": "e5:long:adj",
-          "en": "long",
-          "pos": "adj",
-          "ja": "長い",
+          "id": "e5:he:other",
+          "en": "he",
+          "pos": "other",
+          "ja": "彼は・彼が",
+          "tier": "core"
+        },
+        {
+          "id": "e5:by:other",
+          "en": "by",
+          "pos": "other",
+          "ja": "〜のそばに／〜によって",
           "tier": "core"
         },
         {
@@ -512,31 +1439,94 @@
           "tier": "core"
         },
         {
-          "id": "e5:know:verb",
-          "en": "know",
-          "pos": "verb",
-          "ja": "知っている",
-          "tier": "core"
-        },
-        {
-          "id": "e5:nice:adj",
-          "en": "nice",
-          "pos": "adj",
-          "ja": "すてきな・親切な",
-          "tier": "core"
-        },
-        {
-          "id": "e5:so:other",
-          "en": "so",
+          "id": "e5:we:other",
+          "en": "we",
           "pos": "other",
-          "ja": "だから・それで",
+          "ja": "私たちは（が）",
           "tier": "core"
         },
         {
-          "id": "e5:like:verb",
-          "en": "like",
+          "id": "e5:a:other",
+          "en": "a",
+          "pos": "other",
+          "ja": "1つの・ある（子音の前）",
+          "tier": "core"
+        },
+        {
+          "id": "e5:red:adj",
+          "en": "red",
+          "pos": "adj",
+          "ja": "赤い",
+          "tier": "core"
+        },
+        {
+          "id": "e5:sea:noun",
+          "en": "sea",
+          "pos": "noun",
+          "ja": "海",
+          "tier": "core"
+        },
+        {
+          "id": "e5:car:noun",
+          "en": "car",
+          "pos": "noun",
+          "ja": "自動車・車",
+          "tier": "core"
+        },
+        {
+          "id": "e5:ten:other",
+          "en": "ten",
+          "pos": "other",
+          "ja": "十（10）",
+          "tier": "core"
+        },
+        {
+          "id": "e5:four:other",
+          "en": "four",
+          "pos": "other",
+          "ja": "四（4）",
+          "tier": "core"
+        },
+        {
+          "id": "e5:near:other",
+          "en": "near",
+          "pos": "other",
+          "ja": "〜の近くに",
+          "tier": "core"
+        },
+        {
+          "id": "e5:five:other",
+          "en": "five",
+          "pos": "other",
+          "ja": "5（ご）",
+          "tier": "core"
+        },
+        {
+          "id": "e5:home:noun",
+          "en": "home",
+          "pos": "noun",
+          "ja": "家・家庭・故郷",
+          "tier": "core"
+        },
+        {
+          "id": "e5:walk:verb",
+          "en": "walk",
           "pos": "verb",
-          "ja": "好きである",
+          "ja": "歩く",
+          "tier": "core"
+        },
+        {
+          "id": "e5:park:noun",
+          "en": "park",
+          "pos": "noun",
+          "ja": "公園",
+          "tier": "core"
+        },
+        {
+          "id": "e5:and:other",
+          "en": "and",
+          "pos": "other",
+          "ja": "〜と・そして",
           "tier": "core"
         }
       ]

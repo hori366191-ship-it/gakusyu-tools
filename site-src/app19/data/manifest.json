@@ -1,28 +1,38 @@
 {
-  "version": 2,
+  "version": 3,
   "total": 7787,
+  "uniqueTotal": 7787,
+  "placementTotal": 8073,
+  "tierCounts": {
+    "core": 4690,
+    "extra": 3097
+  },
+  "uniqueTierCounts": {
+    "core": 4690,
+    "extraOnly": 3097
+  },
+  "placementTierCounts": {
+    "core": 4690,
+    "extra": 3383
+  },
   "posCounts": {
-    "other": 245,
+    "noun": 4082,
     "verb": 1392,
     "adj": 1510,
     "adv": 558,
-    "noun": 4082
+    "other": 245
   },
   "subposCounts": {
-    "pron": 82,
+    "noun": 4082,
     "verb": 1380,
     "adj": 1510,
     "adv": 574,
-    "noun": 4082,
     "prep": 76,
     "conj": 22,
-    "other": 19,
+    "pron": 82,
+    "aux": 12,
     "num": 30,
-    "aux": 12
-  },
-  "tierCounts": {
-    "core": 4020,
-    "extra": 3767
+    "other": 19
   },
   "grades": [
     {
@@ -30,8 +40,8 @@
       "prefix": "e5",
       "file": "eiken5.json",
       "label": "5級目安（CEFR-J A1基礎）",
-      "total": 675,
-      "parts": 34,
+      "total": 700,
+      "parts": 36,
       "partSizes": [
         20,
         20,
@@ -58,6 +68,7 @@
         20,
         20,
         20,
+        4,
         20,
         20,
         20,
@@ -66,488 +77,43 @@
         20,
         20,
         20,
-        15
+        20,
+        16
       ],
       "posCounts": {
-        "other": 96,
-        "verb": 73,
-        "adj": 58,
+        "noun": 421,
+        "verb": 79,
+        "adj": 63,
         "adv": 41,
-        "noun": 407
+        "other": 96
       },
       "subposCounts": {
-        "pron": 28,
-        "verb": 69,
-        "adj": 58,
+        "noun": 421,
+        "verb": 75,
+        "adj": 63,
         "adv": 43,
-        "noun": 407,
         "prep": 18,
         "conj": 6,
-        "other": 13,
+        "pron": 28,
+        "aux": 4,
         "num": 29,
-        "aux": 4
+        "other": 13
       },
-      "coreCount": 280,
-      "coreParts": 14,
-      "extraCount": 395,
-      "extraParts": 20
+      "coreCount": 504,
+      "coreParts": 26,
+      "extraCount": 196,
+      "extraParts": 10,
+      "uniqueSourceCount": 700,
+      "uniqueCumulative": 700
     },
     {
       "grade": "4",
       "prefix": "e4",
       "file": "eiken4.json",
       "label": "4級目安（CEFR-J A1標準）",
-      "total": 428,
-      "parts": 22,
+      "total": 722,
+      "parts": 37,
       "partSizes": [
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        8
-      ],
-      "posCounts": {
-        "verb": 70,
-        "adj": 93,
-        "adv": 34,
-        "other": 40,
-        "noun": 191
-      },
-      "subposCounts": {
-        "verb": 66,
-        "adj": 93,
-        "adv": 34,
-        "prep": 13,
-        "conj": 3,
-        "pron": 23,
-        "noun": 191,
-        "aux": 4,
-        "other": 1
-      },
-      "coreCount": 360,
-      "coreParts": 18,
-      "extraCount": 68,
-      "extraParts": 4
-    },
-    {
-      "grade": "3",
-      "prefix": "e3",
-      "file": "eiken3.json",
-      "label": "3級目安（CEFR-J A2基礎）",
-      "total": 747,
-      "parts": 38,
-      "partSizes": [
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        7
-      ],
-      "posCounts": {
-        "adj": 73,
-        "noun": 471,
-        "other": 45,
-        "verb": 93,
-        "adv": 65
-      },
-      "subposCounts": {
-        "adj": 73,
-        "noun": 471,
-        "prep": 16,
-        "verb": 93,
-        "pron": 24,
-        "adv": 65,
-        "conj": 3,
-        "other": 1,
-        "num": 1
-      },
-      "coreCount": 520,
-      "coreParts": 26,
-      "extraCount": 227,
-      "extraParts": 12
-    },
-    {
-      "grade": "pre2",
-      "prefix": "ep2",
-      "file": "eiken_pre2.json",
-      "label": "準2級目安（CEFR-J A2発展〜B1基礎）",
-      "total": 1145,
-      "parts": 58,
-      "partSizes": [
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        5
-      ],
-      "posCounts": {
-        "noun": 760,
-        "adv": 63,
-        "other": 8,
-        "verb": 133,
-        "adj": 181
-      },
-      "subposCounts": {
-        "noun": 760,
-        "adv": 66,
-        "prep": 4,
-        "verb": 131,
-        "adj": 181,
-        "conj": 1,
-        "aux": 2
-      },
-      "coreCount": 700,
-      "coreParts": 35,
-      "extraCount": 445,
-      "extraParts": 23
-    },
-    {
-      "grade": "2",
-      "prefix": "e2",
-      "file": "eiken2.json",
-      "label": "2級目安（CEFR-J B1域）",
-      "total": 1970,
-      "parts": 99,
-      "partSizes": [
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        10
-      ],
-      "posCounts": {
-        "noun": 821,
-        "other": 33,
-        "verb": 457,
-        "adj": 508,
-        "adv": 151
-      },
-      "subposCounts": {
-        "noun": 821,
-        "conj": 5,
-        "prep": 13,
-        "pron": 6,
-        "verb": 455,
-        "adj": 508,
-        "adv": 157,
-        "other": 3,
-        "aux": 2
-      },
-      "coreCount": 960,
-      "coreParts": 48,
-      "extraCount": 1010,
-      "extraParts": 51
-    },
-    {
-      "grade": "pre1",
-      "prefix": "ep1",
-      "file": "eiken_pre1.json",
-      "label": "準1級目安（CEFR-J B2〜C1基礎）",
-      "total": 2822,
-      "parts": 142,
-      "partSizes": [
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
-        20,
         20,
         20,
         20,
@@ -587,26 +153,6525 @@
         2
       ],
       "posCounts": {
-        "other": 23,
-        "noun": 1432,
-        "verb": 566,
-        "adj": 597,
-        "adv": 204
+        "noun": 403,
+        "verb": 100,
+        "adj": 127,
+        "adv": 42,
+        "other": 50
       },
       "subposCounts": {
-        "prep": 12,
-        "noun": 1432,
-        "conj": 4,
-        "verb": 566,
-        "adj": 597,
-        "adv": 209,
-        "other": 1,
-        "pron": 1
+        "noun": 403,
+        "verb": 95,
+        "adj": 127,
+        "adv": 42,
+        "prep": 15,
+        "conj": 3,
+        "pron": 24,
+        "aux": 5,
+        "num": 6,
+        "other": 2
       },
-      "coreCount": 1200,
-      "coreParts": 60,
-      "extraCount": 1622,
-      "extraParts": 82
+      "coreCount": 640,
+      "coreParts": 32,
+      "extraCount": 82,
+      "extraParts": 5,
+      "uniqueSourceCount": 579,
+      "uniqueCumulative": 1279
+    },
+    {
+      "grade": "3",
+      "prefix": "e3",
+      "file": "eiken3.json",
+      "label": "3級目安（CEFR-J A2基礎）",
+      "total": 1055,
+      "parts": 54,
+      "partSizes": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        11,
+        20,
+        20,
+        20,
+        20,
+        20,
+        4
+      ],
+      "posCounts": {
+        "noun": 607,
+        "verb": 167,
+        "adj": 135,
+        "adv": 87,
+        "other": 59
+      },
+      "subposCounts": {
+        "noun": 607,
+        "verb": 166,
+        "adj": 135,
+        "adv": 87,
+        "prep": 19,
+        "conj": 3,
+        "pron": 30,
+        "aux": 1,
+        "num": 6,
+        "other": 1
+      },
+      "coreCount": 951,
+      "coreParts": 48,
+      "extraCount": 104,
+      "extraParts": 6,
+      "uniqueSourceCount": 965,
+      "uniqueCumulative": 2244
+    },
+    {
+      "grade": "pre2",
+      "prefix": "ep2",
+      "file": "eiken_pre2.json",
+      "label": "準2級目安（CEFR-J A2発展〜B1基礎）",
+      "total": 906,
+      "parts": 46,
+      "partSizes": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        9,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        17
+      ],
+      "posCounts": {
+        "noun": 637,
+        "verb": 86,
+        "adj": 134,
+        "adv": 41,
+        "other": 8
+      },
+      "subposCounts": {
+        "noun": 637,
+        "verb": 86,
+        "adj": 134,
+        "adv": 44,
+        "prep": 4,
+        "conj": 1,
+        "pron": 0,
+        "aux": 0,
+        "num": 0,
+        "other": 0
+      },
+      "coreCount": 589,
+      "coreParts": 30,
+      "extraCount": 317,
+      "extraParts": 16,
+      "uniqueSourceCount": 894,
+      "uniqueCumulative": 3138
+    },
+    {
+      "grade": "2",
+      "prefix": "e2",
+      "file": "eiken2.json",
+      "label": "2級目安（CEFR-J B1域）",
+      "total": 1879,
+      "parts": 95,
+      "partSizes": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        13,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        6
+      ],
+      "posCounts": {
+        "noun": 815,
+        "verb": 401,
+        "adj": 487,
+        "adv": 150,
+        "other": 26
+      },
+      "subposCounts": {
+        "noun": 815,
+        "verb": 399,
+        "adj": 487,
+        "adv": 156,
+        "prep": 8,
+        "conj": 5,
+        "pron": 4,
+        "aux": 2,
+        "num": 0,
+        "other": 3
+      },
+      "coreCount": 1093,
+      "coreParts": 55,
+      "extraCount": 786,
+      "extraParts": 40,
+      "uniqueSourceCount": 1850,
+      "uniqueCumulative": 4988
+    },
+    {
+      "grade": "pre1",
+      "prefix": "ep1",
+      "file": "eiken_pre1.json",
+      "label": "準1級目安（CEFR-J B2〜C1基礎）",
+      "total": 2811,
+      "parts": 141,
+      "partSizes": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        13,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        18
+      ],
+      "posCounts": {
+        "noun": 1420,
+        "verb": 566,
+        "adj": 598,
+        "adv": 204,
+        "other": 23
+      },
+      "subposCounts": {
+        "noun": 1420,
+        "verb": 566,
+        "adj": 598,
+        "adv": 209,
+        "prep": 12,
+        "conj": 4,
+        "pron": 1,
+        "aux": 0,
+        "num": 0,
+        "other": 1
+      },
+      "coreCount": 913,
+      "coreParts": 46,
+      "extraCount": 1898,
+      "extraParts": 95,
+      "uniqueSourceCount": 2799,
+      "uniqueCumulative": 7787
     }
-  ]
+  ],
+  "sharedPlacements": {
+    "e2:air_force:noun": [
+      [
+        "2",
+        "extra",
+        56
+      ],
+      [
+        "pre1",
+        "core",
+        45
+      ]
+    ],
+    "e2:comma:noun": [
+      [
+        "2",
+        "extra",
+        56
+      ],
+      [
+        "pre1",
+        "core",
+        35
+      ]
+    ],
+    "e2:exchange_rate:noun": [
+      [
+        "2",
+        "extra",
+        56
+      ],
+      [
+        "pre1",
+        "core",
+        46
+      ]
+    ],
+    "e2:excuse:verb": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        30
+      ]
+    ],
+    "e2:hard-working:adj": [
+      [
+        "2",
+        "extra",
+        56
+      ],
+      [
+        "pre1",
+        "core",
+        45
+      ]
+    ],
+    "e2:interview:verb": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        37
+      ]
+    ],
+    "e2:old-fashioned:adj": [
+      [
+        "2",
+        "extra",
+        56
+      ],
+      [
+        "pre1",
+        "core",
+        46
+      ]
+    ],
+    "e2:questionnaire:noun": [
+      [
+        "2",
+        "extra",
+        56
+      ],
+      [
+        "pre1",
+        "core",
+        45
+      ]
+    ],
+    "e2:sneeze:noun": [
+      [
+        "2",
+        "extra",
+        56
+      ],
+      [
+        "pre1",
+        "core",
+        38
+      ]
+    ],
+    "e2:up-to-date:adj": [
+      [
+        "2",
+        "extra",
+        56
+      ],
+      [
+        "pre1",
+        "core",
+        45
+      ]
+    ],
+    "e2:uplifted:adj": [
+      [
+        "2",
+        "extra",
+        56
+      ],
+      [
+        "pre1",
+        "core",
+        43
+      ]
+    ],
+    "e2:welcome:adj": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        26
+      ]
+    ],
+    "e3:advertisement:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "2",
+        "core",
+        53
+      ]
+    ],
+    "e3:advertising:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "pre2",
+        "core",
+        28
+      ]
+    ],
+    "e3:anniversary:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "pre2",
+        "core",
+        30
+      ]
+    ],
+    "e3:appointment:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "pre2",
+        "core",
+        29
+      ]
+    ],
+    "e3:association:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "pre2",
+        "core",
+        26
+      ]
+    ],
+    "e3:entertainment:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "2",
+        "core",
+        49
+      ]
+    ],
+    "e3:exhibition:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "pre2",
+        "core",
+        27
+      ]
+    ],
+    "e3:granddaughter:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "2",
+        "core",
+        55
+      ]
+    ],
+    "e3:instrument:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "pre2",
+        "core",
+        24
+      ]
+    ],
+    "e3:intelligence:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "pre2",
+        "core",
+        28
+      ]
+    ],
+    "e3:occupation:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "pre2",
+        "core",
+        30
+      ]
+    ],
+    "e3:personality:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "pre2",
+        "core",
+        28
+      ]
+    ],
+    "e3:photographer:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "2",
+        "core",
+        54
+      ]
+    ],
+    "e3:photography:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "pre2",
+        "core",
+        30
+      ]
+    ],
+    "e3:pronunciation:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "2",
+        "core",
+        53
+      ]
+    ],
+    "e3:psychologist:noun": [
+      [
+        "3",
+        "extra",
+        49
+      ],
+      [
+        "pre1",
+        "core",
+        43
+      ]
+    ],
+    "e4:anything:other": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        16
+      ]
+    ],
+    "e4:beautiful:adj": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        31
+      ]
+    ],
+    "e4:breakfast:noun": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        12
+      ]
+    ],
+    "e4:butterfly:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        45
+      ]
+    ],
+    "e4:celebration:noun": [
+      [
+        "4",
+        "extra",
+        36
+      ],
+      [
+        "pre2",
+        "core",
+        30
+      ]
+    ],
+    "e4:collection:noun": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        40
+      ]
+    ],
+    "e4:conversation:noun": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        42
+      ]
+    ],
+    "e4:credit_card:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        47
+      ]
+    ],
+    "e4:delicious:adj": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        40
+      ]
+    ],
+    "e4:dictionary:noun": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        35
+      ]
+    ],
+    "e4:difference:noun": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        32
+      ]
+    ],
+    "e4:different:adj": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        20
+      ]
+    ],
+    "e4:difficult:adj": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        14
+      ]
+    ],
+    "e4:dining_room:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        47
+      ]
+    ],
+    "e4:elementary:adj": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "e4:everybody:other": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        34
+      ]
+    ],
+    "e4:everyday:adj": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        44
+      ]
+    ],
+    "e4:everyone:other": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        25
+      ]
+    ],
+    "e4:everything:other": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        25
+      ]
+    ],
+    "e4:everywhere:adv": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        45
+      ]
+    ],
+    "e4:excellent:adj": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "e4:expensive:adj": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "e4:following:adj": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        34
+      ]
+    ],
+    "e4:foreigner:noun": [
+      [
+        "4",
+        "extra",
+        36
+      ],
+      [
+        "2",
+        "core",
+        52
+      ]
+    ],
+    "e4:greet:verb": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "e4:haircut:noun": [
+      [
+        "4",
+        "extra",
+        36
+      ],
+      [
+        "3",
+        "core",
+        45
+      ]
+    ],
+    "e4:handsome:adj": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        46
+      ]
+    ],
+    "e4:headache:noun": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        36
+      ]
+    ],
+    "e4:important:adj": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        10
+      ]
+    ],
+    "e4:interested:adj": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        40
+      ]
+    ],
+    "e4:interesting:adj": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        34
+      ]
+    ],
+    "e4:interview:noun": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        35
+      ]
+    ],
+    "e4:interviewer:noun": [
+      [
+        "4",
+        "extra",
+        36
+      ],
+      [
+        "2",
+        "core",
+        54
+      ]
+    ],
+    "e4:musician:noun": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        30
+      ]
+    ],
+    "e4:nationality:noun": [
+      [
+        "4",
+        "extra",
+        36
+      ],
+      [
+        "pre2",
+        "core",
+        29
+      ]
+    ],
+    "e4:paragraph:noun": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        43
+      ]
+    ],
+    "e4:pleasure:noun": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        40
+      ]
+    ],
+    "e4:reporter:noun": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        38
+      ]
+    ],
+    "e4:restaurant:noun": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        12
+      ]
+    ],
+    "e4:scientist:noun": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        23
+      ]
+    ],
+    "e4:something:other": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        18
+      ]
+    ],
+    "e4:successful:adj": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        40
+      ]
+    ],
+    "e4:suggestion:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        45
+      ]
+    ],
+    "e4:sunshine:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        46
+      ]
+    ],
+    "e4:supermarket:noun": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "e4:terrible:adj": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "e4:umbrella:noun": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        28
+      ]
+    ],
+    "e4:understand:verb": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        13
+      ]
+    ],
+    "e4:waiter:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        43
+      ]
+    ],
+    "e4:waitress:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        45
+      ]
+    ],
+    "e4:wonderful:adj": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        35
+      ]
+    ],
+    "e5:address:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        17
+      ]
+    ],
+    "e5:afternoon:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        13
+      ]
+    ],
+    "e5:airplane:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e5:animal:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        12
+      ]
+    ],
+    "e5:august:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "e5:autumn:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        24
+      ]
+    ],
+    "e5:banana:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        27
+      ]
+    ],
+    "e5:baseball:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        30
+      ]
+    ],
+    "e5:basketball:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "e5:bathroom:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        29
+      ]
+    ],
+    "e5:bedroom:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        16
+      ]
+    ],
+    "e5:birthday:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        29
+      ]
+    ],
+    "e5:bookstore:noun": [
+      [
+        "5",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        42
+      ]
+    ],
+    "e5:bottle:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        16
+      ]
+    ],
+    "e5:boyfriend:noun": [
+      [
+        "5",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        45
+      ]
+    ],
+    "e5:brother:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        2
+      ]
+    ],
+    "e5:bucket:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        22
+      ]
+    ],
+    "e5:building:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        22
+      ]
+    ],
+    "e5:butter:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "e5:button:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e5:cartoon:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e5:cheese:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        19
+      ]
+    ],
+    "e5:chicken:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        21
+      ]
+    ],
+    "e5:chocolate:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        33
+      ]
+    ],
+    "e5:church:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        5
+      ]
+    ],
+    "e5:classmate:noun": [
+      [
+        "5",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        43
+      ]
+    ],
+    "e5:classroom:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        28
+      ]
+    ],
+    "e5:cloth:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "e5:coffee:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "e5:college:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        6
+      ]
+    ],
+    "e5:computer:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        8
+      ]
+    ],
+    "e5:cookie:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        27
+      ]
+    ],
+    "e5:corner:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "e5:course:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        9
+      ]
+    ],
+    "e5:cousin:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        20
+      ]
+    ],
+    "e5:dancing:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        26
+      ]
+    ],
+    "e5:daughter:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        12
+      ]
+    ],
+    "e5:december:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "e5:design:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "e5:dollar:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        16
+      ]
+    ],
+    "e5:driver:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "e5:eighteen:other": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        23
+      ]
+    ],
+    "e5:eighty:other": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        14
+      ]
+    ],
+    "e5:evening:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        10
+      ]
+    ],
+    "e5:fairy:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "e5:family:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        1
+      ]
+    ],
+    "e5:farmer:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        16
+      ]
+    ],
+    "e5:father:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        1
+      ]
+    ],
+    "e5:february:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        20
+      ]
+    ],
+    "e5:fifteen:other": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        12
+      ]
+    ],
+    "e5:fishing:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        16
+      ]
+    ],
+    "e5:flower:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        9
+      ]
+    ],
+    "e5:football:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "e5:fourteen:other": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        18
+      ]
+    ],
+    "e5:friday:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "e5:friend:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        1
+      ]
+    ],
+    "e5:garbage:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e5:girlfriend:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "e5:glasses:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        20
+      ]
+    ],
+    "e5:good_afternoon:other": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "e5:grandfather:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "e5:grandma:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e5:grandmother:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "e5:grandpa:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        29
+      ]
+    ],
+    "e5:grandparent:noun": [
+      [
+        "5",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        46
+      ]
+    ],
+    "e5:ground:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        19
+      ]
+    ],
+    "e5:guitar:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        20
+      ]
+    ],
+    "e5:hamburger:noun": [
+      [
+        "5",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        42
+      ]
+    ],
+    "e5:hometown:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "e5:hundred:other": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        8
+      ]
+    ],
+    "e5:hungry:adj": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        23
+      ]
+    ],
+    "e5:husband:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        8
+      ]
+    ],
+    "e5:ice_cream:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        46
+      ]
+    ],
+    "e5:internet:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        27
+      ]
+    ],
+    "e5:jacket:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        20
+      ]
+    ],
+    "e5:january:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        15
+      ]
+    ],
+    "e5:kite:noun": [
+      [
+        "5",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        40
+      ]
+    ],
+    "e5:knife:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        20
+      ]
+    ],
+    "e5:leader:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        20
+      ]
+    ],
+    "e5:lesson:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        15
+      ]
+    ],
+    "e5:listen:verb": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        12
+      ]
+    ],
+    "e5:living_room:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "e5:machine:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        17
+      ]
+    ],
+    "e5:magazine:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "e5:minute:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        4
+      ]
+    ],
+    "e5:mobile:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        26
+      ]
+    ],
+    "e5:mobile_phone:noun": [
+      [
+        "5",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        47
+      ]
+    ],
+    "e5:monday:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        14
+      ]
+    ],
+    "e5:monkey:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        21
+      ]
+    ],
+    "e5:morning:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        1
+      ]
+    ],
+    "e5:mother:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        1
+      ]
+    ],
+    "e5:mountain:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        5
+      ]
+    ],
+    "e5:newspaper:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        34
+      ]
+    ],
+    "e5:nineteen:other": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        14
+      ]
+    ],
+    "e5:notebook:noun": [
+      [
+        "5",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        39
+      ]
+    ],
+    "e5:november:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "e5:october:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        15
+      ]
+    ],
+    "e5:office:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        11
+      ]
+    ],
+    "e5:orange:adj": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        19
+      ]
+    ],
+    "e5:orange:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "e5:painting:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        27
+      ]
+    ],
+    "e5:parent:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        5
+      ]
+    ],
+    "e5:pencil:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        21
+      ]
+    ],
+    "e5:picnic:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        27
+      ]
+    ],
+    "e5:picture:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        7
+      ]
+    ],
+    "e5:player:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        9
+      ]
+    ],
+    "e5:pocket:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        17
+      ]
+    ],
+    "e5:poster:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        30
+      ]
+    ],
+    "e5:potato:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        22
+      ]
+    ],
+    "e5:practice:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        14
+      ]
+    ],
+    "e5:prince:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        24
+      ]
+    ],
+    "e5:program:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "e5:rabbit:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        27
+      ]
+    ],
+    "e5:reader:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        24
+      ]
+    ],
+    "e5:reading:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        11
+      ]
+    ],
+    "e5:sandwich:noun": [
+      [
+        "5",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        35
+      ]
+    ],
+    "e5:saturday:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        19
+      ]
+    ],
+    "e5:school:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        1
+      ]
+    ],
+    "e5:second:adj": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        2
+      ]
+    ],
+    "e5:september:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        18
+      ]
+    ],
+    "e5:seventeen:other": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        24
+      ]
+    ],
+    "e5:seventy:other": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        14
+      ]
+    ],
+    "e5:shelf:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e5:shopping:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        15
+      ]
+    ],
+    "e5:shower:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        19
+      ]
+    ],
+    "e5:singer:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        17
+      ]
+    ],
+    "e5:sister:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        2
+      ]
+    ],
+    "e5:sixteen:other": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        17
+      ]
+    ],
+    "e5:smoking:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e5:soccer:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "e5:sometimes:adv": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        17
+      ]
+    ],
+    "e5:spring:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "e5:station:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        5
+      ]
+    ],
+    "e5:student:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        1
+      ]
+    ],
+    "e5:subway:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        27
+      ]
+    ],
+    "e5:summer:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        2
+      ]
+    ],
+    "e5:sunday:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        7
+      ]
+    ],
+    "e5:swimming:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        21
+      ]
+    ],
+    "e5:swimming_pool:noun": [
+      [
+        "5",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        48
+      ]
+    ],
+    "e5:t-shirt:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "e5:teacher:noun": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        2
+      ]
+    ],
+    "e5:tennis:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "e5:thirteen:other": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        18
+      ]
+    ],
+    "e5:thousand:other": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        10
+      ]
+    ],
+    "e5:thursday:noun": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        19
+      ]
+    ],
+    "e5:toilet:noun": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "e5:tomato:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e5:tomorrow:adv": [
+      [
+        "5",
+        "extra",
+        27
+      ],
+      [
+        "4",
+        "core",
+        4
+      ]
+    ],
+    "e5:tomorrow:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        11
+      ]
+    ],
+    "e5:tuesday:noun": [
+      [
+        "5",
+        "extra",
+        29
+      ],
+      [
+        "4",
+        "core",
+        16
+      ]
+    ],
+    "e5:turkey:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "e5:vegetable:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        38
+      ]
+    ],
+    "e5:volleyball:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "e5:wednesday:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        27
+      ]
+    ],
+    "e5:window:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        6
+      ]
+    ],
+    "e5:winter:noun": [
+      [
+        "5",
+        "extra",
+        28
+      ],
+      [
+        "4",
+        "core",
+        7
+      ]
+    ],
+    "e5:worker:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        22
+      ]
+    ],
+    "e5:writer:noun": [
+      [
+        "5",
+        "extra",
+        31
+      ],
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "e5:yellow:adj": [
+      [
+        "5",
+        "extra",
+        30
+      ],
+      [
+        "4",
+        "core",
+        16
+      ]
+    ],
+    "e5:yesterday:adv": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        4
+      ]
+    ],
+    "e5:yogurt:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "ep1:judo:noun": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        26
+      ]
+    ],
+    "ep1:kangaroo:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        44
+      ]
+    ],
+    "ep2:air_conditioning:noun": [
+      [
+        "pre2",
+        "extra",
+        32
+      ],
+      [
+        "pre1",
+        "core",
+        46
+      ]
+    ],
+    "ep2:alphabet:noun": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        39
+      ]
+    ],
+    "ep2:automatically:adv": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        54
+      ]
+    ],
+    "ep2:bank_account:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        54
+      ]
+    ],
+    "ep2:calculation:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        48
+      ]
+    ],
+    "ep2:centimeter:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        46
+      ]
+    ],
+    "ep2:championship:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        53
+      ]
+    ],
+    "ep2:character:noun": [
+      [
+        "4",
+        "extra",
+        33
+      ],
+      [
+        "3",
+        "core",
+        24
+      ]
+    ],
+    "ep2:classical_music:noun": [
+      [
+        "pre2",
+        "extra",
+        32
+      ],
+      [
+        "2",
+        "core",
+        55
+      ]
+    ],
+    "ep2:climb:verb": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        29
+      ]
+    ],
+    "ep2:communication:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        51
+      ]
+    ],
+    "ep2:comparative:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        53
+      ]
+    ],
+    "ep2:dinosaur:noun": [
+      [
+        "4",
+        "extra",
+        36
+      ],
+      [
+        "3",
+        "core",
+        47
+      ]
+    ],
+    "ep2:disadvantage:noun": [
+      [
+        "pre2",
+        "extra",
+        32
+      ],
+      [
+        "pre1",
+        "core",
+        44
+      ]
+    ],
+    "ep2:disappointing:adj": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        54
+      ]
+    ],
+    "ep2:elephant:noun": [
+      [
+        "5",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        43
+      ]
+    ],
+    "ep2:embarrassing:adj": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        54
+      ]
+    ],
+    "ep2:fantastic:adj": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        44
+      ]
+    ],
+    "ep2:first_floor:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        47
+      ]
+    ],
+    "ep2:grocery_store:noun": [
+      [
+        "pre2",
+        "extra",
+        32
+      ],
+      [
+        "2",
+        "core",
+        55
+      ]
+    ],
+    "ep2:high_school:noun": [
+      [
+        "5",
+        "extra",
+        34
+      ],
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "ep2:ice_skating:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        55
+      ]
+    ],
+    "ep2:independence:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        53
+      ]
+    ],
+    "ep2:injure:verb": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        44
+      ]
+    ],
+    "ep2:junior:adj": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "ep2:kilogram:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        45
+      ]
+    ],
+    "ep2:kilometer:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        44
+      ]
+    ],
+    "ep2:neighborhood:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        49
+      ]
+    ],
+    "ep2:olympic:adj": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        46
+      ]
+    ],
+    "ep2:philosopher:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        51
+      ]
+    ],
+    "ep2:pineapple:noun": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "ep2:purple:adj": [
+      [
+        "5",
+        "extra",
+        32
+      ],
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "ep2:science_fiction:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        55
+      ]
+    ],
+    "ep2:sleepy:adj": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "ep2:strawberry:noun": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        43
+      ]
+    ],
+    "ep2:successfully:adv": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        54
+      ]
+    ],
+    "ep2:sunflower:noun": [
+      [
+        "4",
+        "extra",
+        35
+      ],
+      [
+        "3",
+        "core",
+        46
+      ]
+    ],
+    "ep2:surprised:adj": [
+      [
+        "4",
+        "extra",
+        34
+      ],
+      [
+        "3",
+        "core",
+        40
+      ]
+    ],
+    "ep2:thirsty:adj": [
+      [
+        "5",
+        "extra",
+        33
+      ],
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "ep2:traffic_jam:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        55
+      ]
+    ],
+    "ep2:transportation:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        53
+      ]
+    ],
+    "ep2:unemployment:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        49
+      ]
+    ],
+    "ep2:unfortunately:adv": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        46
+      ]
+    ],
+    "ep2:weather_forecast:noun": [
+      [
+        "pre2",
+        "extra",
+        31
+      ],
+      [
+        "2",
+        "core",
+        55
+      ]
+    ]
+  },
+  "relocatedPlacements": {
+    "e2:able:adj": [
+      [
+        "4",
+        "core",
+        7
+      ]
+    ],
+    "e2:according_to:other": [
+      [
+        "3",
+        "core",
+        47
+      ]
+    ],
+    "e2:act:verb": [
+      [
+        "3",
+        "core",
+        10
+      ]
+    ],
+    "e2:active:adj": [
+      [
+        "3",
+        "core",
+        27
+      ]
+    ],
+    "e2:amazing:adj": [
+      [
+        "4",
+        "core",
+        29
+      ]
+    ],
+    "e2:ancient:adj": [
+      [
+        "3",
+        "core",
+        25
+      ]
+    ],
+    "e2:ant:noun": [
+      [
+        "5",
+        "core",
+        25
+      ]
+    ],
+    "e2:attend:verb": [
+      [
+        "3",
+        "core",
+        25
+      ]
+    ],
+    "e2:awesome:adj": [
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "e2:beat:verb": [
+      [
+        "3",
+        "core",
+        19
+      ]
+    ],
+    "e2:because_of:other": [
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "e2:bitter:adj": [
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e2:burn:verb": [
+      [
+        "3",
+        "core",
+        22
+      ]
+    ],
+    "e2:camel:noun": [
+      [
+        "4",
+        "core",
+        29
+      ]
+    ],
+    "e2:care:verb": [
+      [
+        "4",
+        "core",
+        8
+      ]
+    ],
+    "e2:control:verb": [
+      [
+        "3",
+        "core",
+        11
+      ]
+    ],
+    "e2:cough:verb": [
+      [
+        "3",
+        "core",
+        19
+      ]
+    ],
+    "e2:cultural:adj": [
+      [
+        "3",
+        "core",
+        35
+      ]
+    ],
+    "e2:damage:noun": [
+      [
+        "3",
+        "core",
+        18
+      ]
+    ],
+    "e2:date:verb": [
+      [
+        "3",
+        "core",
+        6
+      ]
+    ],
+    "e2:design:verb": [
+      [
+        "3",
+        "core",
+        20
+      ]
+    ],
+    "e2:dig:verb": [
+      [
+        "3",
+        "core",
+        29
+      ]
+    ],
+    "e2:dislike:verb": [
+      [
+        "3",
+        "core",
+        37
+      ]
+    ],
+    "e2:dolphin:noun": [
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "e2:enemy:noun": [
+      [
+        "3",
+        "core",
+        28
+      ]
+    ],
+    "e2:escape:verb": [
+      [
+        "3",
+        "core",
+        28
+      ]
+    ],
+    "e2:experience:verb": [
+      [
+        "3",
+        "core",
+        24
+      ]
+    ],
+    "e2:experiment:noun": [
+      [
+        "3",
+        "core",
+        43
+      ]
+    ],
+    "e2:fall:noun": [
+      [
+        "5",
+        "core",
+        11
+      ]
+    ],
+    "e2:feed:verb": [
+      [
+        "4",
+        "core",
+        22
+      ]
+    ],
+    "e2:fifth:noun": [
+      [
+        "4",
+        "core",
+        15
+      ]
+    ],
+    "e2:fight:verb": [
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "e2:finger:noun": [
+      [
+        "4",
+        "core",
+        15
+      ]
+    ],
+    "e2:fish:verb": [
+      [
+        "4",
+        "core",
+        9
+      ]
+    ],
+    "e2:fit:verb": [
+      [
+        "3",
+        "core",
+        7
+      ]
+    ],
+    "e2:fix:verb": [
+      [
+        "4",
+        "core",
+        16
+      ]
+    ],
+    "e2:float:verb": [
+      [
+        "3",
+        "core",
+        36
+      ]
+    ],
+    "e2:future:adj": [
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "e2:giraffe:noun": [
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "e2:government:noun": [
+      [
+        "3",
+        "core",
+        6
+      ]
+    ],
+    "e2:hang:verb": [
+      [
+        "3",
+        "core",
+        14
+      ]
+    ],
+    "e2:heat:verb": [
+      [
+        "3",
+        "core",
+        20
+      ]
+    ],
+    "e2:historical:adj": [
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "e2:huge:adj": [
+      [
+        "4",
+        "core",
+        17
+      ]
+    ],
+    "e2:human:noun": [
+      [
+        "3",
+        "core",
+        13
+      ]
+    ],
+    "e2:hurt:adj": [
+      [
+        "3",
+        "core",
+        20
+      ]
+    ],
+    "e2:including:other": [
+      [
+        "3",
+        "core",
+        28
+      ]
+    ],
+    "e2:instead_of:other": [
+      [
+        "3",
+        "core",
+        47
+      ]
+    ],
+    "e2:introduction:noun": [
+      [
+        "3",
+        "core",
+        44
+      ]
+    ],
+    "e2:kiss:verb": [
+      [
+        "4",
+        "core",
+        24
+      ]
+    ],
+    "e2:kitten:noun": [
+      [
+        "4",
+        "core",
+        30
+      ]
+    ],
+    "e2:last:adv": [
+      [
+        "4",
+        "core",
+        6
+      ]
+    ],
+    "e2:last:verb": [
+      [
+        "3",
+        "core",
+        3
+      ]
+    ],
+    "e2:lead:verb": [
+      [
+        "3",
+        "core",
+        6
+      ]
+    ],
+    "e2:lie:noun": [
+      [
+        "4",
+        "core",
+        17
+      ]
+    ],
+    "e2:lift:verb": [
+      [
+        "3",
+        "core",
+        23
+      ]
+    ],
+    "e2:light:verb": [
+      [
+        "3",
+        "core",
+        7
+      ]
+    ],
+    "e2:little:other": [
+      [
+        "4",
+        "core",
+        9
+      ]
+    ],
+    "e2:live:adj": [
+      [
+        "3",
+        "core",
+        4
+      ]
+    ],
+    "e2:lock:verb": [
+      [
+        "3",
+        "core",
+        27
+      ]
+    ],
+    "e2:main:adj": [
+      [
+        "4",
+        "core",
+        10
+      ]
+    ],
+    "e2:match:verb": [
+      [
+        "3",
+        "core",
+        6
+      ]
+    ],
+    "e2:mile:noun": [
+      [
+        "3",
+        "core",
+        12
+      ]
+    ],
+    "e2:more:adv": [
+      [
+        "4",
+        "core",
+        6
+      ]
+    ],
+    "e2:name:verb": [
+      [
+        "4",
+        "core",
+        6
+      ]
+    ],
+    "e2:next_door:adv": [
+      [
+        "3",
+        "core",
+        47
+      ]
+    ],
+    "e2:none:other": [
+      [
+        "3",
+        "core",
+        17
+      ]
+    ],
+    "e2:ocean:noun": [
+      [
+        "4",
+        "core",
+        17
+      ]
+    ],
+    "e2:off:other": [
+      [
+        "4",
+        "core",
+        3
+      ]
+    ],
+    "e2:own:verb": [
+      [
+        "3",
+        "core",
+        2
+      ]
+    ],
+    "e2:past:adj": [
+      [
+        "3",
+        "core",
+        5
+      ]
+    ],
+    "e2:percent:noun": [
+      [
+        "3",
+        "core",
+        20
+      ]
+    ],
+    "e2:plan:verb": [
+      [
+        "4",
+        "core",
+        7
+      ]
+    ],
+    "e2:plant:verb": [
+      [
+        "3",
+        "core",
+        19
+      ]
+    ],
+    "e2:press:verb": [
+      [
+        "3",
+        "core",
+        10
+      ]
+    ],
+    "e2:public:adj": [
+      [
+        "3",
+        "core",
+        9
+      ]
+    ],
+    "e2:puppy:noun": [
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e2:rare:adj": [
+      [
+        "3",
+        "core",
+        26
+      ]
+    ],
+    "e2:record:noun": [
+      [
+        "3",
+        "core",
+        11
+      ]
+    ],
+    "e2:reply:verb": [
+      [
+        "3",
+        "core",
+        26
+      ]
+    ],
+    "e2:report:verb": [
+      [
+        "3",
+        "core",
+        7
+      ]
+    ],
+    "e2:respect:verb": [
+      [
+        "3",
+        "core",
+        25
+      ]
+    ],
+    "e2:rest:verb": [
+      [
+        "4",
+        "core",
+        12
+      ]
+    ],
+    "e2:rise:verb": [
+      [
+        "3",
+        "core",
+        12
+      ]
+    ],
+    "e2:round:adj": [
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "e2:sand:noun": [
+      [
+        "5",
+        "core",
+        23
+      ]
+    ],
+    "e2:search:verb": [
+      [
+        "3",
+        "core",
+        22
+      ]
+    ],
+    "e2:second:adv": [
+      [
+        "4",
+        "core",
+        1
+      ]
+    ],
+    "e2:shake:verb": [
+      [
+        "4",
+        "core",
+        24
+      ]
+    ],
+    "e2:shop:verb": [
+      [
+        "4",
+        "core",
+        3
+      ]
+    ],
+    "e2:sign:verb": [
+      [
+        "3",
+        "core",
+        9
+      ]
+    ],
+    "e2:sink:verb": [
+      [
+        "3",
+        "core",
+        29
+      ]
+    ],
+    "e2:skate:verb": [
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e2:ski:verb": [
+      [
+        "4",
+        "core",
+        16
+      ]
+    ],
+    "e2:skin:noun": [
+      [
+        "4",
+        "core",
+        10
+      ]
+    ],
+    "e2:sleep:noun": [
+      [
+        "4",
+        "core",
+        16
+      ]
+    ],
+    "e2:smell:verb": [
+      [
+        "4",
+        "core",
+        27
+      ]
+    ],
+    "e2:smile:verb": [
+      [
+        "4",
+        "core",
+        21
+      ]
+    ],
+    "e2:sour:adj": [
+      [
+        "4",
+        "core",
+        26
+      ]
+    ],
+    "e2:spicy:adj": [
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e2:spider:noun": [
+      [
+        "4",
+        "core",
+        29
+      ]
+    ],
+    "e2:surprise:verb": [
+      [
+        "3",
+        "core",
+        23
+      ]
+    ],
+    "e2:talk:noun": [
+      [
+        "4",
+        "core",
+        8
+      ]
+    ],
+    "e2:taste:verb": [
+      [
+        "4",
+        "core",
+        23
+      ]
+    ],
+    "e2:tie:verb": [
+      [
+        "3",
+        "core",
+        19
+      ]
+    ],
+    "e2:top:adj": [
+      [
+        "4",
+        "core",
+        6
+      ]
+    ],
+    "e2:touch:verb": [
+      [
+        "5",
+        "core",
+        23
+      ]
+    ],
+    "e2:trash:noun": [
+      [
+        "4",
+        "core",
+        26
+      ]
+    ],
+    "e2:turtle:noun": [
+      [
+        "4",
+        "core",
+        30
+      ]
+    ],
+    "e2:unique:adj": [
+      [
+        "3",
+        "core",
+        33
+      ]
+    ],
+    "e2:various:adj": [
+      [
+        "3",
+        "core",
+        19
+      ]
+    ],
+    "e2:vote:verb": [
+      [
+        "3",
+        "core",
+        9
+      ]
+    ],
+    "e2:wake:verb": [
+      [
+        "5",
+        "core",
+        24
+      ]
+    ],
+    "e2:waste:verb": [
+      [
+        "3",
+        "core",
+        24
+      ]
+    ],
+    "e2:wave:verb": [
+      [
+        "3",
+        "core",
+        22
+      ]
+    ],
+    "e2:whale:noun": [
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "e2:while:noun": [
+      [
+        "3",
+        "core",
+        6
+      ]
+    ],
+    "ep1:billion:noun": [
+      [
+        "3",
+        "core",
+        33
+      ]
+    ],
+    "ep1:cherry:noun": [
+      [
+        "4",
+        "core",
+        27
+      ]
+    ],
+    "ep1:cough:noun": [
+      [
+        "3",
+        "core",
+        11
+      ]
+    ],
+    "ep1:data:noun": [
+      [
+        "3",
+        "core",
+        11
+      ]
+    ],
+    "ep1:deep:adj": [
+      [
+        "4",
+        "core",
+        17
+      ]
+    ],
+    "ep1:deer:noun": [
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "ep1:far:adj": [
+      [
+        "4",
+        "core",
+        5
+      ]
+    ],
+    "ep1:fox:noun": [
+      [
+        "5",
+        "core",
+        24
+      ]
+    ],
+    "ep1:goat:noun": [
+      [
+        "5",
+        "core",
+        24
+      ]
+    ],
+    "ep1:god:noun": [
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "ep1:inside:noun": [
+      [
+        "3",
+        "core",
+        22
+      ]
+    ],
+    "ep1:later:adj": [
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "ep1:media:noun": [
+      [
+        "3",
+        "core",
+        31
+      ]
+    ],
+    "ep1:need:noun": [
+      [
+        "3",
+        "core",
+        1
+      ]
+    ],
+    "ep1:outside:noun": [
+      [
+        "3",
+        "core",
+        14
+      ]
+    ],
+    "ep1:peach:noun": [
+      [
+        "5",
+        "core",
+        25
+      ]
+    ],
+    "ep1:project:noun": [
+      [
+        "3",
+        "core",
+        12
+      ]
+    ],
+    "ep1:rainbow:noun": [
+      [
+        "4",
+        "core",
+        30
+      ]
+    ],
+    "ep1:stick:noun": [
+      [
+        "3",
+        "core",
+        19
+      ]
+    ],
+    "ep1:wolf:noun": [
+      [
+        "5",
+        "core",
+        25
+      ]
+    ],
+    "ep1:zebra:noun": [
+      [
+        "4",
+        "core",
+        30
+      ]
+    ],
+    "ep2:air:noun": [
+      [
+        "4",
+        "core",
+        11
+      ]
+    ],
+    "ep2:anymore:adv": [
+      [
+        "3",
+        "core",
+        36
+      ]
+    ],
+    "ep2:anyway:adv": [
+      [
+        "3",
+        "core",
+        15
+      ]
+    ],
+    "ep2:anywhere:adv": [
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "ep2:appear:verb": [
+      [
+        "3",
+        "core",
+        18
+      ]
+    ],
+    "ep2:artist:noun": [
+      [
+        "4",
+        "core",
+        11
+      ]
+    ],
+    "ep2:asleep:adj": [
+      [
+        "3",
+        "core",
+        43
+      ]
+    ],
+    "ep2:attack:verb": [
+      [
+        "3",
+        "core",
+        21
+      ]
+    ],
+    "ep2:attention:noun": [
+      [
+        "3",
+        "core",
+        33
+      ]
+    ],
+    "ep2:backpack:noun": [
+      [
+        "4",
+        "core",
+        30
+      ]
+    ],
+    "ep2:bakery:noun": [
+      [
+        "4",
+        "core",
+        27
+      ]
+    ],
+    "ep2:beginning:noun": [
+      [
+        "3",
+        "core",
+        34
+      ]
+    ],
+    "ep2:blood:noun": [
+      [
+        "3",
+        "core",
+        10
+      ]
+    ],
+    "ep2:break:noun": [
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "ep2:bug:noun": [
+      [
+        "4",
+        "core",
+        23
+      ]
+    ],
+    "ep2:cabbage:noun": [
+      [
+        "4",
+        "core",
+        28
+      ]
+    ],
+    "ep2:candle:noun": [
+      [
+        "4",
+        "core",
+        24
+      ]
+    ],
+    "ep2:carpet:noun": [
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "ep2:cause:verb": [
+      [
+        "3",
+        "core",
+        5
+      ]
+    ],
+    "ep2:cent:noun": [
+      [
+        "4",
+        "core",
+        19
+      ]
+    ],
+    "ep2:center:noun": [
+      [
+        "4",
+        "core",
+        15
+      ]
+    ],
+    "ep2:century:noun": [
+      [
+        "3",
+        "core",
+        28
+      ]
+    ],
+    "ep2:certainly:adv": [
+      [
+        "3",
+        "core",
+        28
+      ]
+    ],
+    "ep2:challenge:noun": [
+      [
+        "3",
+        "core",
+        24
+      ]
+    ],
+    "ep2:cheap:adj": [
+      [
+        "4",
+        "core",
+        19
+      ]
+    ],
+    "ep2:check:verb": [
+      [
+        "4",
+        "core",
+        14
+      ]
+    ],
+    "ep2:cheer:verb": [
+      [
+        "3",
+        "core",
+        37
+      ]
+    ],
+    "ep2:choice:noun": [
+      [
+        "3",
+        "core",
+        16
+      ]
+    ],
+    "ep2:clearly:adv": [
+      [
+        "3",
+        "core",
+        27
+      ]
+    ],
+    "ep2:common:adj": [
+      [
+        "3",
+        "core",
+        10
+      ]
+    ],
+    "ep2:communicate:verb": [
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "ep2:community:noun": [
+      [
+        "3",
+        "core",
+        12
+      ]
+    ],
+    "ep2:company:noun": [
+      [
+        "4",
+        "core",
+        16
+      ]
+    ],
+    "ep2:connect:verb": [
+      [
+        "3",
+        "core",
+        22
+      ]
+    ],
+    "ep2:cooking:noun": [
+      [
+        "4",
+        "core",
+        23
+      ]
+    ],
+    "ep2:cost:noun": [
+      [
+        "3",
+        "core",
+        7
+      ]
+    ],
+    "ep2:cover:verb": [
+      [
+        "3",
+        "core",
+        8
+      ]
+    ],
+    "ep2:cross:verb": [
+      [
+        "4",
+        "core",
+        19
+      ]
+    ],
+    "ep2:curtain:noun": [
+      [
+        "4",
+        "core",
+        22
+      ]
+    ],
+    "ep2:death:noun": [
+      [
+        "3",
+        "core",
+        17
+      ]
+    ],
+    "ep2:depend:verb": [
+      [
+        "3",
+        "core",
+        10
+      ]
+    ],
+    "ep2:destroy:verb": [
+      [
+        "3",
+        "core",
+        32
+      ]
+    ],
+    "ep2:develop:verb": [
+      [
+        "3",
+        "core",
+        8
+      ]
+    ],
+    "ep2:direction:noun": [
+      [
+        "3",
+        "core",
+        35
+      ]
+    ],
+    "ep2:disappear:verb": [
+      [
+        "3",
+        "core",
+        43
+      ]
+    ],
+    "ep2:disappointed:adj": [
+      [
+        "3",
+        "core",
+        46
+      ]
+    ],
+    "ep2:downstairs:adv": [
+      [
+        "3",
+        "core",
+        45
+      ]
+    ],
+    "ep2:dream:verb": [
+      [
+        "3",
+        "core",
+        18
+      ]
+    ],
+    "ep2:dress:verb": [
+      [
+        "3",
+        "core",
+        7
+      ]
+    ],
+    "ep2:dressed:adj": [
+      [
+        "3",
+        "core",
+        33
+      ]
+    ],
+    "ep2:drive:verb": [
+      [
+        "4",
+        "core",
+        12
+      ]
+    ],
+    "ep2:duck:noun": [
+      [
+        "5",
+        "core",
+        25
+      ]
+    ],
+    "ep2:east:noun": [
+      [
+        "3",
+        "core",
+        24
+      ]
+    ],
+    "ep2:education:noun": [
+      [
+        "3",
+        "core",
+        9
+      ]
+    ],
+    "ep2:electric:adj": [
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "ep2:empty:adj": [
+      [
+        "4",
+        "core",
+        24
+      ]
+    ],
+    "ep2:environment:noun": [
+      [
+        "3",
+        "core",
+        29
+      ]
+    ],
+    "ep2:exactly:adv": [
+      [
+        "3",
+        "core",
+        16
+      ]
+    ],
+    "ep2:exam:noun": [
+      [
+        "4",
+        "core",
+        20
+      ]
+    ],
+    "ep2:exchange:noun": [
+      [
+        "3",
+        "core",
+        35
+      ]
+    ],
+    "ep2:express:verb": [
+      [
+        "3",
+        "core",
+        15
+      ]
+    ],
+    "ep2:fact:noun": [
+      [
+        "3",
+        "core",
+        5
+      ]
+    ],
+    "ep2:favor:noun": [
+      [
+        "3",
+        "core",
+        28
+      ]
+    ],
+    "ep2:fire_station:noun": [
+      [
+        "3",
+        "core",
+        47
+      ]
+    ],
+    "ep2:focus:verb": [
+      [
+        "3",
+        "core",
+        5
+      ]
+    ],
+    "ep2:forever:adv": [
+      [
+        "3",
+        "core",
+        39
+      ]
+    ],
+    "ep2:forward:adv": [
+      [
+        "3",
+        "core",
+        14
+      ]
+    ],
+    "ep2:freedom:noun": [
+      [
+        "3",
+        "core",
+        32
+      ]
+    ],
+    "ep2:freeze:verb": [
+      [
+        "3",
+        "core",
+        35
+      ]
+    ],
+    "ep2:front:noun": [
+      [
+        "4",
+        "core",
+        12
+      ]
+    ],
+    "ep2:gather:verb": [
+      [
+        "3",
+        "core",
+        31
+      ]
+    ],
+    "ep2:gentle:adj": [
+      [
+        "3",
+        "core",
+        38
+      ]
+    ],
+    "ep2:global:adj": [
+      [
+        "3",
+        "core",
+        15
+      ]
+    ],
+    "ep2:graduate:verb": [
+      [
+        "3",
+        "core",
+        35
+      ]
+    ],
+    "ep2:graduation:noun": [
+      [
+        "3",
+        "core",
+        39
+      ]
+    ],
+    "ep2:gram:noun": [
+      [
+        "4",
+        "core",
+        23
+      ]
+    ],
+    "ep2:guide:noun": [
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "ep2:gym:noun": [
+      [
+        "5",
+        "core",
+        22
+      ]
+    ],
+    "ep2:happily:adv": [
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "ep2:happiness:noun": [
+      [
+        "3",
+        "core",
+        44
+      ]
+    ],
+    "ep2:heat:noun": [
+      [
+        "3",
+        "core",
+        22
+      ]
+    ],
+    "ep2:heavily:adv": [
+      [
+        "3",
+        "core",
+        38
+      ]
+    ],
+    "ep2:help:noun": [
+      [
+        "4",
+        "core",
+        7
+      ]
+    ],
+    "ep2:helpful:adj": [
+      [
+        "3",
+        "core",
+        37
+      ]
+    ],
+    "ep2:hero:noun": [
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "ep2:hiking:noun": [
+      [
+        "4",
+        "core",
+        30
+      ]
+    ],
+    "ep2:host:noun": [
+      [
+        "3",
+        "core",
+        23
+      ]
+    ],
+    "ep2:human:adj": [
+      [
+        "3",
+        "core",
+        12
+      ]
+    ],
+    "ep2:hurry:verb": [
+      [
+        "4",
+        "core",
+        29
+      ]
+    ],
+    "ep2:impossible:adj": [
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "ep2:include:verb": [
+      [
+        "3",
+        "core",
+        5
+      ]
+    ],
+    "ep2:increase:verb": [
+      [
+        "3",
+        "core",
+        8
+      ]
+    ],
+    "ep2:insect:noun": [
+      [
+        "4",
+        "core",
+        23
+      ]
+    ],
+    "ep2:international:adj": [
+      [
+        "3",
+        "core",
+        43
+      ]
+    ],
+    "ep2:joke:noun": [
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "ep2:joy:noun": [
+      [
+        "3",
+        "core",
+        29
+      ]
+    ],
+    "ep2:knowledge:noun": [
+      [
+        "3",
+        "core",
+        17
+      ]
+    ],
+    "ep2:land:noun": [
+      [
+        "4",
+        "core",
+        5
+      ]
+    ],
+    "ep2:left:noun": [
+      [
+        "4",
+        "core",
+        19
+      ]
+    ],
+    "ep2:liter:noun": [
+      [
+        "4",
+        "core",
+        26
+      ]
+    ],
+    "ep2:loudly:adv": [
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "ep2:luckily:adv": [
+      [
+        "3",
+        "core",
+        39
+      ]
+    ],
+    "ep2:magic:noun": [
+      [
+        "4",
+        "core",
+        29
+      ]
+    ],
+    "ep2:mark:noun": [
+      [
+        "3",
+        "core",
+        16
+      ]
+    ],
+    "ep2:married:adj": [
+      [
+        "3",
+        "core",
+        30
+      ]
+    ],
+    "ep2:marry:verb": [
+      [
+        "3",
+        "core",
+        15
+      ]
+    ],
+    "ep2:meaning:noun": [
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "ep2:medal:noun": [
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "ep2:metal:noun": [
+      [
+        "3",
+        "core",
+        30
+      ]
+    ],
+    "ep2:meter:noun": [
+      [
+        "4",
+        "core",
+        20
+      ]
+    ],
+    "ep2:middle:noun": [
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "ep2:midnight:noun": [
+      [
+        "4",
+        "core",
+        30
+      ]
+    ],
+    "ep2:might:verb": [
+      [
+        "3",
+        "core",
+        4
+      ]
+    ],
+    "ep2:mostly:adv": [
+      [
+        "3",
+        "core",
+        17
+      ]
+    ],
+    "ep2:musical:adj": [
+      [
+        "3",
+        "core",
+        38
+      ]
+    ],
+    "ep2:national:adj": [
+      [
+        "3",
+        "core",
+        20
+      ]
+    ],
+    "ep2:native:adj": [
+      [
+        "3",
+        "core",
+        32
+      ]
+    ],
+    "ep2:natural:adj": [
+      [
+        "3",
+        "core",
+        14
+      ]
+    ],
+    "ep2:net:noun": [
+      [
+        "4",
+        "core",
+        14
+      ]
+    ],
+    "ep2:noon:noun": [
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "ep2:north:noun": [
+      [
+        "3",
+        "core",
+        22
+      ]
+    ],
+    "ep2:nowadays:adv": [
+      [
+        "3",
+        "core",
+        44
+      ]
+    ],
+    "ep2:online:adj": [
+      [
+        "3",
+        "core",
+        30
+      ]
+    ],
+    "ep2:overseas:adv": [
+      [
+        "3",
+        "core",
+        44
+      ]
+    ],
+    "ep2:pain:noun": [
+      [
+        "3",
+        "core",
+        11
+      ]
+    ],
+    "ep2:part:noun": [
+      [
+        "4",
+        "core",
+        7
+      ]
+    ],
+    "ep2:patient:adj": [
+      [
+        "3",
+        "core",
+        15
+      ]
+    ],
+    "ep2:peaceful:adj": [
+      [
+        "3",
+        "core",
+        45
+      ]
+    ],
+    "ep2:perfect:adj": [
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "ep2:perform:verb": [
+      [
+        "3",
+        "core",
+        16
+      ]
+    ],
+    "ep2:perhaps:adv": [
+      [
+        "3",
+        "core",
+        14
+      ]
+    ],
+    "ep2:pillow:noun": [
+      [
+        "4",
+        "core",
+        24
+      ]
+    ],
+    "ep2:pity:noun": [
+      [
+        "3",
+        "extra",
+        52
+      ]
+    ],
+    "ep2:plant:noun": [
+      [
+        "4",
+        "core",
+        21
+      ]
+    ],
+    "ep2:plastic:adj": [
+      [
+        "4",
+        "core",
+        30
+      ]
+    ],
+    "ep2:pleased:adj": [
+      [
+        "3",
+        "core",
+        44
+      ]
+    ],
+    "ep2:point:verb": [
+      [
+        "4",
+        "core",
+        9
+      ]
+    ],
+    "ep2:pollute:verb": [
+      [
+        "3",
+        "extra",
+        53
+      ]
+    ],
+    "ep2:pond:noun": [
+      [
+        "5",
+        "core",
+        24
+      ]
+    ],
+    "ep2:population:noun": [
+      [
+        "3",
+        "core",
+        23
+      ]
+    ],
+    "ep2:pork:noun": [
+      [
+        "5",
+        "core",
+        24
+      ]
+    ],
+    "ep2:power:noun": [
+      [
+        "3",
+        "core",
+        8
+      ]
+    ],
+    "ep2:president:noun": [
+      [
+        "3",
+        "core",
+        22
+      ]
+    ],
+    "ep2:pretty:adv": [
+      [
+        "3",
+        "core",
+        11
+      ]
+    ],
+    "ep2:primary_school:noun": [
+      [
+        "3",
+        "core",
+        48
+      ]
+    ],
+    "ep2:print:verb": [
+      [
+        "3",
+        "core",
+        26
+      ]
+    ],
+    "ep2:product:noun": [
+      [
+        "3",
+        "core",
+        5
+      ]
+    ],
+    "ep2:professional:adj": [
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "ep2:promise:noun": [
+      [
+        "3",
+        "core",
+        29
+      ]
+    ],
+    "ep2:quietly:adv": [
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "ep2:race:noun": [
+      [
+        "4",
+        "core",
+        4
+      ]
+    ],
+    "ep2:raise:verb": [
+      [
+        "3",
+        "core",
+        10
+      ]
+    ],
+    "ep2:recent:adj": [
+      [
+        "3",
+        "core",
+        22
+      ]
+    ],
+    "ep2:recommend:verb": [
+      [
+        "3",
+        "core",
+        29
+      ]
+    ],
+    "ep2:recycle:verb": [
+      [
+        "3",
+        "core",
+        41
+      ]
+    ],
+    "ep2:reduce:verb": [
+      [
+        "3",
+        "core",
+        12
+      ]
+    ],
+    "ep2:relax:verb": [
+      [
+        "4",
+        "core",
+        24
+      ]
+    ],
+    "ep2:report:noun": [
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "ep2:research:noun": [
+      [
+        "3",
+        "core",
+        3
+      ]
+    ],
+    "ep2:respect:noun": [
+      [
+        "3",
+        "core",
+        11
+      ]
+    ],
+    "ep2:rest:noun": [
+      [
+        "4",
+        "core",
+        7
+      ]
+    ],
+    "ep2:right:noun": [
+      [
+        "4",
+        "core",
+        9
+      ]
+    ],
+    "ep2:rock:noun": [
+      [
+        "4",
+        "core",
+        19
+      ]
+    ],
+    "ep2:scenery:noun": [
+      [
+        "3",
+        "extra",
+        53
+      ]
+    ],
+    "ep2:schedule:noun": [
+      [
+        "3",
+        "core",
+        21
+      ]
+    ],
+    "ep2:score:noun": [
+      [
+        "4",
+        "core",
+        14
+      ]
+    ],
+    "ep2:second:noun": [
+      [
+        "4",
+        "core",
+        2
+      ]
+    ],
+    "ep2:secret:noun": [
+      [
+        "3",
+        "core",
+        28
+      ]
+    ],
+    "ep2:senior:adj": [
+      [
+        "3",
+        "core",
+        11
+      ]
+    ],
+    "ep2:serious:adj": [
+      [
+        "3",
+        "core",
+        15
+      ]
+    ],
+    "ep2:serve:verb": [
+      [
+        "3",
+        "core",
+        19
+      ]
+    ],
+    "ep2:service:noun": [
+      [
+        "3",
+        "core",
+        2
+      ]
+    ],
+    "ep2:shadow:noun": [
+      [
+        "3",
+        "core",
+        38
+      ]
+    ],
+    "ep2:shall:verb": [
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "ep2:shape:noun": [
+      [
+        "4",
+        "core",
+        22
+      ]
+    ],
+    "ep2:shell:noun": [
+      [
+        "4",
+        "core",
+        29
+      ]
+    ],
+    "ep2:shine:verb": [
+      [
+        "4",
+        "core",
+        29
+      ]
+    ],
+    "ep2:silence:noun": [
+      [
+        "3",
+        "core",
+        38
+      ]
+    ],
+    "ep2:silver:adj": [
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "ep2:simple:adj": [
+      [
+        "4",
+        "core",
+        22
+      ]
+    ],
+    "ep2:situation:noun": [
+      [
+        "3",
+        "core",
+        24
+      ]
+    ],
+    "ep2:skill:noun": [
+      [
+        "3",
+        "core",
+        13
+      ]
+    ],
+    "ep2:smoke:verb": [
+      [
+        "3",
+        "core",
+        25
+      ]
+    ],
+    "ep2:society:noun": [
+      [
+        "3",
+        "core",
+        8
+      ]
+    ],
+    "ep2:someday:adv": [
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "ep2:somewhere:adv": [
+      [
+        "3",
+        "core",
+        35
+      ]
+    ],
+    "ep2:sound:noun": [
+      [
+        "4",
+        "core",
+        13
+      ]
+    ],
+    "ep2:sound:verb": [
+      [
+        "4",
+        "core",
+        12
+      ]
+    ],
+    "ep2:south:adj": [
+      [
+        "3",
+        "core",
+        20
+      ]
+    ],
+    "ep2:south:noun": [
+      [
+        "3",
+        "core",
+        22
+      ]
+    ],
+    "ep2:space:noun": [
+      [
+        "4",
+        "core",
+        20
+      ]
+    ],
+    "ep2:speed:noun": [
+      [
+        "4",
+        "core",
+        23
+      ]
+    ],
+    "ep2:spell:verb": [
+      [
+        "5",
+        "core",
+        25
+      ]
+    ],
+    "ep2:square:adj": [
+      [
+        "4",
+        "core",
+        25
+      ]
+    ],
+    "ep2:square:noun": [
+      [
+        "4",
+        "core",
+        26
+      ]
+    ],
+    "ep2:state:noun": [
+      [
+        "3",
+        "core",
+        7
+      ]
+    ],
+    "ep2:stay:noun": [
+      [
+        "3",
+        "core",
+        2
+      ]
+    ],
+    "ep2:steal:verb": [
+      [
+        "3",
+        "core",
+        31
+      ]
+    ],
+    "ep2:step:noun": [
+      [
+        "4",
+        "core",
+        11
+      ]
+    ],
+    "ep2:straight:adj": [
+      [
+        "3",
+        "core",
+        26
+      ]
+    ],
+    "ep2:stranger:noun": [
+      [
+        "3",
+        "core",
+        42
+      ]
+    ],
+    "ep2:style:noun": [
+      [
+        "3",
+        "core",
+        20
+      ]
+    ],
+    "ep2:sunlight:noun": [
+      [
+        "3",
+        "core",
+        42
+      ]
+    ],
+    "ep2:surprising:adj": [
+      [
+        "3",
+        "core",
+        42
+      ]
+    ],
+    "ep2:symbol:noun": [
+      [
+        "3",
+        "core",
+        36
+      ]
+    ],
+    "ep2:system:noun": [
+      [
+        "3",
+        "core",
+        4
+      ]
+    ],
+    "ep2:taste:noun": [
+      [
+        "4",
+        "core",
+        18
+      ]
+    ],
+    "ep2:tear:noun": [
+      [
+        "3",
+        "core",
+        26
+      ]
+    ],
+    "ep2:technology:noun": [
+      [
+        "3",
+        "core",
+        23
+      ]
+    ],
+    "ep2:throw:verb": [
+      [
+        "4",
+        "core",
+        15
+      ]
+    ],
+    "ep2:thunder:noun": [
+      [
+        "4",
+        "core",
+        26
+      ]
+    ],
+    "ep2:tradition:noun": [
+      [
+        "3",
+        "core",
+        26
+      ]
+    ],
+    "ep2:train:verb": [
+      [
+        "3",
+        "core",
+        2
+      ]
+    ],
+    "ep2:trick:noun": [
+      [
+        "4",
+        "core",
+        29
+      ]
+    ],
+    "ep2:trouble:noun": [
+      [
+        "3",
+        "core",
+        21
+      ]
+    ],
+    "ep2:trust:verb": [
+      [
+        "3",
+        "core",
+        21
+      ]
+    ],
+    "ep2:truth:noun": [
+      [
+        "3",
+        "core",
+        24
+      ]
+    ],
+    "ep2:unhappy:adj": [
+      [
+        "4",
+        "core",
+        32
+      ]
+    ],
+    "ep2:unusual:adj": [
+      [
+        "3",
+        "core",
+        38
+      ]
+    ],
+    "ep2:upset:adj": [
+      [
+        "3",
+        "core",
+        30
+      ]
+    ],
+    "ep2:upstairs:adv": [
+      [
+        "3",
+        "core",
+        42
+      ]
+    ],
+    "ep2:view:noun": [
+      [
+        "3",
+        "core",
+        7
+      ]
+    ],
+    "ep2:voice:noun": [
+      [
+        "4",
+        "core",
+        21
+      ]
+    ],
+    "ep2:wave:noun": [
+      [
+        "4",
+        "core",
+        23
+      ]
+    ],
+    "ep2:weekday:noun": [
+      [
+        "4",
+        "core",
+        31
+      ]
+    ],
+    "ep2:weight:noun": [
+      [
+        "3",
+        "core",
+        28
+      ]
+    ],
+    "ep2:well-known:adj": [
+      [
+        "3",
+        "core",
+        47
+      ]
+    ],
+    "ep2:west:noun": [
+      [
+        "3",
+        "core",
+        19
+      ]
+    ],
+    "ep2:wooden:adj": [
+      [
+        "3",
+        "core",
+        37
+      ]
+    ],
+    "ep2:worried:adj": [
+      [
+        "3",
+        "core",
+        32
+      ]
+    ],
+    "ep2:worry:verb": [
+      [
+        "5",
+        "core",
+        22
+      ]
+    ]
+  }
 }
