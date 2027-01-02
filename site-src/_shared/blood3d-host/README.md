@@ -1,6 +1,6 @@
 # Blood 3D 共通ホスト基盤 (`site-src/_shared/blood3d-host/`)
 
-Blood（`0.0.28` 基準・WASM ターゲット）＋極薄 WebGL2 / Web Audio ホストで構成する 3D 教材アプリ（`app18`, `app19`, `app20` 以降）向けの共通ランタイム＆ビルド時バンドラ。
+Blood（`0.0.30` 基準・WASM ターゲット）＋極薄 WebGL2 / Web Audio ホストで構成する 3D 教材アプリ（`app18`, `app19`, `app20` 以降）向けの共通ランタイム＆ビルド時バンドラ。
 
 配信形態は **単一 HTML（`site/appXX/index.html`）** を維持し、`build_single.py` が必要なモジュール群と WASM Base64 をビルド時にインライン展開する。
 

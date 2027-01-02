@@ -5821,8 +5821,14 @@ test('ジャイロ権限再確認 静的契約: #sheet-settings 内の初期 hid
     assert.doesNotMatch(courseHtml, /id="sync-box"/);
     assert.match(
       settingsHtml,
-      /<div class="tilt-perm-box settings-tilt-box" id="tilt-perm-box" hidden>[\s\S]*?<span id="tilt-perm-msg"[^>]*>[\s\S]*?<button id="btn-tilt-perm-retry"[^>]*>再確認<\/button>[\s\S]*?<div id="tilt-perm-hint"[^>]*hidden><\/div>[\s\S]*?<\/div>[\s\S]*?<div class="sync-box" id="sync-box">/,
-      '#tilt-perm-box と #sync-box が #sheet-settings 内に配置されている'
+      /<div class="sync-box" id="sync-box">[\s\S]*?<div class="tilt-perm-box settings-tilt-box" id="tilt-perm-box" hidden>[\s\S]*?<span id="tilt-perm-msg"[^>]*>[\s\S]*?<button id="btn-tilt-perm-retry"[^>]*>再確認<\/button>[\s\S]*?<div id="tilt-perm-hint"[^>]*hidden><\/div>[\s\S]*?<\/div>/,
+      '#sync-box が先頭側、#tilt-perm-box が音声・センサー欄に配置されている'
+    );
+    const secTitles = Array.from(settingsHtml.matchAll(/<div class="settings-sec-title">([^<]+)<\/div>/g), (m) => m[1]);
+    assert.deepEqual(
+      secTitles,
+      ['アカウント・クラウド同期', '表示・操作', '音声・センサー', 'その他'],
+      '#sheet-settings 内で アカウント・クラウド同期 が先頭（表示・操作より前）に配置されている'
     );
 
     // 3. retryGyroTiltPermission は async ではなく同期的に gyroBridge.retryPermission() を呼ぶ

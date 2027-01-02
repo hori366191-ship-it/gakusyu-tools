@@ -1,6 +1,6 @@
 # Blood 3D 教材アプリ共通ホスト基盤化方針（パターン B 実行計画・v2）
 
-Blood（`0.0.28` 基準・WASM ターゲット）＋極薄 WebGL2 / Web Audio ホストで構成する 3D 学習ツール（`app18`, `app19` および今後新規制作する `app20` 以降）について、**コンテキスト肥大化を防ぎつつ全アプリで iPadOS Safari・Android Chrome 151+ を含む高い安定性を横展開するための設計方針と移行計画**を定める。
+Blood（`0.0.30` 基準・WASM ターゲット）＋極薄 WebGL2 / Web Audio ホストで構成する 3D 学習ツール（`app18`, `app19` および今後新規制作する `app20` 以降）について、**コンテキスト肥大化を防ぎつつ全アプリで iPadOS Safari・Android Chrome 151+ を含む高い安定性を横展開するための設計方針と移行計画**を定める。
 
 ---
 
@@ -23,13 +23,13 @@ Blood（`0.0.28` 基準・WASM ターゲット）＋極薄 WebGL2 / Web Audio �
 
 ---
 
-## 2. Blood `0.0.28` 基準のアーキテクチャ住み分け（ADR）
+## 2. Blood `0.0.30` 基準のアーキテクチャ住み分け（ADR）
 
 | 層 | 採用方針 | 理由 |
 |---|---|---|
 | **Blood コア内の汎用計算・表現** | **公式 `pure` パッケージを優先採用**（`math`, `math.tex`, `noise`, `motion`, `materials`, `audio`, `audio.sfx`, `color`, `svg`, `verify`, `bind.Pack`, `std.hot`） | 毎アプリで 3D 数学・ノイズ・波形合成・数式レイアウトを手書きする重複とバグを削減できる。着工前に必ず `blood pkg search` を確認する。 |
 | **3D 描画・Web ホスト・教材 UI 層** | **当面は「極薄 WebGL2＋GLSL ES 3.00＋HTML/CSS/JS 教材 UI」を継続**（`ui.web` / `shader`(WGSL) への全面移行は見送り） | 塾向け学習ツールでは **iPadOS Safari / 旧端末互換性、単一 HTML 配信の軽量性、日本語 IME・アクセシビリティ・教材固有 UI の実装効率、既存 PBR シェーダ資産** が最優先となるため。WebGPU / `ui.web` が iPadOS Safari で成熟し単一 HTML 要件と折り合える段階で再評価する。 |
-| **WASM ビルド最適化** | **`--opt 2` を標準**とし、`--lto`（`thin` / `full`）・既定 ON の WASM SIMD128・`--wasm-stack-size` は `app20` 着工時の実測で標準値を確定 | `--opt z` による非インライン化を避けつつ、Blood `0.0.28` の LTO・SIMD128 の恩恵（サイズ／速度）を iPadOS 実機で検証して横展開する。 |
+| **WASM ビルド最適化** | **`--opt 2` を標準**とし、`--lto`（`thin` / `full`）・既定 ON の WASM SIMD128・`--wasm-stack-size` は `app20` 着工時の実測で標準値を確定 | `--opt z` による非インライン化を避けつつ、Blood `0.0.30` の LTO・SIMD128 の恩恵（サイズ／速度）を iPadOS 実機で検証して横展開する。 |
 
 ---
 
@@ -162,7 +162,7 @@ site-src/_shared/blood3d-host/
 
 ---
 
-## 6. Blood コア側の併用チェックリスト（Blood `0.0.28` 基準・新アプリ着工時）
+## 6. Blood コア側の併用チェックリスト（Blood `0.0.30` 基準・新アプリ着工時）
 
 共通ホスト基盤と併せ、各アプリの Blood コア（`site-src/appXX/core/`）では以下を標準チェック項目とする。
 
