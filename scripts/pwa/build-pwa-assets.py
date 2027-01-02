@@ -3,7 +3,7 @@
 """
 学習ツール PWA アイコン＆マニフェスト生成スクリプト
 
-ポータル（site/index.html）と全 20 アプリ（site/app1〜app20）を
+ポータル（site/index.html）と全 21 アプリ（site/app1〜app21）を
 個別の PWA としてインストール可能にするため、次の生成物を site/pwa/ 配下へ出力する。
 
   - site/pwa/icons/<slug>-180.png   … apple-touch-icon 用（不透明背景・透過なし）
@@ -11,8 +11,8 @@
   - site/pwa/icons/<slug>-512.png   … マニフェスト用 512x512
   - site/pwa/<slug>/manifest.webmanifest … 各アプリのマニフェスト
 
-slug は portal / app1〜app20 の全 21 件。
-site/app1〜site/app20 の各ディレクトリ内には新規ファイルを置かない
+slug は portal / app1〜app21 の全 22 件。
+site/app1〜site/app21 の各ディレクトリ内には新規ファイルを置かない
 （site/app17 は既存テストがディレクトリ一覧を完全一致検査するため）。
 
 実行:
@@ -47,7 +47,7 @@ APP14_SVG = (
     "</svg>"
 )
 
-# 21 件分の定義。id / start_url / scope は site/pwa/<slug>/manifest.webmanifest からの相対パス。
+# 22 件分の定義。id / start_url / scope は site/pwa/<slug>/manifest.webmanifest からの相対パス。
 APPS = [
     {
         "slug": "portal",
@@ -223,6 +223,14 @@ APPS = [
         "theme_color": "#14100c",
         "background_color": "#14100c",
     },
+    {
+        "slug": "app21",
+        "src": SITE_DIR / "app21" / "favicon.svg",
+        "name": "木製立体 日本・世界地図パズル＆図鑑カルテ",
+        "short_name": "地図パズル",
+        "theme_color": "#17324a",
+        "background_color": "#13293d",
+    },
 ]
 
 
@@ -354,7 +362,7 @@ def build_manifest(app: dict) -> dict:
 
 
 def write_manifests() -> None:
-    """21 件分の manifest.webmanifest を書き出す。"""
+    """22 件分の manifest.webmanifest を書き出す。"""
     for app in APPS:
         slug = app["slug"]
         out_dir = PWA_DIR / slug
@@ -413,8 +421,8 @@ def update_app19_manifest() -> None:
 
 def main() -> int:
     ICON_DIR.mkdir(parents=True, exist_ok=True)
-    if len(APPS) != 21:
-        raise ValueError(f"APPS は 21 件である必要があります: {len(APPS)}")
+    if len(APPS) != 22:
+        raise ValueError(f"APPS は 22 件である必要があります: {len(APPS)}")
     for app in APPS:
         render_icons(app)
     write_manifests()

@@ -1,0 +1,576 @@
+namespace app21.board_store
+
+// WBD1 バイナリフォーマット定数（リトルエンディアン・4 バイトアライン）
+// ASCII "WBD1" = 0x31444257 = 826557015
+pub const WBD1_MAGIC: u32 = 826557015
+pub const WBD1_HEADER_WORDS: u32 = 24
+pub const WBD1_HEADER_BYTES: u64 = 96
+pub const WBD1_PIECE_WORDS: u32 = 18
+pub const WBD1_INSET_FLOATS: u32 = 6
+
+pub const MAX_UPLOAD_BYTES: u32 = 1048576
+pub const MAX_BOARD_NUM: u32 = 6
+pub const MAX_SUBCOURSES: u32 = 6
+pub const MAX_VERTS: u32 = 32768
+pub const MAX_TRI_INDICES: u32 = 131072
+pub const MAX_RINGS: u32 = 2048
+pub const MAX_RING_VERTS: u32 = 49152
+pub const MAX_BG_VERTS: u32 = 16384
+pub const MAX_BG_TRI_INDICES: u32 = 65536
+pub const MAX_BG_RINGS: u32 = 1024
+pub const MAX_BG_RING_VERTS: u32 = 32768
+pub const MAX_INSETS: u32 = 16
+pub const HEIGHTMAP_RES: u32 = 256
+
+// 真鍮拡大インセット枠（1 枠 = 6 floats）
+@derive(Copy)
+pub struct BrassInset {
+    pub min_x: f32
+    pub min_z: f32
+    pub max_x: f32
+    pub max_z: f32
+    pub pin_x: f32
+    pub pin_z: f32
+}
+
+// 1 ピースのジオメトリ範囲＆隣接ビットマスク
+@derive(Copy)
+pub struct PieceGeoRange {
+    pub tri_start: u32
+    pub tri_count: u32
+    pub ring_first: u32
+    pub ring_count: u32
+    pub adj_lo: u32
+    pub adj_hi: u32
+}
+
+// パース済み動的ボードデータ（std.hot ボックス経由で保持し AppState は Copy のまま維持）
+pub struct DynamicBoard {
+    pub meta: app21.map_types.BoardMeta
+    pub table: [app21.map_types.PrefSummary; 64]
+    pub piece_geo: [PieceGeoRange; 64]
+    pub vert_x: Vec<f32>
+    pub vert_z: Vec<f32>
+    pub vert_relief_h: Vec<f32>
+    pub tri_indices: Vec<u32>
+    pub ring_start: Vec<u32>
+    pub ring_len: Vec<u32>
+    pub ring_verts: Vec<u32>
+    pub bg_vert_x: Vec<f32>
+    pub bg_vert_z: Vec<f32>
+    pub bg_tri_indices: Vec<u32>
+    pub bg_ring_start: Vec<u32>
+    pub bg_ring_len: Vec<u32>
+    pub bg_ring_verts: Vec<u32>
+    pub insets: Vec<BrassInset>
+    pub heightmap_size: u32
+    pub heightmap_r8: Vec<u8>
+}
+
+pub fn piece_geo_empty() -> PieceGeoRange {
+    PieceGeoRange {
+        tri_start: 0,
+        tri_count: 0,
+        ring_first: 0,
+        ring_count: 0,
+        adj_lo: 0,
+        adj_hi: 0,
+    }
+}
+
+// リトルエンディアン u32 読み出し（呼び出し元で範囲検証済み）
+priv fn read_u32_le(bytes: [u8], off: u64) -> u32 {
+    let b0 = bytes[off].to_u32()
+    let b1 = bytes[off + 1].to_u32()
+    let b2 = bytes[off + 2].to_u32()
+    let b3 = bytes[off + 3].to_u32()
+    b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+}
+
+priv fn read_f32_le(bytes: [u8], off: u64) -> f32 {
+    std.f32.from_bits(read_u32_le(bytes, off))
+}
+
+// WBD1 バイナリを厳密検証しながらパースする（不正入力は安全に .None を返す）
+pub fn parse_wbd1(bytes: [u8]) -> Option<DynamicBoard> {
+    let total_len = bytes.len()
+    if total_len < WBD1_HEADER_BYTES || total_len > MAX_UPLOAD_BYTES.to_u64() {
+        return .None
+    }
+
+    let magic = read_u32_le(bytes, 0)
+    if magic != WBD1_MAGIC {
+        return .None
+    }
+
+    let board_num = read_u32_le(bytes, 4)
+    let num_pieces = read_u32_le(bytes, 8)
+    let num_subcourses = read_u32_le(bytes, 12)
+    let num_verts = read_u32_le(bytes, 16)
+    let num_tri_indices = read_u32_le(bytes, 20)
+    let num_rings = read_u32_le(bytes, 24)
+    let num_ring_verts = read_u32_le(bytes, 28)
+    let num_bg_verts = read_u32_le(bytes, 32)
+    let num_bg_tri_indices = read_u32_le(bytes, 36)
+    let num_bg_rings = read_u32_le(bytes, 40)
+    let num_bg_ring_verts = read_u32_le(bytes, 44)
+    let num_insets = read_u32_le(bytes, 48)
+    let heightmap_size = read_u32_le(bytes, 52)
+
+    let board_min_x = read_f32_le(bytes, 56)
+    let board_min_z = read_f32_le(bytes, 60)
+    let board_max_x = read_f32_le(bytes, 64)
+    let board_max_z = read_f32_le(bytes, 68)
+    let sdf_min_x = read_f32_le(bytes, 72)
+    let sdf_min_z = read_f32_le(bytes, 76)
+    let sdf_span = read_f32_le(bytes, 80)
+    let compass_x = read_f32_le(bytes, 84)
+    let compass_z = read_f32_le(bytes, 88)
+    let _flags = read_u32_le(bytes, 92)
+
+    // ヘッダ境界チェック
+    if board_num < 1 || board_num > MAX_BOARD_NUM {
+        return .None
+    }
+    if num_pieces < 1 || num_pieces > app21.map_types.MAX_PIECES {
+        return .None
+    }
+    if num_subcourses < 1 || num_subcourses > MAX_SUBCOURSES {
+        return .None
+    }
+    if num_verts < 3 || num_verts > MAX_VERTS {
+        return .None
+    }
+    if num_tri_indices < 3 || (num_tri_indices % 3) != 0 || num_tri_indices > MAX_TRI_INDICES {
+        return .None
+    }
+    if num_rings < 1 || num_rings > MAX_RINGS {
+        return .None
+    }
+    if num_ring_verts < 3 || num_ring_verts > MAX_RING_VERTS {
+        return .None
+    }
+    if num_bg_verts > MAX_BG_VERTS || (num_bg_tri_indices % 3) != 0 || num_bg_tri_indices > MAX_BG_TRI_INDICES {
+        return .None
+    }
+    if num_bg_rings > MAX_BG_RINGS || num_bg_ring_verts > MAX_BG_RING_VERTS {
+        return .None
+    }
+    if num_bg_tri_indices > 0 && num_bg_verts < 3 {
+        return .None
+    }
+    if num_bg_rings > 0 && num_bg_verts < 3 {
+        return .None
+    }
+    if num_insets > MAX_INSETS {
+        return .None
+    }
+    if heightmap_size != 0 && heightmap_size != HEIGHTMAP_RES {
+        return .None
+    }
+
+    if !std.f32.is_finite(board_min_x) || !std.f32.is_finite(board_min_z)
+        || !std.f32.is_finite(board_max_x) || !std.f32.is_finite(board_max_z)
+        || !std.f32.is_finite(sdf_min_x) || !std.f32.is_finite(sdf_min_z)
+        || !std.f32.is_finite(sdf_span) || !std.f32.is_finite(compass_x)
+        || !std.f32.is_finite(compass_z)
+    {
+        return .None
+    }
+    if board_max_x <= board_min_x + 0.01 || board_max_z <= board_min_z + 0.01 || sdf_span <= 0.01 {
+        return .None
+    }
+
+    // 厳密なペイロード長検証（u64 演算でオーバーフローなし）
+    let expected: u64 = WBD1_HEADER_BYTES
+        + num_pieces.to_u64() * WBD1_PIECE_WORDS.to_u64() * 4
+        + num_verts.to_u64() * 3 * 4
+        + num_tri_indices.to_u64() * 4
+        + num_rings.to_u64() * 2 * 4
+        + num_ring_verts.to_u64() * 4
+        + num_bg_verts.to_u64() * 2 * 4
+        + num_bg_tri_indices.to_u64() * 4
+        + num_bg_rings.to_u64() * 2 * 4
+        + num_bg_ring_verts.to_u64() * 4
+        + num_insets.to_u64() * WBD1_INSET_FLOATS.to_u64() * 4
+        + heightmap_size.to_u64() * heightmap_size.to_u64()
+
+    if total_len != expected {
+        return .None
+    }
+
+    let off: u64 = WBD1_HEADER_BYTES
+
+    // 1. Pieces Table (num_pieces * 18 words)
+    let table: [app21.map_types.PrefSummary; 64] = [app21.map_types.pref_summary_empty(); 64]
+    let piece_geo: [PieceGeoRange; 64] = [piece_geo_empty(); 64]
+    for p in 0..num_pieces.to_u64() {
+        let region_id = read_u32_le(bytes, off)
+        let subcourse_id = read_u32_le(bytes, off + 4)
+        let wood_id = read_u32_le(bytes, off + 8)
+        let piece_kind = read_u32_le(bytes, off + 12)
+        let center_x = read_f32_le(bytes, off + 16)
+        let center_z = read_f32_le(bytes, off + 20)
+        let min_x = read_f32_le(bytes, off + 24)
+        let min_z = read_f32_le(bytes, off + 28)
+        let max_x = read_f32_le(bytes, off + 32)
+        let max_z = read_f32_le(bytes, off + 36)
+        let tray_scale = read_f32_le(bytes, off + 40)
+        let area = read_f32_le(bytes, off + 44)
+        let tri_start = read_u32_le(bytes, off + 48)
+        let tri_count = read_u32_le(bytes, off + 52)
+        let ring_first = read_u32_le(bytes, off + 56)
+        let ring_count = read_u32_le(bytes, off + 60)
+        let adj_lo = read_u32_le(bytes, off + 64)
+        let adj_hi = read_u32_le(bytes, off + 68)
+        off += 72
+
+        if subcourse_id >= num_subcourses || wood_id >= app21.map_types.NUM_WOOD_SPECIES || piece_kind > 2 {
+            return .None
+        }
+        if !std.f32.is_finite(center_x) || !std.f32.is_finite(center_z)
+            || !std.f32.is_finite(min_x) || !std.f32.is_finite(min_z)
+            || !std.f32.is_finite(max_x) || !std.f32.is_finite(max_z)
+            || !std.f32.is_finite(tray_scale) || !std.f32.is_finite(area)
+        {
+            return .None
+        }
+        if max_x < min_x || max_z < min_z || area < 0.0 || tray_scale <= 0.0 {
+            return .None
+        }
+        if (tri_start % 3) != 0 || tri_start.to_u64() + tri_count.to_u64() * 3 > num_tri_indices.to_u64() {
+            return .None
+        }
+        if ring_first.to_u64() + ring_count.to_u64() > num_rings.to_u64() {
+            return .None
+        }
+
+        table[p] = app21.map_types.PrefSummary {
+            code: (p + 1).to_u32(),
+            region_id: region_id,
+            course_id: subcourse_id,
+            wood_id: wood_id,
+            piece_kind: piece_kind,
+            center_x: center_x,
+            center_z: center_z,
+            min_x: min_x,
+            min_z: min_z,
+            max_x: max_x,
+            max_z: max_z,
+            tray_scale: tray_scale,
+            area: area,
+        }
+        piece_geo[p] = PieceGeoRange {
+            tri_start: tri_start,
+            tri_count: tri_count,
+            ring_first: ring_first,
+            ring_count: ring_count,
+            adj_lo: adj_lo,
+            adj_hi: adj_hi,
+        }
+    }
+
+    // 2. Piece Verts (vert_x, vert_z, vert_relief_h)
+    let nv = num_verts.to_u64()
+    let vert_x = Vec.with_capacity<f32>(nv)
+    let vert_z = Vec.with_capacity<f32>(nv)
+    let vert_relief_h = Vec.with_capacity<f32>(nv)
+    for _ in 0..nv {
+        let v = read_f32_le(bytes, off)
+        if !std.f32.is_finite(v) { return .None }
+        vert_x.push(v)
+        off += 4
+    }
+    for _ in 0..nv {
+        let v = read_f32_le(bytes, off)
+        if !std.f32.is_finite(v) { return .None }
+        vert_z.push(v)
+        off += 4
+    }
+    for _ in 0..nv {
+        let v = read_f32_le(bytes, off)
+        if !std.f32.is_finite(v) { return .None }
+        vert_relief_h.push(std.f32.clamp(v, 0.0, 1.0))
+        off += 4
+    }
+
+    // 3. Piece Tri Indices
+    let nti = num_tri_indices.to_u64()
+    let tri_indices = Vec.with_capacity<u32>(nti)
+    for _ in 0..nti {
+        let idx = read_u32_le(bytes, off)
+        if idx >= num_verts { return .None }
+        tri_indices.push(idx)
+        off += 4
+    }
+
+    // 4. Piece Rings (ring_start, ring_len, ring_verts)
+    let nr = num_rings.to_u64()
+    let ring_start = Vec.with_capacity<u32>(nr)
+    let ring_len = Vec.with_capacity<u32>(nr)
+    for _ in 0..nr {
+        ring_start.push(read_u32_le(bytes, off))
+        off += 4
+    }
+    for i in 0..nr {
+        let rl = read_u32_le(bytes, off)
+        if ring_start[i].to_u64() + rl.to_u64() > num_ring_verts.to_u64() {
+            return .None
+        }
+        ring_len.push(rl)
+        off += 4
+    }
+    let nrv = num_ring_verts.to_u64()
+    let ring_verts = Vec.with_capacity<u32>(nrv)
+    for _ in 0..nrv {
+        let rv = read_u32_le(bytes, off)
+        if rv >= num_verts { return .None }
+        ring_verts.push(rv)
+        off += 4
+    }
+
+    // 5. Outer Guide Land
+    let nbv = num_bg_verts.to_u64()
+    let bg_vert_x = Vec.with_capacity<f32>(nbv)
+    let bg_vert_z = Vec.with_capacity<f32>(nbv)
+    for _ in 0..nbv {
+        let v = read_f32_le(bytes, off)
+        if !std.f32.is_finite(v) { return .None }
+        bg_vert_x.push(v)
+        off += 4
+    }
+    for _ in 0..nbv {
+        let v = read_f32_le(bytes, off)
+        if !std.f32.is_finite(v) { return .None }
+        bg_vert_z.push(v)
+        off += 4
+    }
+    let nbti = num_bg_tri_indices.to_u64()
+    let bg_tri_indices = Vec.with_capacity<u32>(nbti)
+    for _ in 0..nbti {
+        let idx = read_u32_le(bytes, off)
+        if idx >= num_bg_verts { return .None }
+        bg_tri_indices.push(idx)
+        off += 4
+    }
+    let nbr = num_bg_rings.to_u64()
+    let bg_ring_start = Vec.with_capacity<u32>(nbr)
+    let bg_ring_len = Vec.with_capacity<u32>(nbr)
+    for _ in 0..nbr {
+        bg_ring_start.push(read_u32_le(bytes, off))
+        off += 4
+    }
+    for i in 0..nbr {
+        let rl = read_u32_le(bytes, off)
+        if bg_ring_start[i].to_u64() + rl.to_u64() > num_bg_ring_verts.to_u64() {
+            return .None
+        }
+        bg_ring_len.push(rl)
+        off += 4
+    }
+    let nbrv = num_bg_ring_verts.to_u64()
+    let bg_ring_verts = Vec.with_capacity<u32>(nbrv)
+    for _ in 0..nbrv {
+        let rv = read_u32_le(bytes, off)
+        if rv >= num_bg_verts { return .None }
+        bg_ring_verts.push(rv)
+        off += 4
+    }
+
+    // 6. Brass Insets (num_insets * 6 floats)
+    let ni = num_insets.to_u64()
+    let insets = Vec.with_capacity<BrassInset>(ni)
+    for _ in 0..ni {
+        let ix0 = read_f32_le(bytes, off)
+        let iz0 = read_f32_le(bytes, off + 4)
+        let ix1 = read_f32_le(bytes, off + 8)
+        let iz1 = read_f32_le(bytes, off + 12)
+        let px = read_f32_le(bytes, off + 16)
+        let pz = read_f32_le(bytes, off + 20)
+        off += 24
+        if !std.f32.is_finite(ix0) || !std.f32.is_finite(iz0)
+            || !std.f32.is_finite(ix1) || !std.f32.is_finite(iz1)
+            || !std.f32.is_finite(px) || !std.f32.is_finite(pz)
+        {
+            return .None
+        }
+        if ix1 <= ix0 || iz1 <= iz0 {
+            return .None
+        }
+        insets.push(BrassInset {
+            min_x: ix0,
+            min_z: iz0,
+            max_x: ix1,
+            max_z: iz1,
+            pin_x: px,
+            pin_z: pz,
+        })
+    }
+
+    // 7. Heightmap R8
+    let hm_bytes = heightmap_size.to_u64() * heightmap_size.to_u64()
+    let heightmap_r8 = Vec.with_capacity<u8>(hm_bytes)
+    for i in 0..hm_bytes {
+        heightmap_r8.push(bytes[off + i])
+    }
+
+    let focus_x = (board_min_x + board_max_x) * 0.5
+    let focus_z = (board_min_z + board_max_z) * 0.5 + 0.35
+    let meta = app21.map_types.BoardMeta {
+        board_num: board_num,
+        num_pieces: num_pieces,
+        num_subcourses: num_subcourses,
+        has_heightmap: heightmap_size == HEIGHTMAP_RES,
+        board_min_x: board_min_x,
+        board_min_z: board_min_z,
+        board_max_x: board_max_x,
+        board_max_z: board_max_z,
+        sdf_min_x: sdf_min_x,
+        sdf_min_z: sdf_min_z,
+        sdf_span: sdf_span,
+        compass_x: compass_x,
+        compass_z: compass_z,
+        focus_x: focus_x,
+        focus_z: focus_z,
+    }
+
+    .Some(DynamicBoard {
+        meta: meta,
+        table: table,
+        piece_geo: piece_geo,
+        vert_x: vert_x,
+        vert_z: vert_z,
+        vert_relief_h: vert_relief_h,
+        tri_indices: tri_indices,
+        ring_start: ring_start,
+        ring_len: ring_len,
+        ring_verts: ring_verts,
+        bg_vert_x: bg_vert_x,
+        bg_vert_z: bg_vert_z,
+        bg_tri_indices: bg_tri_indices,
+        bg_ring_start: bg_ring_start,
+        bg_ring_len: bg_ring_len,
+        bg_ring_verts: bg_ring_verts,
+        insets: insets,
+        heightmap_size: heightmap_size,
+        heightmap_r8: heightmap_r8,
+    })
+}
+
+// --- std.hot 経由の動的ボード保持・解放 ---
+
+pub fn store_board(move board: DynamicBoard) -> u64 {
+    match std.hot.try_box_new<DynamicBoard>(move board) {
+        .Ok(id) => id,
+        .Err(_) => 0,
+    }
+}
+
+pub fn drop_board(board_box: u64) {
+    if board_box != 0 {
+        let _ = std.hot.try_box_drop<DynamicBoard>(board_box)
+    }
+}
+
+// --- 動的ボードの Ray-casting ポリゴン内包判定（日本時は map_data へ直結） ---
+
+priv fn point_in_dynamic_ring(b: DynamicBoard, ring_idx: u32, px: f32, pz: f32) -> bool {
+    let nr = b.ring_start.len().to_u32()
+    if ring_idx >= nr {
+        return false
+    }
+    let start = b.ring_start[ring_idx.to_u64()]
+    let rlen = b.ring_len[ring_idx.to_u64()]
+    if rlen < 3 {
+        return false
+    }
+    let nv = b.vert_x.len()
+    let inside = false
+    let j = rlen - 1
+    for i_u64 in 0..rlen.to_u64() {
+        let i = i_u64.to_u32()
+        let vi = b.ring_verts[(start + i).to_u64()].to_u64()
+        let vj = b.ring_verts[(start + j).to_u64()].to_u64()
+        if vi < nv && vj < nv {
+            let xi = b.vert_x[vi]
+            let zi = b.vert_z[vi]
+            let xj = b.vert_x[vj]
+            let zj = b.vert_z[vj]
+            let straddles = (zi > pz) != (zj > pz)
+            if straddles {
+                let denom = zj - zi
+                if std.f32.abs(denom) > 1.0e-9 {
+                    let x_int = (xj - xi) * (pz - zi) / denom + xi
+                    if px < x_int {
+                        inside = !inside
+                    }
+                }
+            }
+        }
+        j = i
+    }
+    inside
+}
+
+pub fn point_in_dynamic_piece(b: DynamicBoard, code: u32, px: f32, pz: f32) -> bool {
+    if code < 1 || code > b.meta.num_pieces || !std.f32.is_finite(px) || !std.f32.is_finite(pz) {
+        return false
+    }
+    let p_idx = (code - 1).to_u64()
+    let pref = b.table[p_idx]
+    if px < pref.min_x || px > pref.max_x || pz < pref.min_z || pz > pref.max_z {
+        return false
+    }
+    let geo = b.piece_geo[p_idx]
+    // piece_kind == 1（浅瀬リーフ台座ピース）は下段台座リング（外側）と上段実島・環礁リング（内側）が
+    // 入れ子になるため、全リング内包の論理和（OR）で判定し偶奇 XOR による中抜けを防ぐ
+    if pref.piece_kind == app21.map_types.PIECE_KIND_REEF_ISLAND {
+        for k in 0..geo.ring_count.to_u64() {
+            if point_in_dynamic_ring(b, geo.ring_first + k.to_u32(), px, pz) {
+                return true
+            }
+        }
+        return false
+    }
+    for k in 0..geo.ring_count.to_u64() {
+        if point_in_dynamic_ring(b, geo.ring_first + k.to_u32(), px, pz) {
+            return true
+        }
+    }
+    false
+}
+
+// 統一ポリゴン内包判定（board_box == 0: 日本内蔵データ / board_box != 0: 動的ロードボード）
+pub fn point_in_piece(board_box: u64, code: u32, px: f32, pz: f32) -> bool {
+    if board_box == 0 {
+        return app21.map_data.point_in_pref(code, px, pz)
+    }
+    std.hot.try_with_box<DynamicBoard, bool>(board_box, |b: DynamicBoard| -> bool {
+        point_in_dynamic_piece(b, code, px, pz)
+    }) ?? false
+}
+
+// 256x256 R8 ハイトマップを WebGL2 gl_image 用 RGBA8 バイト列へ展開する
+pub fn build_heightmap_rgba(board_box: u64) -> Vec<u8> {
+    if board_box == 0 {
+        return Vec.new<u8>()
+    }
+    std.hot.try_with_box<DynamicBoard, Vec<u8>>(board_box, |b: DynamicBoard| -> Vec<u8> {
+        if b.heightmap_size != HEIGHTMAP_RES {
+            return Vec.new<u8>()
+        }
+        let n = (HEIGHTMAP_RES * HEIGHTMAP_RES).to_u64()
+        if b.heightmap_r8.len() < n {
+            return Vec.new<u8>()
+        }
+        let out = Vec.with_capacity<u8>(n * 4)
+        for i in 0..n {
+            let v = b.heightmap_r8[i]
+            out.push(v)
+            out.push(v)
+            out.push(v)
+            out.push(255)
+        }
+        out
+    }) ?? Vec.new<u8>()
+}

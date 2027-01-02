@@ -1,0 +1,1478 @@
+{
+  "schema_version": 1,
+  "regions": [
+    {
+      "id": 0,
+      "name": "北海道"
+    },
+    {
+      "id": 1,
+      "name": "東北"
+    },
+    {
+      "id": 2,
+      "name": "関東"
+    },
+    {
+      "id": 3,
+      "name": "中部"
+    },
+    {
+      "id": 4,
+      "name": "近畿"
+    },
+    {
+      "id": 5,
+      "name": "中国"
+    },
+    {
+      "id": 6,
+      "name": "四国"
+    },
+    {
+      "id": 7,
+      "name": "九州・沖縄"
+    }
+  ],
+  "woods": [
+    {
+      "id": 0,
+      "name": "メープル"
+    },
+    {
+      "id": 1,
+      "name": "ヒノキ"
+    },
+    {
+      "id": 2,
+      "name": "チェリー"
+    },
+    {
+      "id": 3,
+      "name": "ケヤキ"
+    },
+    {
+      "id": 4,
+      "name": "ウォールナット"
+    }
+  ],
+  "courses": [
+    {
+      "id": 0,
+      "name": "北海道・東北",
+      "regionIds": [
+        0,
+        1
+      ],
+      "count": 7
+    },
+    {
+      "id": 1,
+      "name": "関東",
+      "regionIds": [
+        2
+      ],
+      "count": 7
+    },
+    {
+      "id": 2,
+      "name": "中部",
+      "regionIds": [
+        3
+      ],
+      "count": 9
+    },
+    {
+      "id": 3,
+      "name": "近畿",
+      "regionIds": [
+        4
+      ],
+      "count": 7
+    },
+    {
+      "id": 4,
+      "name": "中国・四国",
+      "regionIds": [
+        5,
+        6
+      ],
+      "count": 9
+    },
+    {
+      "id": 5,
+      "name": "九州・沖縄",
+      "regionIds": [
+        7
+      ],
+      "count": 8
+    }
+  ],
+  "prefectures": [
+    {
+      "code": 1,
+      "name": "北海道",
+      "shortName": "北海道",
+      "kana": "ほっかいどう",
+      "regionId": 0,
+      "regionName": "北海道",
+      "courseId": 0,
+      "capital": "札幌市",
+      "capitalKana": "さっぽろし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "石狩平野",
+        "石狩川",
+        "大雪山",
+        "知床半島"
+      ],
+      "featureTags": [
+        "酪農・畑作（じゃがいも・小麦）",
+        "水産業（さけ・ほたて）"
+      ],
+      "reverseHint": "県庁：札幌市 ／ 石狩平野・酪農と畑作",
+      "woodId": 4,
+      "neighbors": [
+        2
+      ]
+    },
+    {
+      "code": 2,
+      "name": "青森県",
+      "shortName": "青森",
+      "kana": "あおもりけん",
+      "regionId": 1,
+      "regionName": "東北",
+      "courseId": 0,
+      "capital": "青森市",
+      "capitalKana": "あおもりし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "津軽半島",
+        "下北半島",
+        "白神山地",
+        "十和田湖"
+      ],
+      "featureTags": [
+        "りんご生産日本一",
+        "ほたて養殖・ねぶた祭"
+      ],
+      "reverseHint": "津軽半島・白神山地 ／ りんご生産日本一",
+      "woodId": 3,
+      "neighbors": [
+        1,
+        3,
+        5
+      ]
+    },
+    {
+      "code": 3,
+      "name": "岩手県",
+      "shortName": "岩手",
+      "kana": "いわてけん",
+      "regionId": 1,
+      "regionName": "東北",
+      "courseId": 0,
+      "capital": "盛岡市",
+      "capitalKana": "もりおかし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "北上高地",
+        "北上川",
+        "三陸海岸（リアス海岸）"
+      ],
+      "featureTags": [
+        "平泉の文化遺産",
+        "南部鉄器・わかめ養殖"
+      ],
+      "reverseHint": "県庁：盛岡市 ／ リアス海岸・平泉の文化遺産",
+      "woodId": 4,
+      "neighbors": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "code": 4,
+      "name": "宮城県",
+      "shortName": "宮城",
+      "kana": "みやぎけん",
+      "regionId": 1,
+      "regionName": "東北",
+      "courseId": 0,
+      "capital": "仙台市",
+      "capitalKana": "せんだいし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "仙台平野",
+        "北上川",
+        "松島"
+      ],
+      "featureTags": [
+        "東北の中心都市",
+        "稲作・かき養殖・遠洋漁業"
+      ],
+      "reverseHint": "県庁：仙台市 ／ 松島・かき養殖と稲作",
+      "woodId": 3,
+      "neighbors": [
+        3,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "code": 5,
+      "name": "秋田県",
+      "shortName": "秋田",
+      "kana": "あきたけん",
+      "regionId": 1,
+      "regionName": "東北",
+      "courseId": 0,
+      "capital": "秋田市",
+      "capitalKana": "あきたし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "男鹿半島",
+        "出羽山地",
+        "八郎潟干拓地"
+      ],
+      "featureTags": [
+        "米どころ（稲作）",
+        "天然杉の林業・伝統工芸"
+      ],
+      "reverseHint": "男鹿半島・八郎潟干拓地 ／ 稲作と杉の林業",
+      "woodId": 1,
+      "neighbors": [
+        2,
+        3,
+        4,
+        6
+      ]
+    },
+    {
+      "code": 6,
+      "name": "山形県",
+      "shortName": "山形",
+      "kana": "やまがたけん",
+      "regionId": 1,
+      "regionName": "東北",
+      "courseId": 0,
+      "capital": "山形市",
+      "capitalKana": "やまがたし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "最上川",
+        "庄内平野",
+        "出羽三山"
+      ],
+      "featureTags": [
+        "さくらんぼ生産日本一",
+        "庄内平野の稲作・西洋なし"
+      ],
+      "reverseHint": "最上川・庄内平野 ／ さくらんぼ生産日本一",
+      "woodId": 0,
+      "neighbors": [
+        4,
+        5,
+        7,
+        15
+      ]
+    },
+    {
+      "code": 7,
+      "name": "福島県",
+      "shortName": "福島",
+      "kana": "ふくしまけん",
+      "regionId": 1,
+      "regionName": "東北",
+      "courseId": 0,
+      "capital": "福島市",
+      "capitalKana": "ふくしまし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "猪苗代湖",
+        "阿武隈高地",
+        "磐梯山"
+      ],
+      "featureTags": [
+        "ももの果樹栽培",
+        "会津漆器・再生可能エネルギー"
+      ],
+      "reverseHint": "猪苗代湖・阿武隈高地 ／ もも栽培・会津漆器",
+      "woodId": 4,
+      "neighbors": [
+        4,
+        6,
+        8,
+        9,
+        10,
+        15
+      ]
+    },
+    {
+      "code": 8,
+      "name": "茨城県",
+      "shortName": "茨城",
+      "kana": "いばらきけん",
+      "regionId": 2,
+      "regionName": "関東",
+      "courseId": 1,
+      "capital": "水戸市",
+      "capitalKana": "みとし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "霞ヶ浦",
+        "利根川",
+        "筑波山"
+      ],
+      "featureTags": [
+        "れんこん・メロン生産日本一",
+        "鹿島臨海工業地域"
+      ],
+      "reverseHint": "県庁：水戸市 ／ 霞ヶ浦・れんこん日本一",
+      "woodId": 2,
+      "neighbors": [
+        7,
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "code": 9,
+      "name": "栃木県",
+      "shortName": "栃木",
+      "kana": "とちぎけん",
+      "regionId": 2,
+      "regionName": "関東",
+      "courseId": 1,
+      "capital": "宇都宮市",
+      "capitalKana": "うつのみやし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "那須岳",
+        "鬼怒川",
+        "渡良瀬川"
+      ],
+      "featureTags": [
+        "いちご生産日本一",
+        "日光の社寺（世界遺産）・内陸工業"
+      ],
+      "reverseHint": "県庁：宇都宮市 ／ いちご日本一・日光の社寺",
+      "woodId": 3,
+      "neighbors": [
+        7,
+        8,
+        10,
+        11
+      ]
+    },
+    {
+      "code": 10,
+      "name": "群馬県",
+      "shortName": "群馬",
+      "kana": "ぐんまけん",
+      "regionId": 2,
+      "regionName": "関東",
+      "courseId": 1,
+      "capital": "前橋市",
+      "capitalKana": "まえばしし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "利根川上流",
+        "赤城山・浅間山",
+        "尾瀬"
+      ],
+      "featureTags": [
+        "高冷地野菜（キャベツ）",
+        "富岡製糸場（世界遺産）・自動車工業"
+      ],
+      "reverseHint": "県庁：前橋市 ／ 高原キャベツ・富岡製糸場",
+      "woodId": 1,
+      "neighbors": [
+        7,
+        8,
+        9,
+        11,
+        15,
+        20
+      ]
+    },
+    {
+      "code": 11,
+      "name": "埼玉県",
+      "shortName": "埼玉",
+      "kana": "さいたまけん",
+      "regionId": 2,
+      "regionName": "関東",
+      "courseId": 1,
+      "capital": "さいたま市",
+      "capitalKana": "さいたまし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "関東平野",
+        "荒川",
+        "秩父山地"
+      ],
+      "featureTags": [
+        "近郊農業（ねぎ・ほうれん草）",
+        "輸送機械・ひな人形・ベッドタウン"
+      ],
+      "reverseHint": "秩父山地・荒川 ／ 近郊農業とひな人形",
+      "woodId": 4,
+      "neighbors": [
+        8,
+        9,
+        10,
+        12,
+        13,
+        19,
+        20
+      ]
+    },
+    {
+      "code": 12,
+      "name": "千葉県",
+      "shortName": "千葉",
+      "kana": "ちばけん",
+      "regionId": 2,
+      "regionName": "関東",
+      "courseId": 1,
+      "capital": "千葉市",
+      "capitalKana": "ちばし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "房総半島",
+        "九十九里浜",
+        "利根川下流"
+      ],
+      "featureTags": [
+        "落花生・なし生産",
+        "京葉工業地域・成田国際空港"
+      ],
+      "reverseHint": "房総半島・九十九里浜 ／ 落花生・京葉工業地域",
+      "woodId": 0,
+      "neighbors": [
+        8,
+        11,
+        13
+      ]
+    },
+    {
+      "code": 13,
+      "name": "東京都",
+      "shortName": "東京",
+      "kana": "とうきょうと",
+      "regionId": 2,
+      "regionName": "関東",
+      "courseId": 1,
+      "capital": "新宿区",
+      "capitalKana": "しんじゅくく",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "武蔵野台地",
+        "多摩川・隅田川",
+        "東京湾"
+      ],
+      "featureTags": [
+        "日本の首都（政治・経済の中心）",
+        "出版印刷・情報サービス業"
+      ],
+      "reverseHint": "庁舎：新宿区 ／ 武蔵野台地・日本の首都",
+      "woodId": 2,
+      "neighbors": [
+        11,
+        12,
+        14,
+        19
+      ]
+    },
+    {
+      "code": 14,
+      "name": "神奈川県",
+      "shortName": "神奈川",
+      "kana": "かながわけん",
+      "regionId": 2,
+      "regionName": "関東",
+      "courseId": 1,
+      "capital": "横浜市",
+      "capitalKana": "よこはまし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "三浦半島",
+        "相模湾",
+        "箱根山・丹沢山地"
+      ],
+      "featureTags": [
+        "京浜工業地帯・国際貿易港",
+        "古都鎌倉・先端技術産業"
+      ],
+      "reverseHint": "県庁：横浜市 ／ 三浦半島・京浜工業地帯",
+      "woodId": 0,
+      "neighbors": [
+        13,
+        19,
+        22
+      ]
+    },
+    {
+      "code": 15,
+      "name": "新潟県",
+      "shortName": "新潟",
+      "kana": "にいがたけん",
+      "regionId": 3,
+      "regionName": "中部",
+      "courseId": 2,
+      "capital": "新潟市",
+      "capitalKana": "にいがたし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "越後平野",
+        "信濃川",
+        "佐渡島",
+        "越後山脈"
+      ],
+      "featureTags": [
+        "米の生産日本一（コシヒカリ）",
+        "金属洋食器（燕・三条）"
+      ],
+      "reverseHint": "越後平野・信濃川・佐渡島 ／ 米の生産日本一",
+      "woodId": 2,
+      "neighbors": [
+        6,
+        7,
+        10,
+        16,
+        20
+      ]
+    },
+    {
+      "code": 16,
+      "name": "富山県",
+      "shortName": "富山",
+      "kana": "とやまけん",
+      "regionId": 3,
+      "regionName": "中部",
+      "courseId": 2,
+      "capital": "富山市",
+      "capitalKana": "とやまし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "富山湾",
+        "黒部川（扇状地）",
+        "立山連峰"
+      ],
+      "featureTags": [
+        "水力発電・北陸工業地域",
+        "製薬業・チューリップ球根"
+      ],
+      "reverseHint": "立山連峰・黒部川の扇状地 ／ 製薬と水力発電",
+      "woodId": 4,
+      "neighbors": [
+        15,
+        17,
+        20,
+        21
+      ]
+    },
+    {
+      "code": 17,
+      "name": "石川県",
+      "shortName": "石川",
+      "kana": "いしかわけん",
+      "regionId": 3,
+      "regionName": "中部",
+      "courseId": 2,
+      "capital": "金沢市",
+      "capitalKana": "かなざわし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "能登半島",
+        "白山",
+        "手取川"
+      ],
+      "featureTags": [
+        "輪島塗・加賀友禅・九谷焼",
+        "城下町文化・機械工業"
+      ],
+      "reverseHint": "県庁：金沢市 ／ 能登半島・輪島塗と加賀友禅",
+      "woodId": 0,
+      "neighbors": [
+        16,
+        18,
+        21
+      ]
+    },
+    {
+      "code": 18,
+      "name": "福井県",
+      "shortName": "福井",
+      "kana": "ふくいけん",
+      "regionId": 3,
+      "regionName": "中部",
+      "courseId": 2,
+      "capital": "福井市",
+      "capitalKana": "ふくいし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "若狭湾（リアス海岸）",
+        "九頭竜川",
+        "越前海岸"
+      ],
+      "featureTags": [
+        "めがね枠生産（鯖江市）",
+        "越前和紙・繊維工業"
+      ],
+      "reverseHint": "若狭湾・九頭竜川 ／ 鯖江のめがね枠と越前和紙",
+      "woodId": 2,
+      "neighbors": [
+        17,
+        21,
+        25,
+        26
+      ]
+    },
+    {
+      "code": 19,
+      "name": "山梨県",
+      "shortName": "山梨",
+      "kana": "やまなしけん",
+      "regionId": 3,
+      "regionName": "中部",
+      "courseId": 2,
+      "capital": "甲府市",
+      "capitalKana": "こうふし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "甲府盆地",
+        "富士山",
+        "赤石山脈"
+      ],
+      "featureTags": [
+        "ぶどう・もも生産日本一",
+        "宝石研磨・精密機械"
+      ],
+      "reverseHint": "県庁：甲府市 ／ 盆地でぶどう・もも生産日本一",
+      "woodId": 1,
+      "neighbors": [
+        11,
+        13,
+        14,
+        20,
+        22
+      ]
+    },
+    {
+      "code": 20,
+      "name": "長野県",
+      "shortName": "長野",
+      "kana": "ながのけん",
+      "regionId": 3,
+      "regionName": "中部",
+      "courseId": 2,
+      "capital": "長野市",
+      "capitalKana": "ながのし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "飛騨・木曽・赤石山脈",
+        "千曲川",
+        "諏訪湖"
+      ],
+      "featureTags": [
+        "高冷地農業（レタス）",
+        "精密機械・電子部品工業"
+      ],
+      "reverseHint": "日本アルプス・千曲川 ／ 高原レタス・精密機械",
+      "woodId": 0,
+      "neighbors": [
+        10,
+        11,
+        15,
+        16,
+        19,
+        21,
+        22,
+        23
+      ]
+    },
+    {
+      "code": 21,
+      "name": "岐阜県",
+      "shortName": "岐阜",
+      "kana": "ぎふけん",
+      "regionId": 3,
+      "regionName": "中部",
+      "courseId": 2,
+      "capital": "岐阜市",
+      "capitalKana": "ぎふし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "飛騨山脈",
+        "木曽三川（輪中）",
+        "濃尾平野北部"
+      ],
+      "featureTags": [
+        "白川郷の合掌造り（世界遺産）",
+        "美濃焼・美濃和紙・刃物"
+      ],
+      "reverseHint": "木曽三川の輪中・白川郷 ／ 美濃焼と和紙",
+      "woodId": 3,
+      "neighbors": [
+        16,
+        17,
+        18,
+        20,
+        23,
+        24,
+        25
+      ]
+    },
+    {
+      "code": 22,
+      "name": "静岡県",
+      "shortName": "静岡",
+      "kana": "しずおかけん",
+      "regionId": 3,
+      "regionName": "中部",
+      "courseId": 2,
+      "capital": "静岡市",
+      "capitalKana": "しずおかし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "富士山",
+        "伊豆半島",
+        "浜名湖",
+        "天竜川"
+      ],
+      "featureTags": [
+        "茶・みかん栽培",
+        "東海工業地域（楽器・オートバイ・製紙）"
+      ],
+      "reverseHint": "富士山・伊豆半島・浜名湖 ／ 茶の栽培と楽器",
+      "woodId": 3,
+      "neighbors": [
+        14,
+        19,
+        20,
+        23
+      ]
+    },
+    {
+      "code": 23,
+      "name": "愛知県",
+      "shortName": "愛知",
+      "kana": "あいちけん",
+      "regionId": 3,
+      "regionName": "中部",
+      "courseId": 2,
+      "capital": "名古屋市",
+      "capitalKana": "なごやし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "濃尾平野",
+        "知多半島・渥美半島",
+        "木曽川"
+      ],
+      "featureTags": [
+        "中京工業地帯（自動車工業日本一）",
+        "電照菊・瀬戸焼"
+      ],
+      "reverseHint": "県庁：名古屋市 ／ 濃尾平野・自動車工業日本一",
+      "woodId": 2,
+      "neighbors": [
+        20,
+        21,
+        22,
+        24
+      ]
+    },
+    {
+      "code": 24,
+      "name": "三重県",
+      "shortName": "三重",
+      "kana": "みえけん",
+      "regionId": 4,
+      "regionName": "近畿",
+      "courseId": 3,
+      "capital": "津市",
+      "capitalKana": "つし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "志摩半島（リアス海岸）",
+        "紀伊山地",
+        "伊勢湾"
+      ],
+      "featureTags": [
+        "真珠養殖",
+        "石油化学（四日市）・伊勢神宮"
+      ],
+      "reverseHint": "県庁：津市 ／ 志摩半島の真珠養殖・伊勢湾",
+      "woodId": 1,
+      "neighbors": [
+        21,
+        23,
+        25,
+        26,
+        29,
+        30
+      ]
+    },
+    {
+      "code": 25,
+      "name": "滋賀県",
+      "shortName": "滋賀",
+      "kana": "しがけん",
+      "regionId": 4,
+      "regionName": "近畿",
+      "courseId": 3,
+      "capital": "大津市",
+      "capitalKana": "おおつし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "琵琶湖（日本最大の湖）",
+        "比良山地",
+        "鈴鹿山脈"
+      ],
+      "featureTags": [
+        "近畿の水がめ",
+        "信楽焼・内陸型機械工業"
+      ],
+      "reverseHint": "県庁：大津市 ／ 日本最大の湖・信楽焼",
+      "woodId": 0,
+      "neighbors": [
+        18,
+        21,
+        24,
+        26
+      ]
+    },
+    {
+      "code": 26,
+      "name": "京都府",
+      "shortName": "京都",
+      "kana": "きょうとふ",
+      "regionId": 4,
+      "regionName": "近畿",
+      "courseId": 3,
+      "capital": "京都市",
+      "capitalKana": "きょうとし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "京都盆地",
+        "天橋立",
+        "淀川（桂川・宇治川）"
+      ],
+      "featureTags": [
+        "古都の文化財（世界遺産）",
+        "西陣織・宇治茶・先端電子部品"
+      ],
+      "reverseHint": "天橋立・宇治茶 ／ 古都の社寺と西陣織",
+      "woodId": 4,
+      "neighbors": [
+        18,
+        24,
+        25,
+        27,
+        28,
+        29
+      ]
+    },
+    {
+      "code": 27,
+      "name": "大阪府",
+      "shortName": "大阪",
+      "kana": "おおさかふ",
+      "regionId": 4,
+      "regionName": "近畿",
+      "courseId": 3,
+      "capital": "大阪市",
+      "capitalKana": "おおさかし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "大阪平野",
+        "淀川",
+        "大阪湾"
+      ],
+      "featureTags": [
+        "阪神工業地帯・商業の中心",
+        "中小工場の町（東大阪）・百舌鳥古墳群"
+      ],
+      "reverseHint": "淀川下流・百舌鳥古墳群 ／ 商業と中小工場の町",
+      "woodId": 1,
+      "neighbors": [
+        26,
+        28,
+        29,
+        30
+      ]
+    },
+    {
+      "code": 28,
+      "name": "兵庫県",
+      "shortName": "兵庫",
+      "kana": "ひょうごけん",
+      "regionId": 4,
+      "regionName": "近畿",
+      "courseId": 3,
+      "capital": "神戸市",
+      "capitalKana": "こうべし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "淡路島",
+        "六甲山地",
+        "明石海峡"
+      ],
+      "featureTags": [
+        "国際貿易港・姫路城（世界遺産）",
+        "瀬戸内工業地域・淡路たまねぎ"
+      ],
+      "reverseHint": "県庁：神戸市 ／ 淡路島・姫路城と国際貿易港",
+      "woodId": 2,
+      "neighbors": [
+        26,
+        27,
+        31,
+        33,
+        36
+      ]
+    },
+    {
+      "code": 29,
+      "name": "奈良県",
+      "shortName": "奈良",
+      "kana": "ならけん",
+      "regionId": 4,
+      "regionName": "近畿",
+      "courseId": 3,
+      "capital": "奈良市",
+      "capitalKana": "ならし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "奈良盆地",
+        "紀伊山地",
+        "吉野川"
+      ],
+      "featureTags": [
+        "法隆寺・東大寺（世界遺産）",
+        "吉野杉の林業・かき栽培"
+      ],
+      "reverseHint": "紀伊山地・吉野杉 ／ 法隆寺や大仏のある古都",
+      "woodId": 3,
+      "neighbors": [
+        24,
+        26,
+        27,
+        30
+      ]
+    },
+    {
+      "code": 30,
+      "name": "和歌山県",
+      "shortName": "和歌山",
+      "kana": "わかやまけん",
+      "regionId": 4,
+      "regionName": "近畿",
+      "courseId": 3,
+      "capital": "和歌山市",
+      "capitalKana": "わかやまし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "紀伊半島南部",
+        "紀ノ川",
+        "潮岬"
+      ],
+      "featureTags": [
+        "みかん・うめ生産日本一",
+        "熊野古道・高野山（世界遺産）"
+      ],
+      "reverseHint": "紀伊半島南部・潮岬 ／ みかん・うめ生産日本一",
+      "woodId": 4,
+      "neighbors": [
+        24,
+        27,
+        29
+      ]
+    },
+    {
+      "code": 31,
+      "name": "鳥取県",
+      "shortName": "鳥取",
+      "kana": "とっとりけん",
+      "regionId": 5,
+      "regionName": "中国",
+      "courseId": 4,
+      "capital": "鳥取市",
+      "capitalKana": "とっとりし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "鳥取砂丘",
+        "大山",
+        "中海"
+      ],
+      "featureTags": [
+        "二十世紀なし・らっきょう栽培",
+        "日本一人口が少ない県"
+      ],
+      "reverseHint": "大山・日本海の大砂丘 ／ 二十世紀なし栽培",
+      "woodId": 1,
+      "neighbors": [
+        28,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "code": 32,
+      "name": "島根県",
+      "shortName": "島根",
+      "kana": "しまねけん",
+      "regionId": 5,
+      "regionName": "中国",
+      "courseId": 4,
+      "capital": "松江市",
+      "capitalKana": "まつえし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "宍道湖",
+        "隠岐諸島",
+        "中国山地"
+      ],
+      "featureTags": [
+        "石見銀山（世界遺産）",
+        "出雲大社・しじみ漁"
+      ],
+      "reverseHint": "県庁：松江市 ／ 宍道湖・隠岐諸島・石見銀山",
+      "woodId": 4,
+      "neighbors": [
+        31,
+        34,
+        35
+      ]
+    },
+    {
+      "code": 33,
+      "name": "岡山県",
+      "shortName": "岡山",
+      "kana": "おかやまけん",
+      "regionId": 5,
+      "regionName": "中国",
+      "courseId": 4,
+      "capital": "岡山市",
+      "capitalKana": "おかやまし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "岡山平野",
+        "児島湾干拓地",
+        "吉備高原"
+      ],
+      "featureTags": [
+        "白桃・マスカット栽培",
+        "瀬戸内工業地域（水島）・瀬戸大橋"
+      ],
+      "reverseHint": "瀬戸大橋・児島湾干拓地 ／ 白桃と水島工業地帯",
+      "woodId": 3,
+      "neighbors": [
+        28,
+        31,
+        34,
+        37
+      ]
+    },
+    {
+      "code": 34,
+      "name": "広島県",
+      "shortName": "広島",
+      "kana": "ひろしまけん",
+      "regionId": 5,
+      "regionName": "中国",
+      "courseId": 4,
+      "capital": "広島市",
+      "capitalKana": "ひろしまし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "太田川（三角州）",
+        "中国山地",
+        "瀬戸内海"
+      ],
+      "featureTags": [
+        "かき養殖日本一・レモン生産",
+        "自動車・造船業・厳島神社と原爆ドーム"
+      ],
+      "reverseHint": "太田川の三角州・厳島神社 ／ かき養殖日本一",
+      "woodId": 2,
+      "neighbors": [
+        31,
+        32,
+        33,
+        35,
+        38
+      ]
+    },
+    {
+      "code": 35,
+      "name": "山口県",
+      "shortName": "山口",
+      "kana": "やまぐちけん",
+      "regionId": 5,
+      "regionName": "中国",
+      "courseId": 4,
+      "capital": "山口市",
+      "capitalKana": "やまぐちし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "秋吉台（カルスト地形）",
+        "関門海峡",
+        "本州西端"
+      ],
+      "featureTags": [
+        "瀬戸内工業地域（化学・セメント）",
+        "ふぐの水揚げ・萩焼"
+      ],
+      "reverseHint": "秋吉台・関門海峡 ／ 本州西端・セメントとふぐ",
+      "woodId": 0,
+      "neighbors": [
+        32,
+        34,
+        40
+      ]
+    },
+    {
+      "code": 36,
+      "name": "徳島県",
+      "shortName": "徳島",
+      "kana": "とくしまけん",
+      "regionId": 6,
+      "regionName": "四国",
+      "courseId": 4,
+      "capital": "徳島市",
+      "capitalKana": "とくしまし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "吉野川",
+        "剣山",
+        "鳴門海峡"
+      ],
+      "featureTags": [
+        "すだち・鳴門わかめ・にんじん",
+        "阿波おどり・藍染め"
+      ],
+      "reverseHint": "吉野川・鳴門海峡 ／ すだちと阿波おどり",
+      "woodId": 1,
+      "neighbors": [
+        28,
+        37,
+        38,
+        39
+      ]
+    },
+    {
+      "code": 37,
+      "name": "香川県",
+      "shortName": "香川",
+      "kana": "かがわけん",
+      "regionId": 6,
+      "regionName": "四国",
+      "courseId": 4,
+      "capital": "高松市",
+      "capitalKana": "たかまつし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "讃岐平野（ため池）",
+        "小豆島",
+        "瀬戸内海"
+      ],
+      "featureTags": [
+        "面積が日本最小の県",
+        "讃岐うどん・オリーブ栽培"
+      ],
+      "reverseHint": "県庁：高松市 ／ 面積日本最小・小豆島とため池",
+      "woodId": 4,
+      "neighbors": [
+        33,
+        36,
+        38
+      ]
+    },
+    {
+      "code": 38,
+      "name": "愛媛県",
+      "shortName": "愛媛",
+      "kana": "えひめけん",
+      "regionId": 6,
+      "regionName": "四国",
+      "courseId": 4,
+      "capital": "松山市",
+      "capitalKana": "まつやまし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "石鎚山",
+        "宇和海（リアス海岸）",
+        "佐田岬半島"
+      ],
+      "featureTags": [
+        "かんきつ類・まだい養殖日本一",
+        "今治タオル・造船業"
+      ],
+      "reverseHint": "県庁：松山市 ／ 石鎚山・みかんと今治タオル",
+      "woodId": 3,
+      "neighbors": [
+        34,
+        36,
+        37,
+        39
+      ]
+    },
+    {
+      "code": 39,
+      "name": "高知県",
+      "shortName": "高知",
+      "kana": "こうちけん",
+      "regionId": 6,
+      "regionName": "四国",
+      "courseId": 4,
+      "capital": "高知市",
+      "capitalKana": "こうちし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "四万十川",
+        "室戸岬・足摺岬",
+        "四国山地"
+      ],
+      "featureTags": [
+        "促成栽培（なす・ピーマン）",
+        "かつお漁・林業"
+      ],
+      "reverseHint": "四万十川・室戸岬 ／ ビニールハウスの促成栽培",
+      "woodId": 2,
+      "neighbors": [
+        36,
+        38
+      ]
+    },
+    {
+      "code": 40,
+      "name": "福岡県",
+      "shortName": "福岡",
+      "kana": "ふくおかけん",
+      "regionId": 7,
+      "regionName": "九州・沖縄",
+      "courseId": 5,
+      "capital": "福岡市",
+      "capitalKana": "ふくおかし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "筑紫平野",
+        "筑後川",
+        "関門海峡"
+      ],
+      "featureTags": [
+        "九州最大の都市圏・交通の拠点",
+        "北九州工業地域・自動車工業"
+      ],
+      "reverseHint": "筑後川・関門海峡 ／ 九州の交通拠点と製鉄の町",
+      "woodId": 1,
+      "neighbors": [
+        35,
+        41,
+        43,
+        44
+      ]
+    },
+    {
+      "code": 41,
+      "name": "佐賀県",
+      "shortName": "佐賀",
+      "kana": "さがけん",
+      "regionId": 7,
+      "regionName": "九州・沖縄",
+      "courseId": 5,
+      "capital": "佐賀市",
+      "capitalKana": "さがし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "佐賀平野（クリーク）",
+        "有明海",
+        "玄界灘"
+      ],
+      "featureTags": [
+        "有明海ののり養殖",
+        "有田焼・伊万里焼・吉野ヶ里遺跡"
+      ],
+      "reverseHint": "有明海の干潟とクリーク ／ 有田焼・吉野ヶ里遺跡",
+      "woodId": 0,
+      "neighbors": [
+        40,
+        42
+      ]
+    },
+    {
+      "code": 42,
+      "name": "長崎県",
+      "shortName": "長崎",
+      "kana": "ながさきけん",
+      "regionId": 7,
+      "regionName": "九州・沖縄",
+      "courseId": 5,
+      "capital": "長崎市",
+      "capitalKana": "ながさきし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "対馬・五島列島",
+        "島原半島（雲仙岳）",
+        "リアス海岸"
+      ],
+      "featureTags": [
+        "造船業・びわ栽培",
+        "出島など歴史的貿易港・潜伏キリシタン遺産"
+      ],
+      "reverseHint": "対馬・五島列島・雲仙岳 ／ 造船業と歴史的貿易港",
+      "woodId": 3,
+      "neighbors": [
+        41
+      ]
+    },
+    {
+      "code": 43,
+      "name": "熊本県",
+      "shortName": "熊本",
+      "kana": "くまもとけん",
+      "regionId": 7,
+      "regionName": "九州・沖縄",
+      "courseId": 5,
+      "capital": "熊本市",
+      "capitalKana": "くまもとし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "阿蘇山（世界最大級カルデラ）",
+        "熊本平野",
+        "天草諸島"
+      ],
+      "featureTags": [
+        "トマト・すいか・いぐさ生産日本一",
+        "半導体関連産業"
+      ],
+      "reverseHint": "阿蘇カルデラ・天草諸島 ／ トマト・すいか日本一",
+      "woodId": 0,
+      "neighbors": [
+        40,
+        44,
+        45,
+        46
+      ]
+    },
+    {
+      "code": 44,
+      "name": "大分県",
+      "shortName": "大分",
+      "kana": "おおいたけん",
+      "regionId": 7,
+      "regionName": "九州・沖縄",
+      "courseId": 5,
+      "capital": "大分市",
+      "capitalKana": "おおいたし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "国東半島",
+        "九重連山",
+        "豊後水道"
+      ],
+      "featureTags": [
+        "温泉源泉数・湧出量日本一",
+        "かぼす・干ししいたけ・臨海工業"
+      ],
+      "reverseHint": "九重連山・国東半島 ／ 温泉湧出量日本一・かぼす",
+      "woodId": 2,
+      "neighbors": [
+        40,
+        43,
+        45
+      ]
+    },
+    {
+      "code": 45,
+      "name": "宮崎県",
+      "shortName": "宮崎",
+      "kana": "みやざきけん",
+      "regionId": 7,
+      "regionName": "九州・沖縄",
+      "courseId": 5,
+      "capital": "宮崎市",
+      "capitalKana": "みやざきし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "宮崎平野",
+        "九州山地",
+        "日向灘"
+      ],
+      "featureTags": [
+        "促成栽培（きゅうり・ピーマン）",
+        "畜産（肉用牛・ブロイラー）・マンゴー"
+      ],
+      "reverseHint": "日向灘・九州山地 ／ 温暖な促成栽培と畜産",
+      "woodId": 1,
+      "neighbors": [
+        43,
+        44,
+        46
+      ]
+    },
+    {
+      "code": 46,
+      "name": "鹿児島県",
+      "shortName": "鹿児島",
+      "kana": "かごしまけん",
+      "regionId": 7,
+      "regionName": "九州・沖縄",
+      "courseId": 5,
+      "capital": "鹿児島市",
+      "capitalKana": "かごしまし",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "シラス台地",
+        "桜島",
+        "種子島・屋久島"
+      ],
+      "featureTags": [
+        "さつまいも・茶・畜産（豚・肉用牛）",
+        "屋久島（世界自然遺産）・ロケット基地"
+      ],
+      "reverseHint": "桜島・シラス台地・屋久島 ／ さつまいもと畜産",
+      "woodId": 4,
+      "neighbors": [
+        43,
+        45,
+        47
+      ]
+    },
+    {
+      "code": 47,
+      "name": "沖縄県",
+      "shortName": "沖縄",
+      "kana": "おきなわけん",
+      "regionId": 7,
+      "regionName": "九州・沖縄",
+      "courseId": 5,
+      "capital": "那覇市",
+      "capitalKana": "なはし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "サンゴ礁の海",
+        "南西諸島",
+        "西表島（マングローブ）"
+      ],
+      "featureTags": [
+        "さとうきび・パイナップル・電照菊",
+        "観光業・琉球王国のグスク（世界遺産）"
+      ],
+      "reverseHint": "県庁：那覇市 ／ サンゴ礁・さとうきび栽培",
+      "woodId": 3,
+      "neighbors": [
+        46
+      ]
+    }
+  ]
+}

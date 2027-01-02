@@ -1,0 +1,2002 @@
+namespace app21.core_tests
+
+priv fn approx(a: f32, b: f32, eps: f32) -> bool {
+    std.f32.is_finite(a) && std.f32.is_finite(b) && std.f32.abs(a - b) <= eps
+}
+
+// 全三角形の幾何法線 cross(p1-p0, p2-p0) と頂点法線 aNorm の内積がすべて正（表向き CCW）であることを全数検査する
+priv fn assert_mesh_front_facing(mb: app21.math_geo.MeshBuilder) {
+    let vf = app21.math_geo.VERTEX_FLOATS
+    let vcnt = (mb.verts.len() / vf).to_u32()
+    let tri_cnt = mb.indices.len() / 3
+    assert tri_cnt > 0
+    for ti in 0..tri_cnt {
+        let i0 = mb.indices[ti * 3]
+        let i1 = mb.indices[ti * 3 + 1]
+        let i2 = mb.indices[ti * 3 + 2]
+        assert i0 < vcnt && i1 < vcnt && i2 < vcnt
+        let o0 = i0.to_u64() * vf
+        let o1 = i1.to_u64() * vf
+        let o2 = i2.to_u64() * vf
+        let p0 = app21.math_geo.v3(mb.verts[o0], mb.verts[o0 + 1], mb.verts[o0 + 2])
+        let p1 = app21.math_geo.v3(mb.verts[o1], mb.verts[o1 + 1], mb.verts[o1 + 2])
+        let p2 = app21.math_geo.v3(mb.verts[o2], mb.verts[o2 + 1], mb.verts[o2 + 2])
+        let n0 = app21.math_geo.v3(mb.verts[o0 + 3], mb.verts[o0 + 4], mb.verts[o0 + 5])
+        let n1 = app21.math_geo.v3(mb.verts[o1 + 3], mb.verts[o1 + 4], mb.verts[o1 + 5])
+        let n2 = app21.math_geo.v3(mb.verts[o2 + 3], mb.verts[o2 + 4], mb.verts[o2 + 5])
+        let navg = app21.math_geo.add(app21.math_geo.add(n0, n1), n2)
+        let gnorm = app21.math_geo.cross(app21.math_geo.sub(p1, p0), app21.math_geo.sub(p2, p0))
+        let gl2 = app21.math_geo.len_sq(gnorm)
+        if gl2 > 1.0e-14 {
+            assert app21.math_geo.dot(gnorm, navg) > 0.0
+        }
+    }
+}
+
+priv fn assert_camera_invariants(
+    cam: app21.math_geo.FixedCamera,
+    bounds: app21.map_types.CourseBounds,
+) {
+    // 視線方向ベクトルが初期定数 (0, -cos19°, -sin19°) と誤差 < 1e-5 で一致
+    let init_cam = app21.math_geo.fixed_camera_new(0.0, 0.0)
+    let f_init = app21.math_geo.fixed_camera_forward(init_cam)
+    let f_cur = app21.math_geo.fixed_camera_forward(cam)
+    assert approx(f_cur.x, f_init.x, 1.0e-5)
+    assert approx(f_cur.y, f_init.y, 1.0e-5)
+    assert approx(f_cur.z, f_init.z, 1.0e-5)
+    assert approx(f_cur.x, 0.0, 1.0e-5)
+
+    // CAM_Z_OFFSET / CAM_HEIGHT == tan(19°)
+    let tan19 = std.f32.tan(app21.math_geo.CAM_TILT_DEG * std.f32.PI / 180.0)
+    assert approx(cam.z_offset / cam.height, tan19, 1.0e-5)
+
+    // 画面 2D ロールが厳密に 0°（ビュー行列の右軸 s = (1, 0, 0) かつ上軸 u.x == 0）
+    let view = app21.math_geo.fixed_camera_view(cam)
+    // 列優先 look_at: row 0 = (s.x, s.y, s.z), row 1 = (u.x, u.y, u.z)
+    assert approx(view.m[0], 1.0, 1.0e-5)
+    assert approx(view.m[4], 0.0, 1.0e-5)
+    assert approx(view.m[8], 0.0, 1.0e-5)
+    assert approx(view.m[1], 0.0, 1.0e-5)
+
+    // 注視点がクランプ境界外へ出ないこと
+    assert std.f32.is_finite(cam.pan_x) && std.f32.is_finite(cam.pan_z)
+    assert cam.pan_x >= bounds.min_x - 1.0e-4 && cam.pan_x <= bounds.max_x + 1.0e-4
+    assert cam.pan_z >= bounds.min_z - 1.0e-4 && cam.pan_z <= bounds.max_z + 1.0e-4
+}
+
+// 1. 出題集合の完全分割不変条件＆スロット位置不変補充テスト（全 7 コース＋カスタム苦手マスク）
+test "puzzle partition invariant holds across all 7 courses and custom masks" {
+    let expected_counts: [u32; 7] = [7, 7, 9, 7, 9, 8, 47]
+    let pz = app21.puzzle.puzzle_new()
+
+    for c in 0..7 {
+        app21.puzzle.start_course(mut pz, c.to_u32(), 1000 + c)
+        assert pz.target_total == expected_counts[c]
+        assert app21.puzzle.check_invariant(pz)
+
+        // 開始直後は 3 スロットすべて非ゼロで重複ゼロ
+        assert pz.tray_slots[0] > 0 && pz.tray_slots[1] > 0 && pz.tray_slots[2] > 0
+        assert pz.tray_slots[0] != pz.tray_slots[1]
+        assert pz.tray_slots[1] != pz.tray_slots[2]
+        assert pz.tray_slots[0] != pz.tray_slots[2]
+
+        // 外れドロップ記録してもトレイ配置や不変条件が一切変わらないこと
+        let snap0 = pz.tray_slots[0]
+        let snap1 = pz.tray_slots[1]
+        let snap2 = pz.tray_slots[2]
+        app21.puzzle.record_miss(mut pz, 1)
+        assert pz.miss_total == 1
+        assert pz.tray_slots[0] == snap0
+        assert pz.tray_slots[1] == snap1
+        assert pz.tray_slots[2] == snap2
+        assert app21.puzzle.check_invariant(pz)
+
+        // スロット 0..2 を順に正解嵌合させ、空きになったスロットその場所だけ補充され他 2 スロットがズレないことを確認
+        let turn: u32 = 0
+        while !app21.puzzle.is_completed(pz) {
+            let chosen: u32 = 99
+            for off in 0..3 {
+                let s = ((turn + off.to_u32()) % 3)
+                if pz.tray_slots[s.to_u64()] > 0 {
+                    chosen = s
+                    break
+                }
+            }
+            assert chosen < 3
+            let before = pz.tray_slots
+            let q_before = app21.puzzle.queue_remaining(pz)
+            let refill = app21.puzzle.place_from_slot(mut pz, chosen)
+            assert app21.puzzle.check_invariant(pz)
+
+            // 他の 2 スロットのピースが一切ズレていないこと
+            for s in 0..3 {
+                if s.to_u32() != chosen {
+                    assert pz.tray_slots[s] == before[s]
+                } else if q_before > 0 {
+                    assert refill > 0
+                    assert pz.tray_slots[s] == refill
+                } else {
+                    assert refill == 0
+                    assert pz.tray_slots[s] == 0
+                }
+            }
+            turn += 1
+        }
+        assert pz.placed_count == expected_counts[c]
+        assert pz.tray_slots[0] == 0 && pz.tray_slots[1] == 0 && pz.tray_slots[2] == 0
+        assert app21.puzzle.queue_remaining(pz) == 0
+        assert app21.puzzle.check_invariant(pz)
+    }
+
+    // カスタム苦手マスク（香川 37, 東京 13, 大阪 27, 沖縄 47 の 4 県のみ）
+    let mask_lo: u32 = (1 << 12) | (1 << 26)
+    let mask_hi: u32 = (1 << 4) | (1 << 14)
+    app21.puzzle.start_custom_mask(mut pz, mask_lo, mask_hi, 777)
+    assert pz.target_total == 4
+    assert app21.puzzle.queue_remaining(pz) == 1
+    assert app21.puzzle.check_invariant(pz)
+    // 北海道 (1) は背景固定になっていること
+    assert pz.pref_state[0] == app21.puzzle.STATE_LOCKED_BG
+
+    while !app21.puzzle.is_completed(pz) {
+        let s_found: u32 = 0
+        for s in 0..3 {
+            if pz.tray_slots[s] > 0 {
+                s_found = s.to_u32()
+                break
+            }
+        }
+        let _ = app21.puzzle.place_from_slot(mut pz, s_found)
+        assert app21.puzzle.check_invariant(pz)
+    }
+    assert pz.placed_count == 4
+}
+
+// 2. 固定角・固定倍率カメラ不変条件＆双方向投影逆変換テスト（PC 1280x900 / モバイル 390x844）
+test "fixed camera preserves angle zero roll bounds and invertible projection" {
+    let table = app21.map_types.default_pref_table()
+    let pz = app21.puzzle.puzzle_new()
+    app21.puzzle.start_course(mut pz, app21.map_types.COURSE_ALL_JAPAN, 42)
+
+    let viewports_w: [f32; 3] = [1280.0, 390.0, 1024.0]
+    let viewports_h: [f32; 3] = [900.0, 844.0, 768.0]
+
+    for vi in 0..3 {
+        let vw = viewports_w[vi]
+        let vh = viewports_h[vi]
+        let ph = app21.physics.physics_new(vw, vh)
+        app21.physics.configure_for_course(mut ph, table, pz)
+        assert_camera_invariants(ph.cam, ph.bounds)
+
+        // 複数高さ平面での world_to_screen <-> screen_to_plane_xz 逆変換一致チェック
+        let planes: [f32; 3] = [0.0, 0.16, 0.42]
+        let offsets_x: [f32; 3] = [-0.8, 0.0, 0.75]
+        let offsets_z: [f32; 3] = [-0.9, 0.1, 0.85]
+        for pi in 0..3 {
+            let py_plane = planes[pi]
+            for oi in 0..3 {
+                let wx = ph.cam.pan_x + offsets_x[oi]
+                let wz = ph.cam.pan_z + offsets_z[oi]
+                let scr = app21.math_geo.world_to_screen(
+                    ph.cam,
+                    app21.math_geo.v3(wx, py_plane, wz),
+                    vw,
+                    vh,
+                )
+                let back = app21.math_geo.screen_to_plane_xz(
+                    ph.cam,
+                    scr.x,
+                    scr.y,
+                    vw,
+                    vh,
+                    py_plane,
+                )
+                assert approx(back.x, wx, 1.0e-3)
+                assert approx(back.z, wz, 1.0e-3)
+            }
+        }
+
+        // 極端なパン操作＋慣性減衰＋境界外目標スライド後も視線固定・ロール 0°・境界内収容を維持
+        let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_DOWN, vw * 0.5, vh * 0.4, false)
+        let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_MOVE, vw * 0.1, vh * 0.1, false)
+        let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_UP, vw * 0.1, vh * 0.1, false)
+        for _ in 0..120 {
+            app21.physics.step(mut ph, 0.01667)
+            assert_camera_invariants(ph.cam, ph.bounds)
+        }
+
+        // 境界外座標 (-99, +99) への目標スライドも安全クランプされて収束する
+        app21.physics.pan_to_target(mut ph, -99.0, 99.0)
+        for _ in 0..120 {
+            app21.physics.step(mut ph, 0.01667)
+            assert_camera_invariants(ph.cam, ph.bounds)
+        }
+        assert !app21.physics.is_busy(ph)
+    }
+}
+
+// 3. 手元 3 スロット 2 段階ヒット判定テスト（直撃 / 隙間吸着 / 枠外・空スロット除外）
+test "tray two-stage hit test covers direct hit gap snap and out-of-bounds" {
+    let table = app21.map_types.default_pref_table()
+    let pz = app21.puzzle.puzzle_new()
+    app21.puzzle.start_course(mut pz, app21.map_types.COURSE_KANTO, 123)
+    let vw: f32 = 390.0
+    let vh: f32 = 844.0
+    let ph = app21.physics.physics_new(vw, vh)
+    app21.physics.configure_for_course(mut ph, table, pz)
+
+    // ケース 1: 3 スロットそれぞれの中心直撃
+    assert app21.physics.hit_test_tray_slot(ph, 0.20 * vw, 0.88 * vh, pz, table) == 0
+    assert app21.physics.hit_test_tray_slot(ph, 0.50 * vw, 0.88 * vh, pz, table) == 1
+    assert app21.physics.hit_test_tray_slot(ph, 0.80 * vw, 0.88 * vh, pz, table) == 2
+
+    // ケース 2: スロット 0 (0.2205) とスロット 1 (0.50) の隙間（直撃 BBox 外・枠内）で最近傍スロットへ吸着
+    assert app21.physics.hit_test_tray_slot(ph, 0.35 * vw, 0.88 * vh, pz, table) == 0
+    assert app21.physics.hit_test_tray_slot(ph, 0.37 * vw, 0.88 * vh, pz, table) == 1
+    // トレイ上縁付近の余白（枠内 ny = 0.785）でも最近傍スロットへ吸着
+    assert app21.physics.hit_test_tray_slot(ph, 0.50 * vw, 0.785 * vh, pz, table) == 1
+
+    // ケース 3a: トレイ開口枠外（盤面側・左右外・下端外）は必ず -1
+    assert app21.physics.hit_test_tray_slot(ph, 0.50 * vw, 0.70 * vh, pz, table) == -1
+    assert app21.physics.hit_test_tray_slot(ph, 0.01 * vw, 0.88 * vh, pz, table) == -1
+    assert app21.physics.hit_test_tray_slot(ph, 0.99 * vw, 0.88 * vh, pz, table) == -1
+    assert app21.physics.hit_test_tray_slot(ph, 0.50 * vw, 0.995 * vh, pz, table) == -1
+
+    // ケース 3b: スロット 1 が空になったカスタムコース（2 県のみ）でスロット 1 中心は -1（空スロット不可）
+    let mask_two: u32 = (1 << 12) | (1 << 13)
+    app21.puzzle.start_custom_mask(mut pz, mask_two, 0, 5)
+    // 2 県のみなので tray_slots[2] は 0（空）
+    assert pz.tray_slots[2] == 0
+    // スロット 2 中心 (0.80, 0.88) は最も近い非空スロット 1 (0.50) から 0.30 > 0.175 のため -1
+    assert app21.physics.hit_test_tray_slot(ph, 0.80 * vw, 0.88 * vh, pz, table) == -1
+}
+
+// 4. 小面積県スナップ＆外れ自動返却＆片手タップ嵌合＆静止スリープ収束テスト
+test "small prefectures snap reliably misses auto-return and physics reaches idle sleep" {
+    let table = app21.map_types.default_pref_table()
+    let pz = app21.puzzle.puzzle_new()
+    // 香川 (37), 東京 (13), 大阪 (27) の 3 小面積県のみを対象に設定
+    let mask_lo: u32 = (1 << 12) | (1 << 26)
+    let mask_hi: u32 = 1 << 4
+    app21.puzzle.start_custom_mask(mut pz, mask_lo, mask_hi, 99)
+
+    let vw: f32 = 390.0
+    let vh: f32 = 844.0
+    let ph = app21.physics.physics_new(vw, vh)
+    app21.physics.configure_for_course(mut ph, table, pz)
+
+    // 4a. スナップ半径がワールド下限 0.28〜上限 0.42 内に収まること（スマホ縦での隣県誤爆防止）
+    let w_per_px = app21.math_geo.world_units_per_px(ph.cam, vw, vh, 0.0)
+    let snap_r = app21.physics.effective_snap_radius(ph)
+    let expected_r = std.f32.clamp(
+        std.f32.max(app21.physics.MIN_SNAP_RADIUS_WORLD, 42.0 * app21.physics.ui_px_scale(ph) * w_per_px),
+        app21.physics.MIN_SNAP_RADIUS_WORLD,
+        app21.physics.MAX_SNAP_RADIUS_WORLD,
+    )
+    assert approx(snap_r, expected_r, 1.0e-5)
+    assert snap_r >= app21.physics.MIN_SNAP_RADIUS_WORLD - 1.0e-5
+    assert snap_r <= app21.physics.MAX_SNAP_RADIUS_WORLD + 1.0e-5
+
+    // 4b. スロット 0 の県を明らかな不正解位置へドロップ → 盤面残留せず元スロットへ自動返却し静止収束
+    let code0 = pz.tray_slots[0].to_u32()
+    let pref0 = app21.map_types.pref_summary(table, code0)
+    let slot0_px = 0.20 * vw
+    let slot0_py = 0.88 * vh
+
+    let out_down = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_DOWN, slot0_px, slot0_py, true)
+    assert out_down.event_kind == app21.physics.EVENT_PICKUP
+    // 大きく離れた不正解座標（盤面中央から離れた位置）へドラッグして離す
+    let wrong_scr = app21.math_geo.world_to_screen(
+        ph.cam,
+        app21.math_geo.v3(pref0.center_x + 2.4, 0.0, pref0.center_z - 2.0),
+        vw,
+        vh,
+    )
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_MOVE, wrong_scr.x, wrong_scr.y + 48.0, true)
+    let out_miss = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_UP, wrong_scr.x, wrong_scr.y + 48.0, true)
+    assert out_miss.event_kind == app21.physics.EVENT_MISS_RETURN
+    assert pz.tray_slots[0] == code0.to_i32()
+    assert pz.miss_total == 1
+    assert app21.puzzle.check_invariant(pz)
+
+    // バネ補間収束後、is_busy() == false かつピースは元トレイスロット位置（BBox 補正込み）・トレイスケールへ戻っていること
+    for _ in 0..180 {
+        app21.physics.step(mut ph, 0.01667)
+    }
+    assert !app21.physics.is_busy(ph)
+    let tw0 = app21.physics.tray_slot_piece_anchor_xz(ph, 0, pref0)
+    let pm0 = ph.pieces[(code0 - 1).to_u64()]
+    assert approx(pm0.x, tw0.x, 0.02)
+    assert approx(pm0.z, tw0.z, 0.02)
+    assert approx(pm0.scale, pref0.tray_scale, 0.02)
+
+    // 4c. 正解代表点からスナップ半径の 70% ズレた位置へのドラッグドロップでも確実に嵌合すること
+    app21.physics.pan_to_target(mut ph, pref0.center_x, pref0.center_z)
+    for _ in 0..120 {
+        app21.physics.step(mut ph, 0.01667)
+    }
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_DOWN, slot0_px, slot0_py, false)
+    let ok_scr = app21.math_geo.world_to_screen(
+        ph.cam,
+        app21.math_geo.v3(pref0.center_x + snap_r * 0.65, 0.0, pref0.center_z),
+        vw,
+        vh,
+    )
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_MOVE, ok_scr.x, ok_scr.y, false)
+    let out_ok = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_UP, ok_scr.x, ok_scr.y, false)
+    assert out_ok.event_kind == app21.physics.EVENT_PLACED
+    assert out_ok.pref_code == code0
+    assert app21.puzzle.check_invariant(pz)
+
+    // 4d. 片手タップ選択 → 盤面フォーカス → 空き枠タップ嵌合
+    let code1 = pz.tray_slots[1].to_u32()
+    let pref1 = app21.map_types.pref_summary(table, code1)
+    let slot1_px = 0.50 * vw
+    let slot1_py = 0.88 * vh
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_DOWN, slot1_px, slot1_py, true)
+    let sel_out = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_UP, slot1_px, slot1_py, true)
+    assert sel_out.event_kind == app21.physics.EVENT_SELECT_SLOT
+    assert ph.selected_slot == 1
+
+    app21.physics.pan_to_target(mut ph, pref1.center_x, pref1.center_z)
+    for _ in 0..120 {
+        app21.physics.step(mut ph, 0.01667)
+    }
+    let tap_scr = app21.math_geo.world_to_screen(
+        ph.cam,
+        app21.math_geo.v3(pref1.center_x, 0.0, pref1.center_z),
+        vw,
+        vh,
+    )
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_DOWN, tap_scr.x, tap_scr.y, true)
+    let tap_ok = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_UP, tap_scr.x, tap_scr.y, true)
+    assert tap_ok.event_kind == app21.physics.EVENT_PLACED
+    assert tap_ok.pref_code == code1
+    assert ph.selected_slot == -1
+    assert app21.puzzle.check_invariant(pz)
+
+    // 全バネ・フラッシュが収束し完全スリープ到達
+    for _ in 0..180 {
+        app21.physics.step(mut ph, 0.01667)
+    }
+    assert !app21.physics.is_busy(ph)
+}
+
+// 5a. 面取り押し出しメッシュ・キャビティ＆リブ・2D 点内包判定の検証
+test "extruded bevel mesh cavity ribs and point_in_polygon are finite and valid" {
+    // ゼロ長辺（重複頂点 4 と 5）を意図的に含む L 字凹ポリゴン
+    let vx: [f32; 7] = [0.0, 2.0, 2.0, 1.0, 1.0, 1.0, 0.0]
+    let vz: [f32; 7] = [0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 2.0]
+    let vr: [f32; 7] = [0.1, 0.2, 0.4, 0.9, 0.7, 0.7, 0.3]
+    let tris: [u32; 9] = [0, 1, 2, 0, 2, 3, 0, 3, 4]
+    let ring: [u32; 7] = [0, 1, 2, 3, 4, 5, 6]
+
+    // 2D 点内包判定（凹部外・内部・遠方外）
+    let poly_x: [f32; 6] = [0.0, 2.0, 2.0, 1.0, 1.0, 0.0]
+    let poly_z: [f32; 6] = [0.0, 0.0, 1.0, 1.0, 2.0, 2.0]
+    assert app21.math_geo.point_in_polygon_xz(0.5, 0.5, poly_x, poly_z)
+    assert app21.math_geo.point_in_polygon_xz(0.5, 1.5, poly_x, poly_z)
+    assert !app21.math_geo.point_in_polygon_xz(1.5, 1.5, poly_x, poly_z)
+    assert !app21.math_geo.point_in_polygon_xz(-1.0, 0.5, poly_x, poly_z)
+
+    // フラット上面モード（relief_scale == 0.0）
+    let cfg_flat = app21.math_geo.ExtrudeConfig {
+        top_y: 0.16,
+        bottom_y: 0.0,
+        bevel_size: 0.025,
+        relief_scale: 0.0,
+        uv_scale: 0.5,
+        top_style: app21.math_geo.style_new(0.82, 0.68, 0.48, 0.42, 0.0, app21.math_geo.MAT_WOOD_PIECE),
+        bevel_style: app21.math_geo.style_new(0.86, 0.72, 0.52, 0.36, 0.0, app21.math_geo.MAT_WOOD_BEVEL),
+        side_style: app21.math_geo.style_new(0.68, 0.52, 0.36, 0.55, 0.0, app21.math_geo.MAT_WOOD_SIDE),
+    }
+    let mb_flat = app21.math_geo.mesh_new()
+    app21.math_geo.append_extruded_piece(mut mb_flat, vx, vz, vr, tris, ring, cfg_flat)
+    let vf = app21.math_geo.VERTEX_FLOATS
+    assert mb_flat.verts.len() > 0 && mb_flat.verts.len() % vf == 0
+    assert mb_flat.indices.len() > 0 && mb_flat.indices.len() % 3 == 0
+
+    let vcnt = mb_flat.verts.len() / vf
+    let top_checked: u32 = 0
+    let bevel_checked: u32 = 0
+    for i in 0..vcnt {
+        let o = i * vf
+        for k in 0..vf {
+            assert std.f32.is_finite(mb_flat.verts[o + k])
+        }
+        let nx = mb_flat.verts[o + 3]
+        let ny = mb_flat.verts[o + 4]
+        let nz = mb_flat.verts[o + 5]
+        let nlen = std.f32.sqrt(nx * nx + ny * ny + nz * nz)
+        assert nlen >= 0.98 && nlen <= 1.02
+        let mat_id = mb_flat.verts[o + 13]
+        if approx(mat_id, app21.math_geo.MAT_WOOD_PIECE, 0.01) {
+            assert approx(nx, 0.0, 1.0e-5)
+            assert approx(ny, 1.0, 1.0e-5)
+            assert approx(nz, 0.0, 1.0e-5)
+            top_checked += 1
+        }
+        if approx(mat_id, app21.math_geo.MAT_WOOD_BEVEL, 0.01) {
+            // 45° 面取り法線の Y 成分は 1/sqrt(2) ≈ 0.7071
+            assert approx(ny, 0.7071068, 1.0e-3)
+            bevel_checked += 1
+        }
+    }
+    assert top_checked == 7
+    assert bevel_checked >= 20
+
+    // 地形レリーフモード（relief_scale > 0.0）でも全頂点有限かつ上面法線 ny > 0
+    let cfg_relief = app21.math_geo.ExtrudeConfig {
+        top_y: 0.16,
+        bottom_y: 0.0,
+        bevel_size: 0.025,
+        relief_scale: 0.08,
+        uv_scale: 0.5,
+        top_style: app21.math_geo.style_new(0.82, 0.68, 0.48, 0.42, 0.0, app21.math_geo.MAT_WOOD_PIECE),
+        bevel_style: app21.math_geo.style_new(0.86, 0.72, 0.52, 0.36, 0.0, app21.math_geo.MAT_WOOD_BEVEL),
+        side_style: app21.math_geo.style_new(0.68, 0.52, 0.36, 0.55, 0.0, app21.math_geo.MAT_WOOD_SIDE),
+    }
+    let mb_rel = app21.math_geo.mesh_new()
+    app21.math_geo.append_extruded_piece(mut mb_rel, vx, vz, vr, tris, ring, cfg_relief)
+    let rcnt = mb_rel.verts.len() / vf
+    for i in 0..rcnt {
+        let o = i * vf
+        for k in 0..vf {
+            assert std.f32.is_finite(mb_rel.verts[o + k])
+        }
+        if approx(mb_rel.verts[o + 13], app21.math_geo.MAT_WOOD_PIECE, 0.01) {
+            assert mb_rel.verts[o + 4] > 0.2
+        }
+    }
+
+    // 凹みキャビティ＆県境リブ生成も全頂点有限・有効インデックスであること
+    let cav_cfg = app21.math_geo.CavityConfig {
+        rim_y: 0.02,
+        floor_y: -0.06,
+        rib_top_y: 0.025,
+        rib_width: 0.02,
+        uv_scale: 0.5,
+        floor_style: app21.math_geo.style_new(0.24, 0.20, 0.16, 0.80, 0.0, app21.math_geo.MAT_CAVITY_FLOOR),
+        wall_style: app21.math_geo.style_new(0.18, 0.14, 0.10, 0.85, 0.0, app21.math_geo.MAT_CAVITY_FLOOR),
+        rib_style: app21.math_geo.style_new(0.45, 0.36, 0.26, 0.70, 0.0, app21.math_geo.MAT_CAVITY_RIB),
+    }
+    let mb_cav = app21.math_geo.mesh_new()
+    app21.math_geo.append_cavity_and_ribs(mut mb_cav, vx, vz, tris, ring, cav_cfg)
+    assert mb_cav.verts.len() > 0 && mb_cav.indices.len() > 0
+    let cvcnt = (mb_cav.verts.len() / vf).to_u32()
+    for ii in 0..mb_cav.indices.len() {
+        assert mb_cav.indices[ii] < cvcnt
+    }
+    assert_mesh_front_facing(mb_flat)
+    assert_mesh_front_facing(mb_rel)
+    assert_mesh_front_facing(mb_cav)
+}
+
+// 5b. 全 13 プロシージャル音響 PCM 範囲・非無音検証＆記録付きモック検証
+test "all 13 procedural sounds are finite clamped non-silent and recorders capture calls" {
+    assert app21.synth.sound_count() == 13
+    assert app21.synth.sound_frames(app21.synth.SFX_GAME_START) == 50400
+    assert app21.synth.sound_frames(app21.synth.SFX_FANFARE) == 110400
+
+    // スタート 4 案（0.85..1.15s）とゴール 4 案（2.0..2.5s）の長さ確認
+    let start_ids: [u32; 4] = [
+        app21.synth.SFX_GAME_START,
+        app21.synth.SFX_START_B,
+        app21.synth.SFX_START_C,
+        app21.synth.SFX_START_D,
+    ]
+    for k in 0..4 {
+        let f = app21.synth.sound_frames(start_ids[k])
+        assert f >= 40800 && f <= 55200
+    }
+    let goal_ids: [u32; 4] = [
+        app21.synth.SFX_FANFARE,
+        app21.synth.SFX_GOAL_B,
+        app21.synth.SFX_GOAL_C,
+        app21.synth.SFX_GOAL_D,
+    ]
+    for k in 0..4 {
+        let f = app21.synth.sound_frames(goal_ids[k])
+        assert f >= 96000 && f <= 120000
+    }
+
+    for id in 0..app21.synth.SOUND_COUNT.to_u64() {
+        let frames = app21.synth.sound_frames(id.to_u32()).to_u64()
+        assert frames > 1000
+        let buf = Vec.filled<f32>(frames * 2, 0.0)
+        let written = app21.synth.render_sound(id.to_u32(), mut buf.items.slice_mut(0, frames * 2))
+        assert written == frames.to_u32()
+
+        let peak: f32 = 0.0
+        for i in 0..(frames * 2) {
+            let s = buf[i]
+            assert std.f32.is_finite(s)
+            assert s >= -0.96 && s <= 0.96
+            let a = std.f32.abs(s)
+            if a > peak {
+                peak = a
+            }
+        }
+        assert peak >= 0.15 && peak <= 0.97
+    }
+
+    // 呼び出し記録付きテスト用モック（Gl.Recorder / AudioHost.Recorder / UiHost.Recorder）の検証
+    provide { app21.host.Gl.Recorder, app21.host.AudioHost.Recorder, app21.host.UiHost.Recorder } {
+        app21.synth.bake_all_sounds()
+        app21.host.AudioHost.sfx(app21.synth.SFX_SNAP_LARGE, 0.9, -0.1, 1.0)
+        app21.host.Gl.state(3)
+        app21.host.Gl.resolve(1, 0, 1280, 900, 1)
+        app21.host.Gl.full()
+        app21.host.UiHost.status(2, 13, 0, 1)
+
+        let arec = app21.host.AudioProbe.snapshot()
+        assert arec.pcm_calls == 13
+        assert arec.sfx_calls == 1
+        assert arec.last_sfx_id == app21.synth.SFX_SNAP_LARGE
+
+        let grec = app21.host.GlProbe.snapshot()
+        assert grec.state_calls == 1
+        assert grec.resolve_calls == 1
+        assert grec.last_resolve_flags == 1
+        assert grec.full_calls == 1
+
+        let urec = app21.host.UiProbe.snapshot()
+        assert urec.status_calls == 1
+        assert urec.last_code == 2
+        assert urec.last_v0 == 13
+    }
+}
+
+// 5c. std.Tape プロパティテスト: ランダム操作列で NaN/Inf・不変条件破綻・カメラ逸脱が一切起きないこと
+test "tape property random puzzle and physics actions preserve all invariants" (seed: u64, mut t: std.Tape) {
+    let table = app21.map_types.default_pref_table()
+    let pz = app21.puzzle.puzzle_new()
+    let init_course = t.pick(7).to_u32()
+    app21.puzzle.start_course(mut pz, init_course, seed + 17)
+
+    let mobile = t.bool()
+    let vw: f32 = if mobile { 390.0 } else { 1280.0 }
+    let vh: f32 = if mobile { 844.0 } else { 900.0 }
+    let ph = app21.physics.physics_new(vw, vh)
+    app21.physics.configure_for_course(mut ph, table, pz)
+
+    assert app21.puzzle.check_invariant(pz)
+    assert_camera_invariants(ph.cam, ph.bounds)
+
+    let steps = t.uint_span(12, 36)
+    for _ in 0..steps {
+        let act = t.pick(6)
+        if act == 0 {
+            // ランダムな盤面パンまたはトレイドラッグ開始→移動→終了
+            let x0 = t.int_span(0, vw.to_i64()).to_f32()
+            let y0 = t.int_span(0, vh.to_i64()).to_f32()
+            let x1 = t.int_span(0, vw.to_i64()).to_f32()
+            let y1 = t.int_span(0, vh.to_i64()).to_f32()
+            let touch = t.bool()
+            let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_DOWN, x0, y0, touch)
+            let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_MOVE, x1, y1, touch)
+            let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_UP, x1, y1, touch)
+        } else if act == 1 {
+            // 目標座標へのスライド予約
+            let tx = t.int_span(-100, 100).to_f32() * 0.12
+            let tz = t.int_span(-100, 100).to_f32() * 0.12
+            app21.physics.pan_to_target(mut ph, tx, tz)
+        } else if act == 2 {
+            // トレイにあるピースを正解位置付近へ運んで嵌合試行
+            let s = t.pick(3).to_u32()
+            let code_i = pz.tray_slots[s.to_u64()]
+            if code_i >= 1 && code_i <= 47 {
+                let pref = app21.map_types.pref_summary(table, code_i.to_u32())
+                app21.physics.pan_to_target(mut ph, pref.center_x, pref.center_z)
+                for _ in 0..40 {
+                    app21.physics.step(mut ph, 0.02)
+                }
+                let sx = app21.physics.tray_slot_center_norm_x(s) * vw
+                let sy = app21.physics.TRAY_CENTER_Y_NORM * vh
+                let dst = app21.math_geo.world_to_screen(
+                    ph.cam,
+                    app21.math_geo.v3(pref.center_x, 0.0, pref.center_z),
+                    vw,
+                    vh,
+                )
+                let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_DOWN, sx, sy, false)
+                let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_MOVE, dst.x, dst.y, false)
+                let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_UP, dst.x, dst.y, false)
+            }
+        } else if act == 3 {
+            // 画面リサイズ
+            let nw = t.int_span(320, 1600).to_f32()
+            let nh = t.int_span(480, 1200).to_f32()
+            app21.physics.set_viewport(mut ph, nw, nh)
+            vw = nw
+            vh = nh
+        } else if act == 4 {
+            // コース切替
+            let nc = t.pick(7).to_u32()
+            app21.puzzle.start_course(mut pz, nc, t.pick_any())
+            app21.physics.configure_for_course(mut ph, table, pz)
+        } else {
+            // 物理フレーム進行
+            let dt = t.int_span(1, 50).to_f32() * 0.001
+            app21.physics.step(mut ph, dt)
+        }
+
+        // 全ステップ後の厳密不変条件チェック
+        assert app21.puzzle.check_invariant(pz)
+        assert_camera_invariants(ph.cam, ph.bounds)
+        assert std.f32.is_finite(ph.pan_vx) && std.f32.is_finite(ph.pan_vz)
+        for pi in 0..47 {
+            let pm = ph.pieces[pi]
+            assert std.f32.is_finite(pm.x) && std.f32.is_finite(pm.y) && std.f32.is_finite(pm.z)
+            assert std.f32.is_finite(pm.scale)
+        }
+    }
+}
+
+// 6. 盤面 1:1 吸い付き平面パン＆ピースドラッグ中エッジ・オートパン＆大面積県判定テスト
+test "one-to-one board pan edge auto-pan and large prefecture classification work" {
+    let table = app21.map_types.default_pref_table()
+    let pz = app21.puzzle.puzzle_new()
+    app21.puzzle.start_course(mut pz, app21.map_types.COURSE_ALL_JAPAN, 2026)
+    let vw: f32 = 1280.0
+    let vh: f32 = 900.0
+    let ph = app21.physics.physics_new(vw, vh)
+    app21.physics.configure_for_course(mut ph, table, pz)
+
+    // 6a. 盤面 1:1 吸い付きパン: 指で掴んだワールド点が移動先のピクセル下へ厳密追従する
+    let grab_px = vw * 0.55
+    let grab_py = vh * 0.45
+    let world_before = app21.math_geo.screen_to_plane_xz(ph.cam, grab_px, grab_py, vw, vh, 0.0)
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_DOWN, grab_px, grab_py, false)
+    let drag_px = vw * 0.40
+    let drag_py = vh * 0.35
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_MOVE, drag_px, drag_py, false)
+    let world_after = app21.math_geo.screen_to_plane_xz(ph.cam, drag_px, drag_py, vw, vh, 0.0)
+    assert approx(world_after.x, world_before.x, 1.0e-3)
+    assert approx(world_after.z, world_before.z, 1.0e-3)
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_UP, drag_px, drag_py, false)
+    for _ in 0..120 {
+        app21.physics.step(mut ph, 0.01667)
+    }
+
+    // 6b. エッジ・オートパン: トレイからピースを持ち上げて左端付近へ寄せると -X 方向へ穏やかにパンする
+    let pan_x_before = ph.cam.pan_x
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_DOWN, 0.20 * vw, 0.88 * vh, false)
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_MOVE, 0.02 * vw, 0.35 * vh, false)
+    for _ in 0..20 {
+        app21.physics.step(mut ph, 0.01667)
+    }
+    assert ph.cam.pan_x < pan_x_before - 0.1
+    assert_camera_invariants(ph.cam, ph.bounds)
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_CANCEL, 0.02 * vw, 0.35 * vh, false)
+
+    // 6c. 大面積県・小面積県分類と音響バリエーション差異
+    assert app21.map_types.is_large_pref(app21.map_types.pref_summary(table, 1))
+    assert app21.map_types.is_large_pref(app21.map_types.pref_summary(table, 3))
+    assert app21.map_types.is_large_pref(app21.map_types.pref_summary(table, 7))
+    assert app21.map_types.is_large_pref(app21.map_types.pref_summary(table, 20))
+    assert !app21.map_types.is_large_pref(app21.map_types.pref_summary(table, 13))
+    assert !app21.map_types.is_large_pref(app21.map_types.pref_summary(table, 27))
+    assert !app21.map_types.is_large_pref(app21.map_types.pref_summary(table, 37))
+    assert app21.synth.sound_frames(app21.synth.SFX_SNAP_LARGE) > app21.synth.sound_frames(app21.synth.SFX_SNAP_STD)
+
+    // 6d. 空カスタムマスク・上位ゴミビット付きマスクでも安全に不変条件を満たす
+    app21.puzzle.start_custom_mask(mut pz, 0, 0, 1)
+    assert pz.target_total == 0
+    assert app21.puzzle.is_completed(pz)
+    assert app21.puzzle.check_invariant(pz)
+
+    app21.puzzle.start_custom_mask(mut pz, 1, 4294967295, 2)
+    assert pz.target_total == 16
+    assert app21.puzzle.check_invariant(pz)
+}
+
+// 7. フレーム内ゼロアロケーション証明（puzzle + physics ホットパスでヒープ確保 0 回）
+@budget(max_heap_allocs: 0)
+priv fn run_hot_path_zero_alloc() -> bool {
+    let table = app21.map_types.default_pref_table()
+    let pz = app21.puzzle.puzzle_new()
+    app21.puzzle.start_course(mut pz, app21.map_types.COURSE_KINKI, 55)
+    let ph = app21.physics.physics_new(390.0, 844.0)
+    app21.physics.configure_for_course(mut ph, table, pz)
+
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_DOWN, 200.0, 360.0, true)
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_MOVE, 140.0, 300.0, true)
+    let _ = app21.physics.handle_pointer(mut ph, mut pz, table, app21.physics.PTR_UP, 140.0, 300.0, true)
+    for _ in 0..90 {
+        app21.physics.step(mut ph, 0.01667)
+    }
+    let _ = app21.puzzle.place_from_slot(mut pz, 0)
+    app21.puzzle.check_invariant(pz) && !app21.physics.is_busy(ph)
+}
+
+test "hot path puzzle and physics run with strictly zero heap allocations" {
+    assert run_hot_path_zero_alloc()
+}
+
+// 8. 実トポロジー 47 都道府県 3D メッシュ・盤面・3 室手元トレイ・実ポリゴン内包判定検証
+test "real 47-prefecture 3D meshes board tray and point_in_pref are finite and complete" {
+    let table = app21.map_types.default_pref_table()
+    let vf = app21.math_geo.VERTEX_FLOATS
+
+    // 8a. 全 47 県の代表点が実ポリゴンまたは極近傍にあり、少なくとも大半の代表点が実ポリゴン厳密内包を満たすこと
+    let inside_cnt: u32 = 0
+    for i in 0..47 {
+        let p = table[i]
+        assert p.code == (i + 1).to_u32()
+        assert std.f32.is_finite(p.center_x) && std.f32.is_finite(p.center_z)
+        assert p.area > 0.0
+        if app21.map_data.point_in_pref(p.code, p.center_x, p.center_z) {
+            inside_cnt += 1
+        }
+    }
+    assert inside_cnt >= 42
+
+    // 8b. 全 47 県ピース単一 VBO + レンジ検証
+    let pdata = app21.scene_meshes.build_all_pieces_mesh()
+    let pvcnt = (pdata.mesh.verts.len() / vf).to_u32()
+    assert pvcnt > 10000
+    assert pdata.mesh.indices.len() > 20000 && pdata.mesh.indices.len() % 3 == 0
+    let total_range_idx: u32 = 0
+    for i in 0..47 {
+        assert pdata.ranges.count[i] >= 9
+        assert pdata.ranges.count[i] % 3 == 0
+        total_range_idx += pdata.ranges.count[i]
+    }
+    assert total_range_idx == pdata.mesh.indices.len().to_u32()
+    for vi in 0..pvcnt.to_u64() {
+        let o = vi * vf
+        for k in 0..vf {
+            assert std.f32.is_finite(pdata.mesh.verts[o + k])
+        }
+    }
+    for ii in 0..pdata.mesh.indices.len() {
+        assert pdata.mesh.indices[ii] < pvcnt
+    }
+    assert_mesh_front_facing(pdata.mesh)
+
+    // 8c. 盤面（海面・凹みキャビティ・内陸県境リブ・沖縄真鍮枠・ウォールナット外枠）＆手元 3 室トレイメッシュ検証
+    let board = app21.scene_meshes.build_board_mesh()
+    let bvcnt = (board.verts.len() / vf).to_u32()
+    assert bvcnt > 5000 && board.indices.len() > 10000
+    assert board.indices.len() % 3 == 0
+    for vi in 0..bvcnt.to_u64() {
+        let o = vi * vf
+        for k in 0..vf {
+            assert std.f32.is_finite(board.verts[o + k])
+        }
+    }
+    for ii in 0..board.indices.len() {
+        assert board.indices[ii] < bvcnt
+    }
+    assert_mesh_front_facing(board)
+
+    let tray = app21.scene_meshes.build_tray_mesh()
+    let tvcnt = (tray.verts.len() / vf).to_u32()
+    // 角丸フィレット外枠・真鍮内枠・縦仕切り・20 分割座ぐりネジ 4 本が完全生成されていること
+    assert tvcnt > 800 && tray.indices.len() > 1500
+    let screw_verts: u32 = 0
+    let brass_div_verts: u32 = 0
+    for vi in 0..tvcnt.to_u64() {
+        let o = vi * vf
+        for k in 0..vf {
+            assert std.f32.is_finite(tray.verts[o + k])
+        }
+        let mid = tray.verts[o + 13]
+        if mid > 7.25 && mid < 7.55 {
+            screw_verts += 1
+        }
+        if mid > 7.08 && mid < 7.20 {
+            brass_div_verts += 1
+        }
+    }
+    assert screw_verts >= 240
+    assert brass_div_verts >= 40
+    for ii in 0..tray.indices.len() {
+        assert tray.indices[ii] < tvcnt
+    }
+    assert_mesh_front_facing(tray)
+    // Phase 3: ピース面取り幅・県境カーフ内縮・海岸線キャビティ内縮の不変条件
+    assert app21.scene_meshes.PIECE_BEVEL_INSET > app21.scene_meshes.PIECE_SIDE_INSET + 0.01
+    assert app21.scene_meshes.COAST_CAVITY_INSET > app21.scene_meshes.PIECE_SIDE_INSET + 0.003
+
+    // 8d. マイクロディテールテクスチャ
+    let micro = app21.textures.build_micro_detail_rgba()
+    assert micro.len() == (app21.textures.MICRO_TEX_SIZE * app21.textures.MICRO_TEX_SIZE * 4).to_u64()
+}
+
+// 9. モック描画・GPU 事前ベイク・品質ティア T2/T1/T0・静止シャドウ再利用・app_read_state 16 words 検証
+test "mock renderer bake tiers idle shadow reuse encyclopedia course and read_state work" {
+    provide { app21.host.Gl.Recorder, app21.host.AudioHost.Recorder, app21.host.UiHost.Recorder } {
+        let st = app21.app.app_new(2026, 0)
+        assert st.puzzle.course_id == app21.map_types.COURSE_ALL_JAPAN
+        assert app21.puzzle.check_invariant(st.puzzle)
+
+        // 段階 GPU 事前ベイク (0..BAKE_STEPS)
+        for s in 0..app21.renderer.BAKE_STEPS.to_u64() {
+            let ok = app21.app.bake_step(mut st, s.to_u32())
+            assert ok == 1
+        }
+        assert app21.renderer.is_bake_ready(st.render)
+
+        let g_bake = app21.host.GlProbe.snapshot()
+        assert app21.renderer.BAKE_STEPS == 5
+        assert g_bake.program_calls == 12
+        assert g_bake.bake_target_calls == 6
+        assert g_bake.bake_mips_calls == 3
+        assert g_bake.image_calls == 1
+        assert g_bake.mesh_calls == 4
+        assert g_bake.free_calls >= 3
+        assert st.render.t_coast_sdf != 0
+
+        // Tier 2 描画（深度付き Resolve flags=1、シャドウ 1 回目実行）
+        app21.host.GlProbe.reset()
+        app21.app.apply_view_config(mut st, 1280, 900, 1280, 900, 2)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        let g_t2 = app21.host.GlProbe.snapshot()
+        assert g_t2.resolve_calls == 1
+        assert g_t2.last_resolve_flags == 1
+        assert g_t2.draw_range_calls > 0
+        let sh1 = st.render.shadow_draws
+        assert sh1 == 1
+
+        // 静止フレームは描画スキップして 0 を返し rAF スリープを促すこと
+        assert app21.app.frame(mut st, 0.01667, 1) == 0
+
+        // wake() で再描画させても静止時はシャドウ再利用（shadow_draws が増えないこと！）
+        app21.app.wake(mut st)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        assert st.render.shadow_draws == sh1
+
+        // 初期スタイルは 0 (無垢寄木)、2 スタイル切替 (0 -> 1 -> クランプ 99 -> 0) で shadow_dirty 再描画
+        assert st.render.board_style == app21.renderer.STYLE_MARQUETRY_CHART
+        app21.app.set_board_style(mut st, app21.renderer.STYLE_RELIEF_TERRAIN)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        assert st.render.board_style == 1
+        assert st.render.shadow_draws == sh1 + 1
+
+        // 範囲外 style_id (>= 1) は 1 (STYLE_RELIEF_TERRAIN) へクランプされ冗長再描画しない
+        app21.app.set_board_style(mut st, 2)
+        assert st.render.board_style == app21.renderer.STYLE_RELIEF_TERRAIN
+        app21.app.set_board_style(mut st, 99)
+        assert st.render.board_style == app21.renderer.STYLE_RELIEF_TERRAIN
+
+        // 0 へ戻すと STYLE_MARQUETRY_CHART となり再描画
+        app21.app.set_board_style(mut st, 0)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        assert st.render.board_style == 0
+        assert st.render.shadow_draws == sh1 + 2
+
+        // モバイルモード + Tier 2 では MSAA 深度 Blit を抑止 (resolve_flags == 0)
+        app21.host.GlProbe.reset()
+        app21.app.set_quality_mobile(mut st, 1)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        let g_mob_t2 = app21.host.GlProbe.snapshot()
+        assert g_mob_t2.resolve_calls == 1
+        assert g_mob_t2.last_resolve_flags == 0
+        assert st.render.last_resolve_flags == 0
+        app21.app.set_quality_mobile(mut st, 0)
+
+        // Tier 1（カラー専用 Resolve flags=0）
+        app21.host.GlProbe.reset()
+        app21.app.set_quality_tier(mut st, 1)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        let g_t1 = app21.host.GlProbe.snapshot()
+        assert g_t1.resolve_calls == 1
+        assert g_t1.last_resolve_flags == 0
+
+        // Tier 0（MSAA OFF 直接描画で Resolve 0 回）
+        app21.host.GlProbe.reset()
+        app21.app.set_quality_tier(mut st, 0)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        let g_t0 = app21.host.GlProbe.snapshot()
+        assert g_t0.resolve_calls == 0
+
+        // コース 7（図鑑・カルテ観察モード：全 47 県配置済み開始）＋短タップ card_tapped イベント＋read_state 16 words
+        app21.app.start_course(mut st, app21.map_types.COURSE_ENCYCLOPEDIA, 7)
+        assert st.puzzle.placed_count == 47
+        assert app21.puzzle.remaining_count(st.puzzle) == 0
+        assert app21.puzzle.check_invariant(st.puzzle)
+
+        // 兵庫県 (28) へパンして収束後、画面中央付近を短タップ → card_tapped (4) + SFX_PICKUP 発火
+        let hyogo = app21.map_types.pref_summary(st.table, 28)
+        app21.physics.pan_to_target(mut st.physics, hyogo.center_x, hyogo.center_z)
+        for _ in 0..120 {
+            app21.physics.step(mut st.physics, 0.01667)
+        }
+        let scr = app21.math_geo.world_to_screen(
+            st.physics.cam,
+            app21.math_geo.v3(hyogo.center_x, 0.0, hyogo.center_z),
+            st.physics.vw,
+            st.physics.vh,
+        )
+        let nx = scr.x / st.physics.vw
+        let ny = scr.y / st.physics.vh
+
+        app21.host.AudioProbe.reset()
+        let r_down = app21.app.handle_pointer_ffi(mut st, 1, nx, ny, 0)
+        app21.app.flush_notice(r_down.1)
+        let r_up = app21.app.handle_pointer_ffi(mut st, 2, nx, ny, 0)
+        app21.app.flush_notice(r_up.1)
+        assert r_up.0 == 28
+
+        let arec = app21.host.AudioProbe.snapshot()
+        assert arec.sfx_calls == 1
+        assert arec.last_sfx_id == app21.synth.SFX_PICKUP
+
+        let words = app21.app.read_state_words(st)
+        assert words[0] == app21.puzzle.ALL_PREFS_LO
+        assert words[1] == app21.puzzle.ALL_PREFS_HI
+        assert words[2] == app21.puzzle.ALL_PREFS_LO
+        assert words[3] == app21.puzzle.ALL_PREFS_HI
+        assert words[4] == 0 && words[5] == 0 && words[6] == 0
+        assert words[7] == app21.app.NO_ACTIVE_SLOT
+        assert words[8] == 0
+        assert words[10] == app21.app.STATE_EVENT_CARD_TAPPED
+        assert (words[11] & 255) == 28
+        assert (words[11] >> 8) == 1
+        assert words[12] <= 65535 && words[13] <= 65535
+        assert words[14] > 0 && words[14] <= 65535
+        assert words[15] > 0 && words[15] <= 65535
+
+        // focus_pref 解除と pan_to_norm 検証
+        app21.app.focus_pref(mut st, 13)
+        assert st.physics.focus_pref == 13
+        app21.app.focus_pref(mut st, 0)
+        assert st.physics.focus_pref == 0
+        app21.app.pan_to_norm(mut st, 0.5, 0.5)
+        assert st.physics.pan_target_active
+    }
+}
+
+// 10. 高 DPR CSS px 基準タップ・図鑑モード下部 23% タップ開放・モバイル北海道トレイ収まり検証
+test "high-dpr tap tolerance encyclopedia lower-band tap and mobile hokkaido tray fit" {
+    let table = app21.map_types.default_pref_table()
+
+    // 10a. モバイル縦画面 (390x844) で全 47 都道府県（特に最大幅の北海道）が真鍮 1 室内枠に余裕をもって収まること
+    let ph_mob = app21.physics.physics_new(390.0, 844.0)
+    let pz_mob = app21.puzzle.puzzle_new()
+    app21.puzzle.start_course(mut pz_mob, app21.map_types.COURSE_HOKKAIDO_TOHOKU, 11)
+    app21.physics.configure_for_course(mut ph_mob, table, pz_mob)
+
+    let wl = app21.math_geo.screen_to_plane_xz(ph_mob.cam, app21.physics.TRAY_LEFT_NORM * 390.0, app21.physics.TRAY_CENTER_Y_NORM * 844.0, 390.0, 844.0, app21.physics.TRAY_WORLD_Y)
+    let wr = app21.math_geo.screen_to_plane_xz(ph_mob.cam, app21.physics.TRAY_RIGHT_NORM * 390.0, app21.physics.TRAY_CENTER_Y_NORM * 844.0, 390.0, 844.0, app21.physics.TRAY_WORLD_Y)
+    let wt = app21.math_geo.screen_to_plane_xz(ph_mob.cam, 195.0, app21.physics.TRAY_TOP_NORM * 844.0, 390.0, 844.0, app21.physics.TRAY_WORLD_Y)
+    let wb = app21.math_geo.screen_to_plane_xz(ph_mob.cam, 195.0, app21.physics.TRAY_BOTTOM_NORM * 844.0, 390.0, 844.0, app21.physics.TRAY_WORLD_Y)
+    let tw = std.f32.abs(wr.x - wl.x)
+    let td = std.f32.abs(wb.z - wt.z)
+    let inner_w = tw * 0.2883
+    let inner_d = td * 0.730
+
+    for i in 0..47 {
+        let pref = table[i]
+        let fit = app21.physics.tray_slot_fit_scale(ph_mob, pref)
+        let draw_w = (pref.max_x - pref.min_x) * fit
+        let draw_d = (pref.max_z - pref.min_z) * fit
+        assert draw_w < inner_w * 0.92
+        assert draw_d < inner_d * 0.85
+    }
+
+    // 10b. 高 DPR (780x1688 = CSS 390x844 の 2 倍) で 6 CSS px（物理解像度 12px）微動しても短タップ成立
+    let pz_enc = app21.puzzle.puzzle_new()
+    app21.puzzle.start_course(mut pz_enc, app21.map_types.COURSE_ENCYCLOPEDIA, 7)
+    let ph_hidpi = app21.physics.physics_new(780.0, 1688.0)
+    app21.physics.configure_for_course(mut ph_hidpi, table, pz_enc)
+    let nagano = app21.map_types.pref_summary(table, 20)
+    app21.physics.pan_to_target(mut ph_hidpi, nagano.center_x, nagano.center_z)
+    for _ in 0..120 {
+        app21.physics.step(mut ph_hidpi, 0.01667)
+    }
+    let sc_hi = app21.math_geo.world_to_screen(
+        ph_hidpi.cam,
+        app21.math_geo.v3(nagano.center_x, 0.0, nagano.center_z),
+        780.0,
+        1688.0,
+    )
+    let _ = app21.physics.handle_pointer(mut ph_hidpi, mut pz_enc, table, app21.physics.PTR_DOWN, sc_hi.x, sc_hi.y, true)
+    let _ = app21.physics.handle_pointer(mut ph_hidpi, mut pz_enc, table, app21.physics.PTR_MOVE, sc_hi.x + 12.0, sc_hi.y + 4.0, true)
+    let out_hi = app21.physics.handle_pointer(mut ph_hidpi, mut pz_enc, table, app21.physics.PTR_UP, sc_hi.x + 12.0, sc_hi.y + 4.0, true)
+    assert out_hi.event_kind == app21.physics.EVENT_TAP_KARTE
+    assert out_hi.pref_code == 20
+
+    // 10c. 図鑑モードでは画面下部 23%（ny >= 0.77）に映る県も短タップでカルテが開くこと
+    // カメラを少し北へずらして対象県を画面下部 (ny ≈ 0.84) に配置
+    let ph_low = app21.physics.physics_new(1280.0, 900.0)
+    app21.physics.configure_for_course(mut ph_low, table, pz_enc)
+    app21.physics.pan_to_target(mut ph_low, nagano.center_x, nagano.center_z - 2.55)
+    for _ in 0..120 {
+        app21.physics.step(mut ph_low, 0.01667)
+    }
+    let sc_low = app21.math_geo.world_to_screen(
+        ph_low.cam,
+        app21.math_geo.v3(nagano.center_x, 0.0, nagano.center_z),
+        1280.0,
+        900.0,
+    )
+    let ny_low = sc_low.y / 900.0
+    assert ny_low >= app21.physics.TRAY_TOP_NORM && ny_low < 0.98
+    let _ = app21.physics.handle_pointer(mut ph_low, mut pz_enc, table, app21.physics.PTR_DOWN, sc_low.x, sc_low.y, false)
+    let out_low = app21.physics.handle_pointer(mut ph_low, mut pz_enc, table, app21.physics.PTR_UP, sc_low.x, sc_low.y, false)
+    assert out_low.event_kind == app21.physics.EVENT_TAP_KARTE
+    assert out_low.pref_code == 20
+}
+
+// 11. 北海道フォーカス収まり (PC 1280x900 / スマホ縦 390x844)・県名投影アンカー 141 floats・トレイ影分離検証
+test "hokkaido fits valid viewport pref anchors project accurately and tray shadows decouple" {
+    provide { app21.host.Gl.Recorder, app21.host.AudioHost.Recorder, app21.host.UiHost.Recorder } {
+        let st = app21.app.app_new(2027, 0)
+        for s in 0..app21.renderer.BAKE_STEPS.to_u64() {
+            let _ = app21.app.bake_step(mut st, s.to_u32())
+        }
+
+        // 11a. 北海道 (X: 1.88..7.38, Z: -8.00..-3.69) が PC 1280x900 とスマホ縦 390x844 の双方で
+        //      北海道フォーカス時に有効画面領域 nx in [0.04, 0.96], ny in [0.07, 0.75] へ完全に収まること
+        let view_w: [u32; 2] = [1280, 390]
+        let view_h: [u32; 2] = [900, 844]
+        let hx: [f32; 2] = [1.88, 7.38]
+        let hz: [f32; 2] = [-8.00, -3.69]
+
+        for vi in 0..2 {
+            let rw = view_w[vi]
+            let rh = view_h[vi]
+            app21.app.resize_view(mut st, rw, rh)
+            assert_camera_invariants(st.physics.cam, st.physics.bounds)
+            app21.app.pan_to_pref(mut st, 1)
+            for _ in 0..150 {
+                app21.physics.step(mut st.physics, 0.01667)
+            }
+            assert !app21.physics.is_busy(st.physics)
+
+            for xi in 0..2 {
+                for zi in 0..2 {
+                    let scr = app21.math_geo.world_to_screen(
+                        st.physics.cam,
+                        app21.math_geo.v3(hx[xi], app21.scene_meshes.PIECE_TOP_Y, hz[zi]),
+                        rw.to_f32(),
+                        rh.to_f32(),
+                    )
+                    let nx = scr.x / rw.to_f32()
+                    let ny = scr.y / rh.to_f32()
+                    assert nx >= 0.04 && nx <= 0.96
+                    assert ny >= 0.07 && ny <= 0.75
+                }
+            }
+        }
+
+        // 11b. read_pref_anchors: 141 floats 投影精度・状態フラグ (0.0 / 1.0 / 2.0)・沖縄インセット・フォーカス浮上検証
+        app21.app.resize_view(mut st, 1280, 900)
+        app21.app.start_course(mut st, app21.map_types.COURSE_KANTO, 77)
+        let anchors_kanto = app21.app.read_pref_anchors(st)
+        // 北海道 (idx=0) は関東コースでは背景固定 (STATE_LOCKED_BG -> 1.0)
+        assert approx(anchors_kanto[0 * 3 + 2], 1.0, 1.0e-5)
+        // トレイ内の 3 県 (STATE_IN_TRAY) は非表示 (0.0)
+        for s in 0..3 {
+            let tc = st.puzzle.tray_slots[s]
+            assert tc >= 1 && tc <= 47
+            let ti = (tc - 1).to_u64()
+            assert approx(anchors_kanto[ti * 3 + 2], 0.0, 1.0e-5)
+        }
+        // スロット 0 の関東県を 1 つ配置すると vis_kind == 2.0 に切り替わり、投影精度が world_to_screen と一致
+        let placed_code = st.puzzle.tray_slots[0].to_u32()
+        let _ = app21.puzzle.place_from_slot(mut st.puzzle, 0)
+        let anchors_after = app21.app.read_pref_anchors(st)
+        let pi = (placed_code - 1).to_u64()
+        assert approx(anchors_after[pi * 3 + 2], 2.0, 1.0e-5)
+        let pref_p = st.table[pi]
+        let exp_scr = app21.math_geo.world_to_screen(
+            st.physics.cam,
+            app21.math_geo.v3(pref_p.center_x, app21.scene_meshes.PIECE_TOP_Y, pref_p.center_z),
+            st.physics.vw,
+            st.physics.vh,
+        )
+        assert approx(anchors_after[pi * 3 + 0], exp_scr.x / st.physics.vw, 1.0e-4)
+        assert approx(anchors_after[pi * 3 + 1], exp_scr.y / st.physics.vh, 1.0e-4)
+
+        // 図鑑モードでは全 47 県（沖縄 47 含む）が vis_kind == 2.0 かつ有限投影座標を返すこと
+        app21.app.start_course(mut st, app21.map_types.COURSE_ENCYCLOPEDIA, 9)
+        app21.app.focus_pref(mut st, 47)
+        for _ in 0..60 {
+            app21.physics.step(mut st.physics, 0.01667)
+        }
+        let anchors_enc = app21.app.read_pref_anchors(st)
+        for idx in 0..47 {
+            assert std.f32.is_finite(anchors_enc[idx * 3 + 0])
+            assert std.f32.is_finite(anchors_enc[idx * 3 + 1])
+            assert approx(anchors_enc[idx * 3 + 2], 2.0, 1.0e-5)
+        }
+        // 沖縄 (idx=46) のフォーカス浮上高さが投影に反映されていること
+        let oki = st.table[46]
+        let oki_scr = app21.math_geo.world_to_screen(
+            st.physics.cam,
+            app21.math_geo.v3(
+                oki.center_x,
+                app21.scene_meshes.PIECE_TOP_Y + st.physics.focus_lift * 0.085,
+                oki.center_z,
+            ),
+            st.physics.vw,
+            st.physics.vh,
+        )
+        assert approx(anchors_enc[46 * 3 + 0], oki_scr.x / st.physics.vw, 1.0e-4)
+        assert approx(anchors_enc[46 * 3 + 1], oki_scr.y / st.physics.vh, 1.0e-4)
+
+        // 11c. パン移動時のトレイ影分離検証:
+        //      全国コース初期状態 (配置済み 0 / トレイ内静止 3) では太陽シャドウパスに m_tray と静止 3 ピースを含めない
+        app21.app.start_course(mut st, app21.map_types.COURSE_ALL_JAPAN, 2028)
+        app21.app.apply_view_config(mut st, 1280, 900, 1280, 900, 2)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        assert st.render.last_shadow_mesh_draws == 1
+        assert st.render.last_shadow_piece_draws == 0
+        let sh_before_pan = st.render.shadow_draws
+
+        // 小幅パン移動 (pan_drift <= 1.8) でも太陽シャドウ再描画不要（トレイ影が太陽シャドウと完全分離）
+        st.physics.cam.pan_x = st.physics.cam.pan_x + 0.5
+        app21.app.wake(mut st)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        assert st.render.shadow_draws == sh_before_pan
+
+        // トレイからピースを 1 つ持ち上げドラッグすると moving_pieces == true で太陽シャドウパスに浮き影として 1 ピースのみ入る
+        let r_pick = app21.app.handle_pointer_ffi(mut st, 1, 0.2205, 0.88, 0)
+        assert r_pick.0 >= 1
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        assert st.render.shadow_draws == sh_before_pan + 1
+        assert st.render.last_shadow_mesh_draws == 1
+        assert st.render.last_shadow_piece_draws == 1
+    }
+}
+
+// 12. Phase 2: 海岸線パンケーキ縞々根絶・旧浅瀬メッシュ全廃・JFA 2D SDF ベイク＆一時 FBO 解放検証
+test "board mesh removes shoal geometry separates inland ribs from coastline and bakes coast sdf" {
+    let vf = app21.math_geo.VERTEX_FLOATS
+    let board = app21.scene_meshes.build_board_mesh()
+    let bvcnt = board.verts.len() / vf
+    assert bvcnt > 5000 && board.indices.len() > 10000 && board.indices.len() % 3 == 0
+
+    // 陸地全頂点の厳密 BBox（本土＋沖縄）を算出
+    let land_min_x: f32 = 1.0e9
+    let land_max_x: f32 = -1.0e9
+    let land_min_z: f32 = 1.0e9
+    let land_max_z: f32 = -1.0e9
+    for vi in 0..app21.map_data.MAP_VERT_COUNT.to_u64() {
+        let vx = app21.map_data.vert_x(vi.to_u32())
+        let vz = app21.map_data.vert_z(vi.to_u32())
+        if vx < land_min_x { land_min_x = vx }
+        if vx > land_max_x { land_max_x = vx }
+        if vz < land_min_z { land_min_z = vz }
+        if vz > land_max_z { land_max_z = vz }
+    }
+
+    // 北海道単独領域 (pz <= -4.0、青森北端 -3.8445 より完全に北) と
+    // 沖縄単独領域 (px <= -7.0 && pz >= 6.0) は他県との陸続き県境が 0 本（100% 海岸線）
+    let hok_min_x = app21.map_data.pref_min_x(0)
+    let hok_max_x = app21.map_data.pref_max_x(0)
+    let hok_min_z = app21.map_data.pref_min_z(0)
+    let oki_min_x = app21.map_data.pref_min_x(46)
+    let oki_max_x = app21.map_data.pref_max_x(46)
+    let oki_min_z = app21.map_data.pref_min_z(46)
+    let oki_max_z = app21.map_data.pref_max_z(46)
+
+    let shoal_verts: u32 = 0
+    let rib_verts: u32 = 0
+    let cav_floor_verts: u32 = 0
+    let hok_rib_verts: u32 = 0
+    let oki_rib_verts: u32 = 0
+    let hok_cav_verts: u32 = 0
+    let oki_cav_verts: u32 = 0
+
+    for vi in 0..bvcnt {
+        let o = vi * vf
+        let px = board.verts[o]
+        let py = board.verts[o + 1]
+        let pz = board.verts[o + 2]
+        let mat_id = board.verts[o + 13]
+        assert std.f32.is_finite(px) && std.f32.is_finite(py) && std.f32.is_finite(pz)
+
+        if approx(mat_id, app21.math_geo.MAT_SHOAL, 0.01) {
+            shoal_verts += 1
+        }
+        if approx(mat_id, app21.math_geo.MAT_CAVITY_RIB, 0.01) {
+            rib_verts += 1
+            // 内陸県境リブは高さ CAVITY_RIB_Y に整合し、陸地全体 BBox 外へ突出しないこと
+            assert approx(py, app21.scene_meshes.CAVITY_RIB_Y, 1.0e-4)
+            assert px >= land_min_x - 1.0e-4 && px <= land_max_x + 1.0e-4
+            assert pz >= land_min_z - 1.0e-4 && pz <= land_max_z + 1.0e-4
+            if pz <= -4.0 {
+                hok_rib_verts += 1
+            }
+            if px <= -7.0 && pz >= 6.0 {
+                oki_rib_verts += 1
+            }
+        }
+        if approx(mat_id, app21.math_geo.MAT_CAVITY_FLOOR, 0.01) {
+            cav_floor_verts += 1
+            assert py >= app21.scene_meshes.OCEAN_Y - 1.0e-4 && py <= app21.scene_meshes.CAVITY_RIM_Y + 1.0e-4
+            // キャビティ床・壁は陸地全体 BBox から海岸線外側へ一切突出しないこと
+            assert px >= land_min_x - 1.0e-4 && px <= land_max_x + 1.0e-4
+            assert pz >= land_min_z - 1.0e-4 && pz <= land_max_z + 1.0e-4
+            // 北海道単独領域のキャビティ頂点は元 BBox 外側へ突出せず内縮されていること
+            if pz <= -4.0 {
+                hok_cav_verts += 1
+                assert px >= hok_min_x - 1.0e-4 && px <= hok_max_x + 1.0e-4
+                assert pz >= hok_min_z - 1.0e-4
+            }
+            // 沖縄単独領域のキャビティ頂点も元 BBox 外側へ突出せず内縮されていること
+            if px <= -7.0 && pz >= 6.0 {
+                oki_cav_verts += 1
+                assert px >= oki_min_x - 1.0e-4 && px <= oki_max_x + 1.0e-4
+                assert pz >= oki_min_z - 1.0e-4 && pz <= oki_max_z + 1.0e-4
+            }
+        }
+    }
+
+    // 旧マイター浅瀬ジオメトリが 0 頂点（完全撤去）であること
+    assert shoal_verts == 0
+    // 本州・四国・九州の内陸県境リブは存在し、純海岸線の北海道・沖縄にはリブが 0 個であること
+    assert rib_verts > 1000
+    assert hok_rib_verts == 0
+    assert oki_rib_verts == 0
+    // 北海道・沖縄のキャビティ床・海岸段差壁自体は正常生成されていること
+    assert cav_floor_verts > 3000
+    assert hok_cav_verts > 50
+    assert oki_cav_verts > 20
+    // ピース底面が海面高さと厳密一致し、宙浮き隙間がないこと
+    assert approx(app21.scene_meshes.PIECE_BOTTOM_Y, app21.scene_meshes.OCEAN_Y, 1.0e-5)
+
+    // JFA 陸地マスクメッシュが全 47 県（沖縄インセット含む）を有限・正射影範囲内で包含すること
+    let mask_mesh = app21.scene_meshes.build_land_mask_mesh()
+    let mvcnt = mask_mesh.verts.len() / vf
+    assert mvcnt == app21.map_data.MAP_VERT_COUNT.to_u64()
+    assert mask_mesh.indices.len() > 9000 && mask_mesh.indices.len() % 3 == 0
+    let sdf_min_x = app21.renderer.COAST_SDF_MIN_X
+    let sdf_max_x = sdf_min_x + app21.renderer.COAST_SDF_SPAN
+    let sdf_min_z = app21.renderer.COAST_SDF_MIN_Z
+    let sdf_max_z = sdf_min_z + app21.renderer.COAST_SDF_SPAN
+    for vi in 0..mvcnt {
+        let o = vi * vf
+        let vx = mask_mesh.verts[o]
+        let vz = mask_mesh.verts[o + 2]
+        assert std.f32.is_finite(vx) && std.f32.is_finite(vz)
+        // 全陸地頂点から浅瀬最大距離 +1.0w の余白を含めて SDF 正方形領域内に収まること
+        assert vx >= sdf_min_x + 1.0 && vx <= sdf_max_x - 1.0
+        assert vz >= sdf_min_z + 1.0 && vz <= sdf_max_z - 1.0
+    }
+
+    // 段階ベイク（0..BAKE_STEPS）全ステップ完了＆両スタイル描画の完全通過検証
+    provide { app21.host.Gl.Recorder, app21.host.AudioHost.Recorder, app21.host.UiHost.Recorder } {
+        let st = app21.app.app_new(2029, 0)
+        assert app21.renderer.BAKE_STEPS == 5
+        for s in 0..app21.renderer.BAKE_STEPS.to_u64() {
+            assert app21.app.bake_step(mut st, s.to_u32()) == 1
+        }
+        assert app21.renderer.is_bake_ready(st.render)
+        assert st.render.t_coast_sdf != 0
+        // コンテキストロスト復帰後も全 5 ステップ再ベイクできること
+        app21.app.reset_render(mut st)
+        assert !app21.renderer.is_bake_ready(st.render)
+        assert st.render.t_coast_sdf == 0
+        for s in 0..app21.renderer.BAKE_STEPS.to_u64() {
+            assert app21.app.bake_step(mut st, s.to_u32()) == 1
+        }
+        assert app21.renderer.is_bake_ready(st.render)
+        assert st.render.t_coast_sdf != 0
+
+        app21.app.set_board_style(mut st, app21.renderer.STYLE_MARQUETRY_CHART)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        app21.app.set_board_style(mut st, app21.renderer.STYLE_RELIEF_TERRAIN)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+    }
+}
+
+// 13. 3D トレイ 3 スロット投影アンカー (204 floats) ＆ クリア後トレイ消去・下部タップ解禁・全国パン解放検証
+test "tray projection anchors and post-clear tray hide lower-band tap and full-board bounds work" {
+    provide { app21.host.Gl.Recorder, app21.host.AudioHost.Recorder, app21.host.UiHost.Recorder } {
+        let st = app21.app.app_new(2030, 0)
+        for s in 0..app21.renderer.BAKE_STEPS.to_u64() {
+            assert app21.app.bake_step(mut st, s.to_u32()) == 1
+        }
+
+        // 13a. PC (1280x900) / モバイル (390x844) 両アスペクトで 210 floats バッファ -> 204 返却＆投影座標検証
+        let view_w: [u32; 2] = [1280, 390]
+        let view_h: [u32; 2] = [900, 844]
+        let out_210 = Vec.filled<f32>(210, 0.0)
+        let out_153 = Vec.filled<f32>(153, 0.0)
+
+        for vi in 0..2 {
+            app21.app.resize_view(mut st, view_w[vi], view_h[vi])
+            let n210 = app21.app.read_pref_anchors_into(st, mut out_210.items.slice_mut(0, 210))
+            assert n210 == 204
+            // 後方互換: max_floats < 204 でも 3 の倍数で安全クランプする
+            let n153 = app21.app.read_pref_anchors_into(st, mut out_153.items.slice_mut(0, 153))
+            assert n153 == 153
+
+            // 未使用ピース枠 (47..64 => float index 141..192) は 0.0 埋め
+            for z_i in 141..192 {
+                assert approx(out_210[z_i], 0.0, 1.0e-6)
+            }
+
+            let s0_nx = out_210[192]
+            let s0_ny = out_210[193]
+            let s0_nw = out_210[194]
+            let s1_nx = out_210[195]
+            let s1_ny = out_210[196]
+            let s1_nw = out_210[197]
+            let s2_nx = out_210[198]
+            let s2_ny = out_210[199]
+            let s2_nw = out_210[200]
+            let tray_vis = out_210[201]
+            let outer_l = out_210[202]
+            let outer_r = out_210[203]
+
+            assert s0_nx < s1_nx && s1_nx < s2_nx
+            assert approx(s1_nx, 0.5, 0.005)
+            assert s0_ny >= 0.70 && s0_ny <= 0.82
+            assert approx(s0_ny, s1_ny, 0.002)
+            assert approx(s1_ny, s2_ny, 0.002)
+            assert s0_nw > 0.15 && s0_nw < 0.35
+            assert s1_nw > 0.15 && s1_nw < 0.35
+            assert s2_nw > 0.15 && s2_nw < 0.35
+            assert approx(tray_vis, 1.0, 1.0e-5)
+            assert outer_l > 0.0 && outer_l < s0_nx
+            assert outer_r > s2_nx && outer_r < 1.0
+        }
+
+        // BENCH_NO_TRAY や図鑑モードでは out[201] == 0.0
+        app21.app.set_bench_mask(mut st, app21.renderer.BENCH_NO_TRAY)
+        let n_bench = app21.app.read_pref_anchors_into(st, mut out_210.items.slice_mut(0, 210))
+        assert n_bench == 204
+        assert approx(out_210[201], 0.0, 1.0e-5)
+        app21.app.set_bench_mask(mut st, 0)
+
+        app21.app.start_course(mut st, app21.map_types.COURSE_ENCYCLOPEDIA, 12)
+        let _ = app21.app.read_pref_anchors_into(st, mut out_210.items.slice_mut(0, 210))
+        assert approx(out_210[201], 0.0, 1.0e-5)
+
+        // 13b. 1県カスタムコース（東京 13 のみ）をクリアして、トレイ非表示・カメラ維持・全国パン解放・下部タップ解禁を検証
+        app21.app.resize_view(mut st, 1280, 900)
+        let tokyo_mask_lo: u32 = 1 << 12
+        app21.app.start_custom_mask(mut st, tokyo_mask_lo, 0, 555)
+        assert !app21.puzzle.is_completed(st.puzzle)
+        assert app21.renderer.is_tray_visible(st.render, st.puzzle)
+        let _ = app21.app.read_pref_anchors_into(st, mut out_210.items.slice_mut(0, 210))
+        assert approx(out_210[201], 1.0, 1.0e-5)
+
+        // 未クリア時は地方限定 bounds のため北海道 (1) へパンしても全範囲には届かない
+        let full_b = app21.map_types.full_board_bounds()
+        assert st.physics.bounds.min_z > full_b.min_z + 1.0
+
+        // 未クリア時の 1 フレーム描画で m_board + m_tray の 2 メッシュ描画が行われること
+        app21.host.GlProbe.reset()
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        let g_before = app21.host.GlProbe.snapshot()
+
+        // カメラ注視点を記録した上で、最後の 1 ピース（東京 13）をスロット 0 からスナップ嵌合してクリア
+        let cam_x_before = st.physics.cam.pan_x
+        let cam_z_before = st.physics.cam.pan_z
+        let tokyo = app21.map_types.pref_summary(st.table, 13)
+        let tokyo_scr = app21.math_geo.world_to_screen(
+            st.physics.cam,
+            app21.math_geo.v3(tokyo.center_x, 0.0, tokyo.center_z),
+            st.physics.vw,
+            st.physics.vh,
+        )
+        let r_dn = app21.app.handle_pointer_ffi(mut st, 1, 0.2205, 0.88, 0)
+        assert r_dn.0 == 13
+        let _ = app21.app.handle_pointer_ffi(mut st, 0, tokyo_scr.x / st.physics.vw, tokyo_scr.y / st.physics.vh, 0)
+        let r_clr = app21.app.handle_pointer_ffi(mut st, 2, tokyo_scr.x / st.physics.vw, tokyo_scr.y / st.physics.vh, 0)
+        assert r_clr.0 == 13
+        assert st.last_event_kind == app21.app.STATE_EVENT_COURSE_CLEARED
+        assert app21.puzzle.is_completed(st.puzzle)
+
+        // クリア直後: カメラ注視点は動かさず維持し、bounds のみ全国範囲へ拡張され、3D トレイは非表示
+        assert approx(st.physics.cam.pan_x, cam_x_before, 1.0e-5)
+        assert approx(st.physics.cam.pan_z, cam_z_before, 1.0e-5)
+        assert approx(st.physics.bounds.min_x, full_b.min_x, 1.0e-5)
+        assert approx(st.physics.bounds.max_x, full_b.max_x, 1.0e-5)
+        assert approx(st.physics.bounds.min_z, full_b.min_z, 1.0e-5)
+        assert approx(st.physics.bounds.max_z, full_b.max_z, 1.0e-5)
+        assert !app21.renderer.is_tray_visible(st.render, st.puzzle)
+        let _ = app21.app.read_pref_anchors_into(st, mut out_210.items.slice_mut(0, 210))
+        assert approx(out_210[201], 0.0, 1.0e-5)
+
+        // 最後のピースが PIECE_SNAPPING 中の描画でも、ピース全 47 県が描画され m_tray 分だけ draw 呼び出しが減ること
+        assert st.physics.pieces[12].mode == app21.physics.PIECE_SNAPPING
+        app21.host.GlProbe.reset()
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        let g_after = app21.host.GlProbe.snapshot()
+        assert g_after.draw_calls < g_before.draw_calls
+        assert g_after.draw_range_calls >= 47
+
+        // スナップ完了まで進める
+        for _ in 0..120 {
+            app21.physics.step(mut st.physics, 0.01667)
+        }
+
+        // クリア後に画面下部 (ny ≈ 0.85) に映る東京を短タップしてカルテイベントが発火すること
+        app21.physics.pan_to_target(mut st.physics, tokyo.center_x, tokyo.center_z - 2.60)
+        for _ in 0..120 {
+            app21.physics.step(mut st.physics, 0.01667)
+        }
+        let low_scr = app21.math_geo.world_to_screen(
+            st.physics.cam,
+            app21.math_geo.v3(tokyo.center_x, 0.0, tokyo.center_z),
+            st.physics.vw,
+            st.physics.vh,
+        )
+        let low_nx = low_scr.x / st.physics.vw
+        let low_ny = low_scr.y / st.physics.vh
+        assert low_ny >= 0.80 && low_ny <= 0.96
+        let _ = app21.app.handle_pointer_ffi(mut st, 1, low_nx, low_ny, 0)
+        let r_tap = app21.app.handle_pointer_ffi(mut st, 2, low_nx, low_ny, 0)
+        assert r_tap.0 == 13
+        assert st.last_event_kind == app21.app.STATE_EVENT_CARD_TAPPED
+
+        // クリア後に画面下部 (ny = 0.88) からのドラッグも盤面パンとして動作すること
+        let pan_x_pre_drag = st.physics.cam.pan_x
+        let _ = app21.app.handle_pointer_ffi(mut st, 1, 0.50, 0.88, 0)
+        assert st.physics.drag_mode == app21.physics.DRAG_PAN
+        let _ = app21.app.handle_pointer_ffi(mut st, 0, 0.35, 0.88, 0)
+        let _ = app21.app.handle_pointer_ffi(mut st, 2, 0.35, 0.88, 0)
+        assert std.f32.abs(st.physics.cam.pan_x - pan_x_pre_drag) > 0.1
+
+        // クリア後は全国範囲へ解放されているため、北海道 (1) へ pan_to_pref でクランプされず到達できること
+        app21.app.pan_to_pref(mut st, 1)
+        for _ in 0..160 {
+            app21.physics.step(mut st.physics, 0.01667)
+        }
+        let hok = app21.map_types.pref_summary(st.table, 1)
+        let hok_cx = (hok.min_x + hok.max_x) * 0.5
+        let hok_cz = (hok.min_z + hok.max_z) * 0.5
+        assert approx(st.physics.cam.pan_x, hok_cx, 0.25)
+        assert st.physics.cam.pan_z < hok_cz + 1.5
+    }
+}
+
+// 14. full_mask_for_count 境界（0, 12, 32, 47, 54, 64 ピース）および 64 ピース完全クリア不変条件テスト
+test "full_mask_for_count boundaries and 64-piece puzzle lifecycle hold invariants" {
+    let m0 = app21.puzzle.full_mask_for_count(0)
+    assert m0.0 == 0 && m0.1 == 0
+
+    let m12 = app21.puzzle.full_mask_for_count(12)
+    assert m12.0 == 4095 && m12.1 == 0
+
+    let m32 = app21.puzzle.full_mask_for_count(32)
+    assert m32.0 == 4294967295 && m32.1 == 0
+
+    let m47 = app21.puzzle.full_mask_for_count(47)
+    assert m47.0 == app21.puzzle.ALL_PREFS_LO && m47.1 == app21.puzzle.ALL_PREFS_HI
+
+    let m54 = app21.puzzle.full_mask_for_count(54)
+    assert m54.0 == 4294967295 && m54.1 == 4194303
+
+    let m64 = app21.puzzle.full_mask_for_count(64)
+    assert m64.0 == 4294967295 && m64.1 == 4294967295
+
+    // 54 ピース（アフリカ州相当）と 64 ピース（上限）で全ピース配置完了まで不変条件を厳密検証
+    let counts: [u32; 2] = [54, 64]
+    for ci in 0..2 {
+        let n = counts[ci]
+        let tbl: [app21.map_types.PrefSummary; 64] = [app21.map_types.pref_summary_empty(); 64]
+        for i in 0..n.to_u64() {
+            let p = app21.map_types.pref_summary_empty()
+            p.code = (i + 1).to_u32()
+            p.course_id = (i % 3).to_u32()
+            p.wood_id = (i % 5).to_u32()
+            tbl[i] = p
+        }
+        let pz = app21.puzzle.puzzle_new_for_count(n)
+        app21.puzzle.start_course_with_table(mut pz, tbl, n, app21.map_types.COURSE_ALL, 888 + n.to_u64())
+        assert pz.num_pieces == n
+        assert pz.target_total == n
+        assert app21.puzzle.check_invariant(pz)
+
+        while !app21.puzzle.is_completed(pz) {
+            let s_pick: u32 = 0
+            for s in 0..3 {
+                if pz.tray_slots[s] > 0 {
+                    s_pick = s.to_u32()
+                    break
+                }
+            }
+            let _ = app21.puzzle.place_from_slot(mut pz, s_pick)
+            assert app21.puzzle.check_invariant(pz)
+        }
+        assert pz.placed_count == n
+        let full = app21.puzzle.full_mask_for_count(n)
+        assert pz.placed_mask_lo == full.0 && pz.placed_mask_hi == full.1
+
+        // 図鑑モード (COURSE_ATLAS = 7) で全 n ピースが配置済みになること
+        app21.puzzle.start_course_with_table(mut pz, tbl, n, app21.map_types.COURSE_ATLAS, 999)
+        assert pz.placed_count == n && pz.target_total == n
+        assert app21.puzzle.check_invariant(pz)
+        assert app21.puzzle.is_pref_on_board(pz, n)
+    }
+}
+
+// WBD1 テスト用エンコードヘルパー
+priv fn push_f32_le(mut out: Vec<u8>, v: f32) {
+    out.push_u32_le(std.f32.to_bits(v))
+}
+
+// ミニ WBD1 バイナリ構築: 3 ピース（陸地 2 隣接 + インセット拡大 1）+ 外周ガイド大陸 1 枚 + 真鍮インセット 1 枠 + 256x256 ハイトマップ
+priv fn build_mini_wbd1_bytes() -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(70000)
+
+    // --- Header (24 words = 96 bytes) ---
+    out.push_u32_le(app21.board_store.WBD1_MAGIC)
+    out.push_u32_le(2)      // board_num = 2 (europe)
+    out.push_u32_le(3)      // num_pieces = 3
+    out.push_u32_le(2)      // num_subcourses = 2
+    out.push_u32_le(10)     // num_verts = 10 (ピース1+2共有6頂点 + ピース3インセット4頂点)
+    out.push_u32_le(18)     // num_tri_indices = 18 (6 tris)
+    out.push_u32_le(3)      // num_rings = 3
+    out.push_u32_le(12)     // num_ring_verts = 12
+    out.push_u32_le(4)      // num_bg_verts = 4
+    out.push_u32_le(6)      // num_bg_tri_indices = 6 (2 tris)
+    out.push_u32_le(1)      // num_bg_rings = 1
+    out.push_u32_le(4)      // num_bg_ring_verts = 4
+    out.push_u32_le(1)      // num_insets = 1
+    out.push_u32_le(256)    // heightmap_size = 256
+    push_f32_le(mut out, -6.0)   // board_min_x
+    push_f32_le(mut out, -5.0)   // board_min_z
+    push_f32_le(mut out, 6.0)    // board_max_x
+    push_f32_le(mut out, 5.0)    // board_max_z
+    push_f32_le(mut out, -8.0)   // sdf_min_x
+    push_f32_le(mut out, -8.0)   // sdf_min_z
+    push_f32_le(mut out, 16.0)   // sdf_span
+    push_f32_le(mut out, -4.2)   // compass_x
+    push_f32_le(mut out, 3.2)    // compass_z
+    out.push_u32_le(0)      // flags
+
+    // --- 1. Pieces Table (3 * 18 words) ---
+    // Piece 1: X in [-2, 0], Z in [-1, 1], subcourse 0, wood 0, kind 0
+    out.push_u32_le(0)
+    out.push_u32_le(0)
+    out.push_u32_le(0)
+    out.push_u32_le(0)
+    push_f32_le(mut out, -1.0)
+    push_f32_le(mut out, 0.0)
+    push_f32_le(mut out, -2.0)
+    push_f32_le(mut out, -1.0)
+    push_f32_le(mut out, 0.0)
+    push_f32_le(mut out, 1.0)
+    push_f32_le(mut out, 0.55)
+    push_f32_le(mut out, 4.0)
+    out.push_u32_le(0)
+    out.push_u32_le(2)
+    out.push_u32_le(0)
+    out.push_u32_le(1)
+    out.push_u32_le(2)
+    out.push_u32_le(0)
+
+    // Piece 2: X in [0, 2], Z in [-1, 1], subcourse 0, wood 2, kind 1 (浅瀬リーフ台座扱い)
+    out.push_u32_le(0)
+    out.push_u32_le(0)
+    out.push_u32_le(2)
+    out.push_u32_le(1)
+    push_f32_le(mut out, 1.0)
+    push_f32_le(mut out, 0.0)
+    push_f32_le(mut out, 0.0)
+    push_f32_le(mut out, -1.0)
+    push_f32_le(mut out, 2.0)
+    push_f32_le(mut out, 1.0)
+    push_f32_le(mut out, 0.55)
+    push_f32_le(mut out, 4.0)
+    out.push_u32_le(6)
+    out.push_u32_le(2)
+    out.push_u32_le(1)
+    out.push_u32_le(1)
+    out.push_u32_le(1)
+    out.push_u32_le(0)
+
+    // Piece 3: インセット内 X in [3.2, 4.8], Z in [2.2, 3.8], subcourse 1, wood 4, kind 2
+    out.push_u32_le(1)
+    out.push_u32_le(1)
+    out.push_u32_le(4)
+    out.push_u32_le(2)
+    push_f32_le(mut out, 4.0)
+    push_f32_le(mut out, 3.0)
+    push_f32_le(mut out, 3.2)
+    push_f32_le(mut out, 2.2)
+    push_f32_le(mut out, 4.8)
+    push_f32_le(mut out, 3.8)
+    push_f32_le(mut out, 0.65)
+    push_f32_le(mut out, 2.56)
+    out.push_u32_le(12)
+    out.push_u32_le(2)
+    out.push_u32_le(2)
+    out.push_u32_le(1)
+    out.push_u32_le(0)
+    out.push_u32_le(0)
+
+    // --- 2. Piece Verts (10 verts) ---
+    // v0..v5: (-2,-1), (0,-1), (0,1), (-2,1), (2,-1), (2,1)
+    // v6..v9: (3.2,2.2), (4.8,2.2), (4.8,3.8), (3.2,3.8)
+    let vx: [f32; 10] = [-2.0, 0.0, 0.0, -2.0, 2.0, 2.0, 3.2, 4.8, 4.8, 3.2]
+    let vz: [f32; 10] = [-1.0, -1.0, 1.0, 1.0, -1.0, 1.0, 2.2, 2.2, 3.8, 3.8]
+    let vh: [f32; 10] = [0.2, 0.7, 0.6, 0.15, 0.4, 0.5, 0.3, 0.8, 0.5, 0.25]
+    for i in 0..10 { push_f32_le(mut out, vx[i]) }
+    for i in 0..10 { push_f32_le(mut out, vz[i]) }
+    for i in 0..10 { push_f32_le(mut out, vh[i]) }
+
+    // --- 3. Piece Tri Indices (18 u32) ---
+    let tris: [u32; 18] = [
+        0, 3, 2, 0, 2, 1,
+        1, 2, 5, 1, 5, 4,
+        6, 9, 8, 6, 8, 7,
+    ]
+    for i in 0..18 { out.push_u32_le(tris[i]) }
+
+    // --- 4. Piece Rings ---
+    let r_start: [u32; 3] = [0, 4, 8]
+    let r_len: [u32; 3] = [4, 4, 4]
+    let r_verts: [u32; 12] = [0, 1, 2, 3, 1, 4, 5, 2, 6, 7, 8, 9]
+    for i in 0..3 { out.push_u32_le(r_start[i]) }
+    for i in 0..3 { out.push_u32_le(r_len[i]) }
+    for i in 0..12 { out.push_u32_le(r_verts[i]) }
+
+    // --- 5. Outer Guide Land (X in [-5, -3], Z in [-3, -1.5]) ---
+    let bg_x: [f32; 4] = [-5.0, -3.0, -3.0, -5.0]
+    let bg_z: [f32; 4] = [-3.0, -3.0, -1.5, -1.5]
+    let bg_t: [u32; 6] = [0, 3, 2, 0, 2, 1]
+    for i in 0..4 { push_f32_le(mut out, bg_x[i]) }
+    for i in 0..4 { push_f32_le(mut out, bg_z[i]) }
+    for i in 0..6 { out.push_u32_le(bg_t[i]) }
+    out.push_u32_le(0)
+    out.push_u32_le(4)
+    for i in 0..4 { out.push_u32_le(i.to_u32()) }
+
+    // --- 6. Brass Insets (1 inset with mainland marker pin at (0.8, 0.2)) ---
+    push_f32_le(mut out, 3.0)
+    push_f32_le(mut out, 2.0)
+    push_f32_le(mut out, 5.0)
+    push_f32_le(mut out, 4.0)
+    push_f32_le(mut out, 0.8)
+    push_f32_le(mut out, 0.2)
+
+    // --- 7. Heightmap R8 (256 * 256) ---
+    for y in 0..256 {
+        for x in 0..256 {
+            let v: u32 = ((x + y) / 2).to_u32() & 255
+            out.push(v.to_u8())
+        }
+    }
+    out
+}
+
+// 15. WBD1 動的ボード総合テスト: 不正入力拒否・ロード・外周ガイド陸地＆インセット・動的ピック＆スナップ・アンカー204・日本復帰
+test "wbd1 dynamic board load picking snap anchors-204 rendering and japan reset work" {
+    provide { app21.host.Gl.Recorder, app21.host.AudioHost.Recorder, app21.host.UiHost.Recorder } {
+        let st = app21.app.app_new(2031, 0)
+        for s in 0..app21.renderer.BAKE_STEPS.to_u64() {
+            assert app21.app.bake_step(mut st, s.to_u32()) == 1
+        }
+        assert app21.app.active_board_num(st) == 0
+        assert app21.app.active_piece_count(st) == 47
+
+        let wbd = build_mini_wbd1_bytes()
+
+        // 15a. 不正バイナリ（マジック破損・サイズ不足）は 0 を返し日本ボードを完全維持
+        let bad_magic = wbd.clone()
+        bad_magic[0] = 0
+        assert app21.app.load_wbd1_board(mut st, bad_magic) == 0
+        assert app21.app.active_board_num(st) == 0
+        assert app21.app.active_piece_count(st) == 47
+
+        let truncated = wbd.slice(0, 64)
+        assert app21.app.load_wbd1_board(mut st, truncated) == 0
+        assert app21.app.active_board_num(st) == 0
+
+        // 15b. 正常ミニ WBD1 をロード → GPU メッシュ再構築・SDF＆ハイトマップ再ベイク検証
+        app21.host.GlProbe.reset()
+        assert app21.app.load_wbd1_board(mut st, wbd) == 1
+        assert app21.app.active_board_num(st) == 2
+        assert app21.app.active_piece_count(st) == 3
+        assert st.board_box != 0
+        assert st.puzzle.num_pieces == 3
+        assert st.puzzle.target_total == 3
+        assert app21.puzzle.check_invariant(st.puzzle)
+
+        let g_load = app21.host.GlProbe.snapshot()
+        // 旧 m_board + m_pieces + 一時 SDF FBO 2 枚 + 一時 m_land の解放確認
+        assert g_load.free_calls >= 5
+        // m_board + m_pieces + m_land の再生成
+        assert g_load.mesh_calls == 3
+        // 256x256 ハイトマップアップロード確認
+        assert g_load.image_calls == 1
+        // coast_sdf + t_relief のミップ再生成
+        assert g_load.bake_mips_calls == 2
+
+        // 15c. 動的ボードの 3D メッシュ表向き法線＆外周ガイド彫刻大陸頂点・真鍮マーカーピン生成検証
+        let dyn_board = app21.scene_meshes.build_board_mesh_for_board(st.board_box)
+        let dyn_pieces = app21.scene_meshes.build_all_pieces_mesh_for_board(st.board_box)
+        let dyn_mask = app21.scene_meshes.build_land_mask_mesh_for_board(st.board_box)
+        assert_mesh_front_facing(dyn_board)
+        assert_mesh_front_facing(dyn_pieces.mesh)
+        assert dyn_mask.verts.len() / app21.math_geo.VERTEX_FLOATS == 14
+        assert dyn_pieces.ranges.count[0] > 0 && dyn_pieces.ranges.count[1] > 0 && dyn_pieces.ranges.count[2] > 0
+        assert dyn_pieces.ranges.count[3] == 0
+
+        let guide_verts: u32 = 0
+        let pin_verts: u32 = 0
+        let vf = app21.math_geo.VERTEX_FLOATS
+        let bvcnt = dyn_board.verts.len() / vf
+        for vi in 0..bvcnt {
+            let o = vi * vf
+            let py = dyn_board.verts[o + 1]
+            let mat_id = dyn_board.verts[o + 13]
+            if approx(mat_id, app21.math_geo.MAT_GUIDE_LAND, 0.05) {
+                guide_verts += 1
+            }
+            if approx(mat_id, app21.math_geo.MAT_BRASS, 0.05) && py > app21.scene_meshes.PIECE_TOP_Y {
+                pin_verts += 1
+            }
+        }
+        assert guide_verts >= 16
+        assert pin_verts >= 12
+
+        // 15d. サブコース動的マスク計算（course 0 => 2 ピース, course 1 => 1 ピース, course 7 => 図鑑 3 ピース）
+        app21.app.start_course(mut st, 0, 11)
+        assert st.puzzle.target_total == 2 && app21.puzzle.check_invariant(st.puzzle)
+        app21.app.start_course(mut st, 1, 12)
+        assert st.puzzle.target_total == 1 && app21.puzzle.check_invariant(st.puzzle)
+        app21.app.start_course(mut st, app21.map_types.COURSE_ATLAS, 13)
+        assert st.puzzle.placed_count == 3 && st.puzzle.target_total == 3
+        assert app21.puzzle.check_invariant(st.puzzle)
+
+        // 15e. 動的ボードの Ray-casting ピースピッキング検証（図鑑モードでピース 2 とインセット内ピース 3 を直接タップ）
+        app21.app.resize_view(mut st, 1280, 900)
+        app21.app.pan_to_pref(mut st, 2)
+        for _ in 0..120 {
+            app21.physics.step(mut st.physics, 0.01667)
+        }
+        let p2_scr = app21.math_geo.world_to_screen(
+            st.physics.cam,
+            app21.math_geo.v3(1.5, 0.0, 0.4),
+            st.physics.vw,
+            st.physics.vh,
+        )
+        let _ = app21.app.handle_pointer_ffi(mut st, 1, p2_scr.x / st.physics.vw, p2_scr.y / st.physics.vh, 0)
+        let r_p2 = app21.app.handle_pointer_ffi(mut st, 2, p2_scr.x / st.physics.vw, p2_scr.y / st.physics.vh, 0)
+        assert r_p2.0 == 2
+        assert st.last_event_kind == app21.app.STATE_EVENT_CARD_TAPPED
+
+        // 15f. 動的ボードで全 3 ピースコースを開始し、アンカー 204 出力＆スナップ嵌合クリア＆両スタイル描画検証
+        app21.app.start_course(mut st, app21.map_types.COURSE_ALL, 14)
+        assert st.puzzle.target_total == 3
+        let out_204 = Vec.filled<f32>(204, 0.0)
+        assert app21.app.read_pref_anchors_into(st, mut out_204.items.slice_mut(0, 204)) == 204
+        for z_i in 9..192 {
+            assert approx(out_204[z_i], 0.0, 1.0e-6)
+        }
+        assert approx(out_204[201], 1.0, 1.0e-5)
+
+        // 両スタイル描画通過（無垢寄木 0 / 地形レリーフ 1）
+        app21.app.set_board_style(mut st, app21.renderer.STYLE_MARQUETRY_CHART)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        app21.app.set_board_style(mut st, app21.renderer.STYLE_RELIEF_TERRAIN)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+
+        // 全 3 ピースをスナップ嵌合してクリア
+        for s in 0..3 {
+            let code_i = st.puzzle.tray_slots[s]
+            assert code_i >= 1 && code_i <= 3
+            let code = code_i.to_u32()
+            let pref = app21.map_types.pref_summary(st.table, code)
+            app21.physics.pan_to_target(mut st.physics, pref.center_x, pref.center_z)
+            for _ in 0..120 {
+                app21.physics.step(mut st.physics, 0.01667)
+            }
+            let sx = app21.physics.tray_slot_center_norm_x(s.to_u32())
+            let sy = app21.physics.TRAY_CENTER_Y_NORM
+            let dst = app21.math_geo.world_to_screen(
+                st.physics.cam,
+                app21.math_geo.v3(pref.center_x, 0.0, pref.center_z),
+                st.physics.vw,
+                st.physics.vh,
+            )
+            let _ = app21.app.handle_pointer_ffi(mut st, 1, sx, sy, 0)
+            let _ = app21.app.handle_pointer_ffi(mut st, 0, dst.x / st.physics.vw, dst.y / st.physics.vh, 0)
+            let r_drop = app21.app.handle_pointer_ffi(mut st, 2, dst.x / st.physics.vw, dst.y / st.physics.vh, 0)
+            assert r_drop.0 == code.to_i32()
+        }
+        assert app21.puzzle.is_completed(st.puzzle)
+        assert st.last_event_kind == app21.app.STATE_EVENT_COURSE_CLEARED
+        assert app21.app.read_pref_anchors_into(st, mut out_204.items.slice_mut(0, 204)) == 204
+        assert approx(out_204[0 * 3 + 2], 2.0, 1.0e-5)
+        assert approx(out_204[1 * 3 + 2], 2.0, 1.0e-5)
+        assert approx(out_204[2 * 3 + 2], 2.0, 1.0e-5)
+        assert approx(out_204[201], 0.0, 1.0e-5)
+
+        // 15g. reset_japan_board で日本 47 都道府県へ完全復帰（2 回目はスキップ即返却）
+        app21.host.GlProbe.reset()
+        assert app21.app.reset_japan_board(mut st) == 1
+        assert app21.app.active_board_num(st) == 0
+        assert app21.app.active_piece_count(st) == 47
+        assert st.board_box == 0
+        assert st.puzzle.num_pieces == 47
+        assert app21.puzzle.check_invariant(st.puzzle)
+        let g_reset = app21.host.GlProbe.snapshot()
+        assert g_reset.mesh_calls == 3
+
+        app21.host.GlProbe.reset()
+        assert app21.app.reset_japan_board(mut st) == 1
+        assert app21.host.GlProbe.snapshot().mesh_calls == 0
+    }
+}
+
+// Phase 5 ミニ WBD1: 2 段 piece_kind == 1（下段台座 rh=0.0 ＋ 内部の上段島 rh=0.85）＋ 真鍮拡大枠＆ピン矢印
+priv fn build_phase5_reef_and_arrow_wbd1_bytes() -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(4096)
+
+    // --- Header (24 words = 96 bytes) ---
+    out.push_u32_le(app21.board_store.WBD1_MAGIC)
+    out.push_u32_le(1)      // board_num = 1 (asia)
+    out.push_u32_le(1)      // num_pieces = 1
+    out.push_u32_le(1)      // num_subcourses = 1
+    out.push_u32_le(8)      // num_verts = 8 (下段台座 4 頂点 + 上段小島 4 頂点・非共有)
+    out.push_u32_le(12)     // num_tri_indices = 12 (下段 2 tris + 上段 2 tris)
+    out.push_u32_le(2)      // num_rings = 2 (ring 0 = 台座, ring 1 = 上段小島)
+    out.push_u32_le(8)      // num_ring_verts = 8
+    out.push_u32_le(0)      // num_bg_verts = 0
+    out.push_u32_le(0)      // num_bg_tri_indices = 0
+    out.push_u32_le(0)      // num_bg_rings = 0
+    out.push_u32_le(0)      // num_bg_ring_verts = 0
+    out.push_u32_le(1)      // num_insets = 1 (ピン付きリーダーライン＆三角矢じり検証)
+    out.push_u32_le(0)      // heightmap_size = 0
+    push_f32_le(mut out, -5.0)   // board_min_x
+    push_f32_le(mut out, -5.0)   // board_min_z
+    push_f32_le(mut out, 5.0)    // board_max_x
+    push_f32_le(mut out, 5.0)    // board_max_z
+    push_f32_le(mut out, -7.0)   // sdf_min_x
+    push_f32_le(mut out, -7.0)   // sdf_min_z
+    push_f32_le(mut out, 14.0)   // sdf_span
+    push_f32_le(mut out, -3.5)   // compass_x
+    push_f32_le(mut out, 3.5)    // compass_z
+    out.push_u32_le(0)      // flags
+
+    // --- 1. Pieces Table (1 * 18 words) ---
+    // Piece 1: piece_kind = 1 (PIECE_KIND_REEF_ISLAND), X in [-0.6, 0.6], Z in [-1.0, 1.0]
+    out.push_u32_le(0)      // region_id
+    out.push_u32_le(0)      // subcourse_id
+    out.push_u32_le(1)      // wood_id
+    out.push_u32_le(app21.map_types.PIECE_KIND_REEF_ISLAND)
+    push_f32_le(mut out, 0.0)    // center_x
+    push_f32_le(mut out, 0.0)    // center_z
+    push_f32_le(mut out, -0.6)   // min_x
+    push_f32_le(mut out, -1.0)   // min_z
+    push_f32_le(mut out, 0.6)    // max_x
+    push_f32_le(mut out, 1.0)    // max_z
+    push_f32_le(mut out, 0.65)   // tray_scale
+    push_f32_le(mut out, 2.4)    // area
+    out.push_u32_le(0)      // tri_start
+    out.push_u32_le(4)      // tri_count (下段 2 + 上段 2)
+    out.push_u32_le(0)      // ring_first
+    out.push_u32_le(2)      // ring_count (下段 1 + 上段 1)
+    out.push_u32_le(0)      // adj_lo
+    out.push_u32_le(0)      // adj_hi
+
+    // --- 2. Piece Verts (8 verts: 0..3 = 下段ラグーン台座 rh=0.0, 4..7 = 上段環礁島 rh=0.85) ---
+    let vx: [f32; 8] = [-0.6, 0.6, 0.6, -0.6, -0.15, 0.15, 0.15, -0.15]
+    let vz: [f32; 8] = [-1.0, -1.0, 1.0, 1.0, -0.35, -0.35, 0.35, 0.35]
+    let vh: [f32; 8] = [0.0, 0.0, 0.0, 0.0, 0.85, 0.85, 0.85, 0.85]
+    for i in 0..8 { push_f32_le(mut out, vx[i]) }
+    for i in 0..8 { push_f32_le(mut out, vz[i]) }
+    for i in 0..8 { push_f32_le(mut out, vh[i]) }
+
+    // --- 3. Piece Tri Indices (12 u32) ---
+    let tris: [u32; 12] = [
+        0, 3, 2, 0, 2, 1,
+        4, 7, 6, 4, 6, 5,
+    ]
+    for i in 0..12 { out.push_u32_le(tris[i]) }
+
+    // --- 4. Piece Rings ---
+    let r_start: [u32; 2] = [0, 4]
+    let r_len: [u32; 2] = [4, 4]
+    let r_verts: [u32; 8] = [0, 1, 2, 3, 4, 5, 6, 7]
+    for i in 0..2 { out.push_u32_le(r_start[i]) }
+    for i in 0..2 { out.push_u32_le(r_len[i]) }
+    for i in 0..8 { out.push_u32_le(r_verts[i]) }
+
+    // --- 6. Brass Insets (1 inset box [2.2, 1.8]..[3.8, 3.4] -> pin at (0.2, 0.1)) ---
+    push_f32_le(mut out, 2.2)
+    push_f32_le(mut out, 1.8)
+    push_f32_le(mut out, 3.8)
+    push_f32_le(mut out, 3.4)
+    push_f32_le(mut out, 0.2)
+    push_f32_le(mut out, 0.1)
+
+    out
+}
+
+// 16. Phase 5: 2 段 piece_kind == 1 ピック保護・2 段メッシュ・キャビティ除外・真鍮破線矢印リーダーライン検証
+test "phase5 two-tier reef piece picking mesh generation cavity filter and brass arrow leader work" {
+    let wbd = build_phase5_reef_and_arrow_wbd1_bytes()
+    let parsed = app21.board_store.parse_wbd1(wbd)
+    assert parsed.is_some()
+    let .Some(board) = parsed else { return }
+    let box_id = app21.board_store.store_board(move board)
+    assert box_id != 0
+
+    // 16a. 入れ子になった上段島リング内部 (0.0, 0.0) でも、外側の台座上 (0.4, 0.7) でもピック判定が true になること
+    assert app21.board_store.point_in_piece(box_id, 1, 0.0, 0.0)
+    assert app21.board_store.point_in_piece(box_id, 1, 0.10, -0.20)
+    assert app21.board_store.point_in_piece(box_id, 1, 0.40, 0.70)
+    assert app21.board_store.point_in_piece(box_id, 1, -0.45, -0.80)
+    // 台座外は必ず false
+    assert !app21.board_store.point_in_piece(box_id, 1, 0.90, 0.0)
+    assert !app21.board_store.point_in_piece(box_id, 1, 0.0, 1.25)
+
+    // 16b. 2 段ピースメッシュ生成: 有限頂点・有効インデックス・全三角形表向き・下段ラグーン＆上段木目の両方を含むこと
+    let vf = app21.math_geo.VERTEX_FLOATS
+    let pdata = app21.scene_meshes.build_all_pieces_mesh_for_board(box_id)
+    let pvcnt = (pdata.mesh.verts.len() / vf).to_u32()
+    assert pvcnt > 0 && pdata.mesh.indices.len() > 0 && pdata.mesh.indices.len() % 3 == 0
+    assert pdata.ranges.count[0] == pdata.mesh.indices.len().to_u32()
+    for ii in 0..pdata.mesh.indices.len() {
+        assert pdata.mesh.indices[ii] < pvcnt
+    }
+    let reef_top_verts: u32 = 0
+    let reef_side_verts: u32 = 0
+    let wood_top_verts: u32 = 0
+    let wood_bevel_verts: u32 = 0
+    let wood_side_verts: u32 = 0
+    for vi in 0..pvcnt.to_u64() {
+        let o = vi * vf
+        for k in 0..vf {
+            assert std.f32.is_finite(pdata.mesh.verts[o + k])
+        }
+        let py = pdata.mesh.verts[o + 1]
+        let mid = pdata.mesh.verts[o + 13]
+        if approx(mid, app21.math_geo.MAT_REEF_TOP, 0.05) {
+            reef_top_verts += 1
+            assert py <= app21.scene_meshes.REEF_SHELF_TOP_Y + 1.0e-4
+        } else if approx(mid, app21.math_geo.MAT_REEF_SIDE, 0.05) {
+            reef_side_verts += 1
+        } else if approx(mid, app21.math_geo.MAT_WOOD_PIECE, 0.05) {
+            wood_top_verts += 1
+            assert approx(py, app21.scene_meshes.PIECE_TOP_Y, 1.0e-4)
+        } else if approx(mid, app21.math_geo.MAT_WOOD_BEVEL, 0.05) {
+            wood_bevel_verts += 1
+        } else if approx(mid, app21.math_geo.MAT_WOOD_SIDE, 0.05) {
+            wood_side_verts += 1
+            assert py >= app21.scene_meshes.REEF_ISLAND_BOTTOM_Y - 1.0e-4
+        }
+    }
+    assert reef_top_verts >= 12
+    assert reef_side_verts >= 16
+    assert wood_top_verts == 4
+    assert wood_bevel_verts >= 16
+    assert wood_side_verts >= 16
+    assert_mesh_front_facing(pdata.mesh)
+
+    // 16c. JFA マスクは上段島三角形 (2 tris) を除外し、下段台座 (2 tris = 6 indices) のみを出力すること
+    let mask_mesh = app21.scene_meshes.build_land_mask_mesh_for_board(box_id)
+    assert mask_mesh.indices.len() == 6
+    assert_mesh_front_facing(mask_mesh)
+
+    // 16d. 盤面メッシュ: 有限頂点・有効インデックス・全三角形表向き・真鍮破線リーダーライン＆矢じり生成・キャビティ単段化
+    let board_mesh = app21.scene_meshes.build_board_mesh_for_board(box_id)
+    let bvcnt = (board_mesh.verts.len() / vf).to_u32()
+    assert bvcnt > 0 && board_mesh.indices.len() > 0 && board_mesh.indices.len() % 3 == 0
+    for ii in 0..board_mesh.indices.len() {
+        assert board_mesh.indices[ii] < bvcnt
+    }
+    let leader_high_brass_verts: u32 = 0
+    for vi in 0..bvcnt.to_u64() {
+        let o = vi * vf
+        for k in 0..vf {
+            assert std.f32.is_finite(board_mesh.verts[o + k])
+        }
+        let px = board_mesh.verts[o]
+        let py = board_mesh.verts[o + 1]
+        let mid = board_mesh.verts[o + 13]
+        // 枠 (x >= 2.2) とピン (x = 0.2) の中間海域 (0.35 < x < 2.05) に高さ 0.228 付近の真鍮破線＆矢じり頂点があること
+        if approx(mid, app21.math_geo.MAT_BRASS, 0.05) && px > 0.35 && px < 2.05 && py > 0.20 {
+            leader_high_brass_verts += 1
+        }
+    }
+    assert leader_high_brass_verts >= 60
+    assert_mesh_front_facing(board_mesh)
+
+    app21.board_store.drop_board(box_id)
+}

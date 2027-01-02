@@ -1,0 +1,313 @@
+namespace app21.map_types
+
+// 最大ピース数・日本 47 都道府県・8 地方・8 コース（地方別 6 + 全域 1 + 図鑑観察 1）・5 樹種定数
+pub const MAX_PIECES: u32 = 64
+pub const NUM_PREFS: u32 = 47
+pub const NUM_REGIONS: u32 = 8
+pub const NUM_COURSES: u32 = 8
+pub const NUM_WOOD_SPECIES: u32 = 5
+
+// 地方区分 ID (0..7)
+pub const REGION_HOKKAIDO: u32 = 0
+pub const REGION_TOHOKU: u32 = 1
+pub const REGION_KANTO: u32 = 2
+pub const REGION_CHUBU: u32 = 3
+pub const REGION_KINKI: u32 = 4
+pub const REGION_CHUGOKU: u32 = 5
+pub const REGION_SHIKOKU: u32 = 6
+pub const REGION_KYUSHU_OKINAWA: u32 = 7
+
+// コース ID (0..7) + カスタム苦手マスク (8)
+pub const COURSE_HOKKAIDO_TOHOKU: u32 = 0
+pub const COURSE_KANTO: u32 = 1
+pub const COURSE_CHUBU: u32 = 2
+pub const COURSE_KINKI: u32 = 3
+pub const COURSE_CHUGOKU_SHIKOKU: u32 = 4
+pub const COURSE_KYUSHU_OKINAWA: u32 = 5
+pub const COURSE_ALL_JAPAN: u32 = 6
+pub const COURSE_ENCYCLOPEDIA: u32 = 7
+pub const COURSE_CUSTOM_MASK: u32 = 8
+
+// 汎用別名（世界ボード・日本ボード共通）
+pub const COURSE_ALL: u32 = 6
+pub const COURSE_ATLAS: u32 = 7
+
+// ピース造形種別（0=通常陸地, 1=浅瀬リーフ台座つき島, 2=真鍮インセット拡大）
+pub const PIECE_KIND_LAND: u32 = 0
+pub const PIECE_KIND_REEF_ISLAND: u32 = 1
+pub const PIECE_KIND_INSET: u32 = 2
+
+// 大面積ピース判定閾値（木胴共鳴ピッチ切替等で使用）
+pub const LARGE_PREF_AREA_THRESHOLD: f32 = 0.85
+
+// 1 ピースの要約メタデータ（日本 47 県・世界 6 州ボード共通）
+@derive(Copy)
+pub struct PrefSummary {
+    pub code: u32
+    pub region_id: u32
+    pub course_id: u32
+    pub wood_id: u32
+    pub piece_kind: u32
+    pub center_x: f32
+    pub center_z: f32
+    pub min_x: f32
+    pub min_z: f32
+    pub max_x: f32
+    pub max_z: f32
+    pub tray_scale: f32
+    pub area: f32
+}
+
+// アクティブボード全体の軽量メタ情報（完全 Copy・ホットパスでゼロアロケーション参照）
+@derive(Copy)
+pub struct BoardMeta {
+    pub board_num: u32
+    pub num_pieces: u32
+    pub num_subcourses: u32
+    pub has_heightmap: bool
+    pub board_min_x: f32
+    pub board_min_z: f32
+    pub board_max_x: f32
+    pub board_max_z: f32
+    pub sdf_min_x: f32
+    pub sdf_min_z: f32
+    pub sdf_span: f32
+    pub compass_x: f32
+    pub compass_z: f32
+    pub focus_x: f32
+    pub focus_z: f32
+}
+
+// コースごとの有効パン境界＆初期フォーカス座標
+@derive(Copy)
+pub struct CourseBounds {
+    pub min_x: f32
+    pub max_x: f32
+    pub min_z: f32
+    pub max_z: f32
+    pub focus_x: f32
+    pub focus_z: f32
+}
+
+// 空のダミーピース要約（未使用スロット 47..64 埋め用）
+pub fn pref_summary_empty() -> PrefSummary {
+    PrefSummary {
+        code: 0,
+        region_id: 0,
+        course_id: 0,
+        wood_id: 0,
+        piece_kind: PIECE_KIND_LAND,
+        center_x: 0.0,
+        center_z: 0.0,
+        min_x: 0.0,
+        min_z: 0.0,
+        max_x: 0.0,
+        max_z: 0.0,
+        tray_scale: 1.0,
+        area: 0.0,
+    }
+}
+
+// 日本 47 都道府県ボードの既定メタ情報（既存定数と完全一致）
+pub fn japan_board_meta() -> BoardMeta {
+    BoardMeta {
+        board_num: 0,
+        num_pieces: NUM_PREFS,
+        num_subcourses: 6,
+        has_heightmap: false,
+        board_min_x: app21.map_data.BOARD_MIN_X,
+        board_min_z: app21.map_data.BOARD_MIN_Z,
+        board_max_x: app21.map_data.BOARD_MAX_X,
+        board_max_z: app21.map_data.BOARD_MAX_Z,
+        sdf_min_x: -11.5,
+        sdf_min_z: -10.5,
+        sdf_span: 21.0,
+        compass_x: 0.85,
+        compass_z: 4.70,
+        focus_x: -1.10,
+        focus_z: 3.10,
+    }
+}
+
+// JIS コード 1..=47 のコース ID（0..5）を返す（日本ボード互換ヘルパー）
+pub fn course_id_for_code(code: u32) -> u32 {
+    if code >= 1 && code <= NUM_PREFS {
+        return app21.map_data.pref_course_id(code - 1)
+    }
+    COURSE_KYUSHU_OKINAWA
+}
+
+priv fn pref_from_map_data(idx: u32) -> PrefSummary {
+    PrefSummary {
+        code: idx + 1,
+        region_id: app21.map_data.pref_region_id(idx),
+        course_id: app21.map_data.pref_course_id(idx),
+        wood_id: app21.map_data.pref_wood_id(idx),
+        piece_kind: PIECE_KIND_LAND,
+        center_x: app21.map_data.pref_center_x(idx),
+        center_z: app21.map_data.pref_center_z(idx),
+        min_x: app21.map_data.pref_min_x(idx),
+        min_z: app21.map_data.pref_min_z(idx),
+        max_x: app21.map_data.pref_max_x(idx),
+        max_z: app21.map_data.pref_max_z(idx),
+        tray_scale: app21.map_data.pref_tray_scale(idx),
+        area: app21.map_data.pref_area(idx),
+    }
+}
+
+// 日本 47 都道府県の実トポロジー・メタテーブル（MAX_PIECES = 64 固定長配列・未使用枠は空埋め）
+pub fn default_pref_table() -> [PrefSummary; 64] {
+    let out: [PrefSummary; 64] = [pref_summary_empty(); 64]
+    for i in 0..47 {
+        out[i] = pref_from_map_data(i.to_u32())
+    }
+    out
+}
+
+// ピースコード 1..=MAX_PIECES から PrefSummary を安全取得（範囲外は先頭要素にフォールバック）
+pub fn pref_summary(table: [PrefSummary; 64], code: u32) -> PrefSummary {
+    if code >= 1 && code <= MAX_PIECES {
+        let p = table[(code - 1).to_u64()]
+        if p.code == code {
+            return p
+        }
+    }
+    table[0]
+}
+
+// 大面積ピースかどうか（木胴共鳴サウンド切替用）
+pub fn is_large_pref(pref: PrefSummary) -> bool {
+    pref.area >= LARGE_PREF_AREA_THRESHOLD
+}
+
+// 任意ボードの全体有効パン境界（日本ボードでは従来の厳密値を維持）
+pub fn full_board_bounds_for_meta(meta: BoardMeta) -> CourseBounds {
+    if meta.board_num == 0 {
+        let b_min_x = std.f32.clamp(
+            app21.map_data.BOARD_MIN_X - 0.3,
+            app21.math_geo.WORLD_MIN_X,
+            app21.math_geo.WORLD_MAX_X,
+        )
+        let b_max_x = std.f32.clamp(
+            app21.map_data.BOARD_MAX_X + 0.3,
+            app21.math_geo.WORLD_MIN_X,
+            app21.math_geo.WORLD_MAX_X,
+        )
+        let b_min_z = std.f32.clamp(
+            app21.map_data.BOARD_MIN_Z - 0.3,
+            app21.math_geo.WORLD_MIN_Z,
+            app21.math_geo.WORLD_MAX_Z,
+        )
+        let b_max_z = std.f32.clamp(
+            app21.map_data.BOARD_MAX_Z + 0.8,
+            app21.math_geo.WORLD_MIN_Z,
+            app21.math_geo.WORLD_MAX_Z,
+        )
+        return CourseBounds {
+            min_x: b_min_x,
+            max_x: b_max_x,
+            min_z: b_min_z,
+            max_z: b_max_z,
+            focus_x: -1.10,
+            focus_z: 3.10,
+        }
+    }
+    let b_min_x = std.f32.clamp(meta.board_min_x - 0.3, -24.0, 24.0)
+    let b_max_x = std.f32.clamp(meta.board_max_x + 0.3, -24.0, 24.0)
+    let b_min_z = std.f32.clamp(meta.board_min_z - 0.3, -24.0, 24.0)
+    let b_max_z = std.f32.clamp(meta.board_max_z + 0.8, -24.0, 24.0)
+    let fx = std.f32.clamp(meta.focus_x, b_min_x, b_max_x)
+    let fz = std.f32.clamp(meta.focus_z, b_min_z, b_max_z)
+    CourseBounds {
+        min_x: b_min_x,
+        max_x: b_max_x,
+        min_z: b_min_z,
+        max_z: b_max_z,
+        focus_x: fx,
+        focus_z: fz,
+    }
+}
+
+// 日本全国盤面全体に対する有効パン境界（後方互換ヘルパー）
+pub fn full_board_bounds() -> CourseBounds {
+    full_board_bounds_for_meta(japan_board_meta())
+}
+
+// 任意ボードのビットマスクに対応する有効パン境界と初期フォーカス中心を計算する
+pub fn bounds_for_mask_with_meta(
+    table: [PrefSummary; 64],
+    meta: BoardMeta,
+    mask_lo: u32,
+    mask_hi: u32,
+) -> CourseBounds {
+    let full = full_board_bounds_for_meta(meta)
+    let n_pieces = if meta.num_pieces >= 1 && meta.num_pieces <= MAX_PIECES {
+        meta.num_pieces
+    } else {
+        NUM_PREFS
+    }
+    let min_x: f32 = 1.0e9
+    let max_x: f32 = -1.0e9
+    let min_z: f32 = 1.0e9
+    let max_z: f32 = -1.0e9
+    let sum_x: f32 = 0.0
+    let sum_z: f32 = 0.0
+    let cnt: u32 = 0
+
+    for i in 0..n_pieces.to_u64() {
+        let bit_on = if i < 32 {
+            ((mask_lo >> i.to_u32()) & 1) != 0
+        } else {
+            ((mask_hi >> (i - 32).to_u32()) & 1) != 0
+        }
+        if bit_on {
+            let p = table[i]
+            if p.min_x < min_x { min_x = p.min_x }
+            if p.max_x > max_x { max_x = p.max_x }
+            if p.min_z < min_z { min_z = p.min_z }
+            if p.max_z > max_z { max_z = p.max_z }
+            sum_x += p.center_x
+            sum_z += p.center_z
+            cnt += 1
+        }
+    }
+
+    if cnt == 0 || cnt == n_pieces {
+        return full
+    }
+
+    // 画面下部の手元トレイ帯（約 23%）で南端ピースが隠れないよう南側 (+Z) に広めのパン余裕を持たせる
+    let pad_x: f32 = 1.05
+    let pad_z_north: f32 = 0.90
+    let pad_z_south: f32 = 1.55
+
+    let clamp_min_x = if meta.board_num == 0 { app21.math_geo.WORLD_MIN_X } else { full.min_x }
+    let clamp_max_x = if meta.board_num == 0 { app21.math_geo.WORLD_MAX_X } else { full.max_x }
+    let clamp_min_z = if meta.board_num == 0 { app21.math_geo.WORLD_MIN_Z } else { full.min_z }
+    let clamp_max_z = if meta.board_num == 0 { app21.math_geo.WORLD_MAX_Z } else { full.max_z }
+
+    let b_min_x = std.f32.clamp(min_x - pad_x, clamp_min_x, clamp_max_x)
+    let b_max_x = std.f32.clamp(max_x + pad_x, clamp_min_x, clamp_max_x)
+    let b_min_z = std.f32.clamp(min_z - pad_z_north, clamp_min_z, clamp_max_z)
+    let b_max_z = std.f32.clamp(max_z + pad_z_south, clamp_min_z, clamp_max_z)
+    let fx = std.f32.clamp(sum_x / cnt.to_f32(), b_min_x, b_max_x)
+    let fz = std.f32.clamp(sum_z / cnt.to_f32() + 0.35, b_min_z, b_max_z)
+
+    CourseBounds {
+        min_x: b_min_x,
+        max_x: b_max_x,
+        min_z: b_min_z,
+        max_z: b_max_z,
+        focus_x: fx,
+        focus_z: fz,
+    }
+}
+
+// 日本ボード向け後方互換ヘルパー
+pub fn bounds_for_mask(
+    table: [PrefSummary; 64],
+    mask_lo: u32,
+    mask_hi: u32,
+) -> CourseBounds {
+    bounds_for_mask_with_meta(table, japan_board_meta(), mask_lo, mask_hi)
+}

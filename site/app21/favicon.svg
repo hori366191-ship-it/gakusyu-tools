@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sea-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1d415f"/>
+      <stop offset="55%" stop-color="#16324a"/>
+      <stop offset="100%" stop-color="#0f2336"/>
+    </linearGradient>
+    <linearGradient id="walnut-frame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#533723"/>
+      <stop offset="50%" stop-color="#3c2617"/>
+      <stop offset="100%" stop-color="#2a1a0f"/>
+    </linearGradient>
+    <linearGradient id="brass-trim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ebd093"/>
+      <stop offset="50%" stop-color="#c8a45d"/>
+      <stop offset="100%" stop-color="#8f6f33"/>
+    </linearGradient>
+    <linearGradient id="wood-north" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#dfb77e"/>
+      <stop offset="100%" stop-color="#b8844c"/>
+    </linearGradient>
+    <linearGradient id="wood-east" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#c7d0a8"/>
+      <stop offset="100%" stop-color="#8fa071"/>
+    </linearGradient>
+    <linearGradient id="wood-center" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e8c37c"/>
+      <stop offset="100%" stop-color="#c89246"/>
+    </linearGradient>
+    <linearGradient id="wood-west" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#de9b79"/>
+      <stop offset="100%" stop-color="#b86b4a"/>
+    </linearGradient>
+    <linearGradient id="wood-south" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e4ca9a"/>
+      <stop offset="100%" stop-color="#be955c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 透過なし全面背景（藍染め海面） -->
+  <rect x="0" y="0" width="512" height="512" fill="url(#sea-bg)"/>
+
+  <!-- ウォールナット木製外枠 -->
+  <rect x="20" y="20" width="472" height="472" rx="52" fill="url(#walnut-frame)"/>
+  <!-- 内側海面盤 -->
+  <rect x="46" y="46" width="420" height="420" rx="34" fill="url(#sea-bg)"/>
+  <!-- ブラッシュド真鍮内枠 -->
+  <rect x="46" y="46" width="420" height="420" rx="34" fill="none" stroke="url(#brass-trim)" stroke-width="6"/>
+
+  <!-- 四隅の真鍮マイナスネジ -->
+  <g stroke="#5b431c" stroke-width="2.5" stroke-linecap="round">
+    <circle cx="34" cy="34" r="7.5" fill="url(#brass-trim)" stroke="none"/>
+    <line x1="29.5" y1="31.5" x2="38.5" y2="36.5"/>
+    <circle cx="478" cy="34" r="7.5" fill="url(#brass-trim)" stroke="none"/>
+    <line x1="473.5" y1="36.5" x2="482.5" y2="31.5"/>
+    <circle cx="34" cy="478" r="7.5" fill="url(#brass-trim)" stroke="none"/>
+    <line x1="29.5" y1="480.5" x2="38.5" y2="475.5"/>
+    <circle cx="478" cy="478" r="7.5" fill="url(#brass-trim)" stroke="none"/>
+    <line x1="473.5" y1="475.5" x2="482.5" y2="480.5"/>
+  </g>
+
+  <!-- 海面の繊細な真鍮経緯線 -->
+  <g stroke="#c8a45d" stroke-opacity="0.18" stroke-width="1.5">
+    <line x1="160" y1="52" x2="160" y2="460"/>
+    <line x1="280" y1="52" x2="280" y2="460"/>
+    <line x1="400" y1="52" x2="400" y2="460"/>
+    <line x1="52" y1="164" x2="460" y2="164"/>
+    <line x1="52" y1="284" x2="460" y2="284"/>
+    <line x1="52" y1="404" x2="460" y2="404"/>
+  </g>
+
+  <!-- 沖縄インセット真鍮枠 -->
+  <rect x="70" y="378" width="96" height="66" rx="10" fill="#132b40" stroke="url(#brass-trim)" stroke-width="3" stroke-opacity="0.85"/>
+
+  <!-- 沿岸浅瀬コンター（1段明るい藍の縁取り） -->
+  <g fill="#234d70" fill-opacity="0.72">
+    <path d="M332 76 L396 86 L432 132 L386 168 L340 162 L322 128 Z"/>
+    <path d="M294 176 L354 186 L360 278 L314 334 L216 340 L144 334 L148 294 L244 268 L286 226 Z"/>
+    <path d="M180 352 L248 346 L252 384 L182 390 Z"/>
+    <path d="M98 318 L156 322 L152 396 L104 402 L86 356 Z"/>
+  </g>
+
+  <!-- 木製日本列島ピース群（下層の彫り込み影＋側面厚み） -->
+  <!-- 1. 北海道 -->
+  <g>
+    <path d="M342 92 L392 98 L422 132 L386 160 L346 154 L334 126 Z" transform="translate(0, 11)" fill="#0a1826" fill-opacity="0.58"/>
+    <path d="M342 92 L392 98 L422 132 L386 160 L346 154 L334 126 Z" transform="translate(0, 6)" fill="#77512d"/>
+    <path d="M342 92 L392 98 L422 132 L386 160 L346 154 L334 126 Z" fill="url(#wood-north)" stroke="#f5deb3" stroke-opacity="0.55" stroke-width="2.5" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 2. 東北・関東 -->
+  <g>
+    <path d="M312 178 L348 188 L350 264 L322 288 L294 274 L298 220 Z" transform="translate(0, 11)" fill="#0a1826" fill-opacity="0.58"/>
+    <path d="M312 178 L348 188 L350 264 L322 288 L294 274 L298 220 Z" transform="translate(0, 6)" fill="#586643"/>
+    <path d="M312 178 L348 188 L350 264 L322 288 L294 274 L298 220 Z" fill="url(#wood-east)" stroke="#ebf2d8" stroke-opacity="0.5" stroke-width="2.5" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 3. 中部・近畿の凹みキャビティ（ピースが浮き上がる前の嵌合枠） -->
+  <path d="M234 276 L292 266 L316 294 L296 328 L234 328 L224 298 Z" fill="#0d2031" stroke="#c8a45d" stroke-opacity="0.55" stroke-width="2.5" stroke-linejoin="round"/>
+
+  <!-- 4. 中国 -->
+  <g>
+    <path d="M154 298 L228 282 L236 326 L160 330 Z" transform="translate(0, 11)" fill="#0a1826" fill-opacity="0.58"/>
+    <path d="M154 298 L228 282 L236 326 L160 330 Z" transform="translate(0, 6)" fill="#7d432b"/>
+    <path d="M154 298 L228 282 L236 326 L160 330 Z" fill="url(#wood-west)" stroke="#f5cfb8" stroke-opacity="0.5" stroke-width="2.5" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 5. 四国 -->
+  <g>
+    <path d="M188 352 L240 346 L242 374 L190 380 Z" transform="translate(0, 10)" fill="#0a1826" fill-opacity="0.55"/>
+    <path d="M188 352 L240 346 L242 374 L190 380 Z" transform="translate(0, 5)" fill="#7d432b"/>
+    <path d="M188 352 L240 346 L242 374 L190 380 Z" fill="url(#wood-west)" stroke="#f5cfb8" stroke-opacity="0.5" stroke-width="2.2" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 6. 九州 -->
+  <g>
+    <path d="M108 326 L146 326 L144 374 L118 390 L98 358 Z" transform="translate(0, 11)" fill="#0a1826" fill-opacity="0.58"/>
+    <path d="M108 326 L146 326 L144 374 L118 390 L98 358 Z" transform="translate(0, 6)" fill="#826136"/>
+    <path d="M108 326 L146 326 L144 374 L118 390 L98 358 Z" fill="url(#wood-south)" stroke="#faf0d7" stroke-opacity="0.55" stroke-width="2.5" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 7. 沖縄（インセット内ピース） -->
+  <g>
+    <path d="M92 424 L118 408 L142 394 L148 404 L120 422 L98 432 Z" transform="translate(0, 6)" fill="#091521" fill-opacity="0.6"/>
+    <path d="M92 424 L118 408 L142 394 L148 404 L120 422 L98 432 Z" transform="translate(0, 3)" fill="#826136"/>
+    <path d="M92 424 L118 408 L142 394 L148 404 L120 422 L98 432 Z" fill="url(#wood-south)" stroke="#faf0d7" stroke-opacity="0.6" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 8. 浮き上がった立体パズルピース（中部・近畿：嵌め込み直前の躍動感） -->
+  <g>
+    <path d="M234 276 L292 266 L316 294 L296 328 L234 328 L224 298 Z" transform="translate(6, 12)" fill="#07121d" fill-opacity="0.62"/>
+    <path d="M234 276 L292 266 L316 294 L296 328 L234 328 L224 298 Z" transform="translate(-14, -14)" fill="#875c24"/>
+    <path d="M234 276 L292 266 L316 294 L296 328 L234 328 L224 298 Z" transform="translate(-14, -22)" fill="url(#wood-center)" stroke="#fff4d6" stroke-opacity="0.78" stroke-width="3" stroke-linejoin="round"/>
+    <!-- 繊細な木目ライン -->
+    <path d="M228 278 Q256 270 288 278 M224 294 Q256 286 292 292" fill="none" stroke="#99692d" stroke-opacity="0.32" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+</svg>

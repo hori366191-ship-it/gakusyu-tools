@@ -1,0 +1,2600 @@
+namespace app21.scene_meshes
+
+// 47 都道府県木製ピース・盤面（海面＋凹みキャビティ＋内陸県境リブ＋沖縄真鍮枠＋ウォールナット外枠）
+// および画面下部常駐 3 室ウォールナット＆真鍮手元トレイの 3D ジオメトリビルダー
+
+// 木製ピース・盤面各層の高さ定数（ワールド Y 単位）
+// 配置済みピースの底面を海面 OCEAN_Y (-0.022) に厳密密着させ、宙浮き隙間・二重段差を完全根絶する
+pub const PIECE_BOTTOM_Y: f32 = -0.022
+pub const PIECE_TOP_Y: f32 = 0.212
+// piece_kind == 1（浅瀬リーフ台座ピース）の 2 段立体高さ定数
+pub const REEF_SHELF_TOP_Y: f32 = 0.092
+pub const REEF_SHELF_BEVEL_Y: f32 = 0.076
+pub const REEF_ISLAND_BEVEL_Y: f32 = 0.196
+pub const REEF_ISLAND_BOTTOM_Y: f32 = 0.088
+// 45° 面取りベベル: 落差 0.023 (= 水平幅 PIECE_BEVEL_INSET - PIECE_SIDE_INSET = 0.0255)
+pub const PIECE_BEVEL_H: f32 = 0.023
+// 上面外周の内縮量（境界線から PIECE_SIDE_INSET + 面取り水平幅 0.0255 で画面上 3.5px 相当の見栄えある V 溝）
+pub const PIECE_BEVEL_INSET: f32 = 0.034
+// 側面の県境カーフ内縮量（隣県と合わせて約 2px の暗色レーザーカット V 字溝を形成）
+pub const PIECE_SIDE_INSET: f32 = 0.0085
+pub const PIECE_RELIEF_HEIGHT: f32 = 0.22
+
+pub const OCEAN_Y: f32 = -0.022
+pub const GUIDE_LAND_TOP_Y: f32 = -0.014
+pub const CAVITY_FLOOR_Y: f32 = -0.006
+// 内陸県境レーザー刻印デカール帯の高さ（床 +0.001 で Z ファイティングなし・PIECE_BOTTOM_Y より十分上）
+pub const CAVITY_RIM_Y: f32 = -0.005
+pub const CAVITY_RIB_Y: f32 = -0.005
+// 県境刻印デカール帯の全幅（境界線から自県側へ半幅 0.032 ずつ＝fwidth AA 連続ラインの余裕を確保）
+pub const CAVITY_RIB_W: f32 = 0.064
+// 海岸線エッジでのキャビティ内縮量（PIECE_SIDE_INSET + 0.0040 以上へ控え、配置済みピース下に 100% 隠す）
+pub const COAST_CAVITY_INSET: f32 = 0.0150
+
+// 手元 3 スロットトレイの底面・四隅マイナスネジ基準位置・半径（VS_BOARD の真円補正と厳密同期）
+pub const TRAY_FLOOR_Y: f32 = -0.018
+pub const TRAY_SCREW_CX: f32 = 0.476
+pub const TRAY_SCREW_CZ: f32 = 0.438
+pub const TRAY_SCREW_RX: f32 = 0.011
+pub const TRAY_SCREW_RZ: f32 = 0.036
+
+// 最大 64 ピースの単一 VBO 内レンジ情報（ゼロアロケーション gl_draw_range 用）
+@derive(Copy)
+pub struct PiecesMeshRanges {
+    pub first: [u32; 64]
+    pub count: [u32; 64]
+}
+
+// 盤面メッシュ＋レンジの返却構造体
+pub struct PiecesMeshData {
+    pub mesh: app21.math_geo.MeshBuilder
+    pub ranges: PiecesMeshRanges
+}
+
+// 汎用面取りボックス追加（ウォールナット外枠・真鍮枠・トレイ枠・仕切りバー用）
+pub fn append_box(
+    mut mb: app21.math_geo.MeshBuilder,
+    x0: f32,
+    y0: f32,
+    z0: f32,
+    x1: f32,
+    y1: f32,
+    z1: f32,
+    uv_scale: f32,
+    style: app21.math_geo.MaterialStyle,
+) {
+    let min_x = std.f32.min(x0, x1)
+    let max_x = std.f32.max(x0, x1)
+    let min_y = std.f32.min(y0, y1)
+    let max_y = std.f32.max(y0, y1)
+    let min_z = std.f32.min(z0, z1)
+    let max_z = std.f32.max(z0, z1)
+    let dx = max_x - min_x
+    let dy = max_y - min_y
+    let dz = max_z - min_z
+    if dx <= 1.0e-5 || dy <= 1.0e-5 || dz <= 1.0e-5 {
+        return
+    }
+    let us = uv_scale
+
+    // 上面 (+Y)
+    let t0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, max_y, min_z), app21.math_geo.v3(0.0, 1.0, 0.0), min_x * us, min_z * us, style)
+    let t1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, max_y, max_z), app21.math_geo.v3(0.0, 1.0, 0.0), min_x * us, max_z * us, style)
+    let t2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, max_y, max_z), app21.math_geo.v3(0.0, 1.0, 0.0), max_x * us, max_z * us, style)
+    let t3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, max_y, min_z), app21.math_geo.v3(0.0, 1.0, 0.0), max_x * us, min_z * us, style)
+    app21.math_geo.push_quad(mut mb, t0, t1, t2, t3)
+
+    // 前面 (+Z)
+    let f0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, max_y, max_z), app21.math_geo.v3(0.0, 0.0, 1.0), min_x * us, max_y * us, style)
+    let f1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, min_y, max_z), app21.math_geo.v3(0.0, 0.0, 1.0), min_x * us, min_y * us, style)
+    let f2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, min_y, max_z), app21.math_geo.v3(0.0, 0.0, 1.0), max_x * us, min_y * us, style)
+    let f3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, max_y, max_z), app21.math_geo.v3(0.0, 0.0, 1.0), max_x * us, max_y * us, style)
+    app21.math_geo.push_quad(mut mb, f0, f1, f2, f3)
+
+    // 背面 (-Z)
+    let b0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, max_y, min_z), app21.math_geo.v3(0.0, 0.0, -1.0), max_x * us, max_y * us, style)
+    let b1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, min_y, min_z), app21.math_geo.v3(0.0, 0.0, -1.0), max_x * us, min_y * us, style)
+    let b2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, min_y, min_z), app21.math_geo.v3(0.0, 0.0, -1.0), min_x * us, min_y * us, style)
+    let b3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, max_y, min_z), app21.math_geo.v3(0.0, 0.0, -1.0), min_x * us, max_y * us, style)
+    app21.math_geo.push_quad(mut mb, b0, b1, b2, b3)
+
+    // 右面 (+X)
+    let r0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, max_y, max_z), app21.math_geo.v3(1.0, 0.0, 0.0), max_z * us, max_y * us, style)
+    let r1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, min_y, max_z), app21.math_geo.v3(1.0, 0.0, 0.0), max_z * us, min_y * us, style)
+    let r2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, min_y, min_z), app21.math_geo.v3(1.0, 0.0, 0.0), min_z * us, min_y * us, style)
+    let r3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, max_y, min_z), app21.math_geo.v3(1.0, 0.0, 0.0), min_z * us, max_y * us, style)
+    app21.math_geo.push_quad(mut mb, r0, r1, r2, r3)
+
+    // 左面 (-X)
+    let l0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, max_y, min_z), app21.math_geo.v3(-1.0, 0.0, 0.0), min_z * us, max_y * us, style)
+    let l1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, min_y, min_z), app21.math_geo.v3(-1.0, 0.0, 0.0), min_z * us, min_y * us, style)
+    let l2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, min_y, max_z), app21.math_geo.v3(-1.0, 0.0, 0.0), max_z * us, min_y * us, style)
+    let l3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, max_y, max_z), app21.math_geo.v3(-1.0, 0.0, 0.0), max_z * us, max_y * us, style)
+    app21.math_geo.push_quad(mut mb, l0, l1, l2, l3)
+}
+
+// 45° 面取りトップ付きボックス（木枠・トレイ縁・真鍮フレームの高級感演出用）
+priv fn append_beveled_box(
+    mut mb: app21.math_geo.MeshBuilder,
+    x0: f32,
+    y0: f32,
+    z0: f32,
+    x1: f32,
+    y1: f32,
+    z1: f32,
+    bevel: f32,
+    uv_scale: f32,
+    style: app21.math_geo.MaterialStyle,
+) {
+    let min_x = std.f32.min(x0, x1)
+    let max_x = std.f32.max(x0, x1)
+    let min_y = std.f32.min(y0, y1)
+    let max_y = std.f32.max(y0, y1)
+    let min_z = std.f32.min(z0, z1)
+    let max_z = std.f32.max(z0, z1)
+    let bx = std.f32.min(bevel, (max_x - min_x) * 0.25)
+    let bz = std.f32.min(bevel, (max_z - min_z) * 0.25)
+    let by = std.f32.min(bevel, (max_y - min_y) * 0.35)
+    if bx <= 1.0e-4 || bz <= 1.0e-4 || by <= 1.0e-4 {
+        append_box(mut mb, min_x, min_y, min_z, max_x, max_y, max_z, uv_scale, style)
+        return
+    }
+    let mid_y = max_y - by
+    let ix0 = min_x + bx
+    let ix1 = max_x - bx
+    let iz0 = min_z + bz
+    let iz1 = max_z - bz
+    let us = uv_scale
+
+    // 下段本体
+    append_box(mut mb, min_x, min_y, min_z, max_x, mid_y, max_z, uv_scale, style)
+
+    // 上面フラット部
+    let t0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix0, max_y, iz0), app21.math_geo.v3(0.0, 1.0, 0.0), ix0 * us, iz0 * us, style)
+    let t1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix0, max_y, iz1), app21.math_geo.v3(0.0, 1.0, 0.0), ix0 * us, iz1 * us, style)
+    let t2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix1, max_y, iz1), app21.math_geo.v3(0.0, 1.0, 0.0), ix1 * us, iz1 * us, style)
+    let t3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix1, max_y, iz0), app21.math_geo.v3(0.0, 1.0, 0.0), ix1 * us, iz0 * us, style)
+    app21.math_geo.push_quad(mut mb, t0, t1, t2, t3)
+
+    // 4 辺の 45° 面取り斜面
+    let nf = app21.math_geo.norm_safe(app21.math_geo.v3(0.0, 1.0, 1.0), app21.math_geo.v3(0.0, 1.0, 0.0))
+    let sf0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix0, max_y, iz1), nf, ix0 * us, iz1 * us, style)
+    let sf1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, mid_y, max_z), nf, min_x * us, max_z * us, style)
+    let sf2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, mid_y, max_z), nf, max_x * us, max_z * us, style)
+    let sf3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix1, max_y, iz1), nf, ix1 * us, iz1 * us, style)
+    app21.math_geo.push_quad(mut mb, sf0, sf1, sf2, sf3)
+
+    let nb = app21.math_geo.norm_safe(app21.math_geo.v3(0.0, 1.0, -1.0), app21.math_geo.v3(0.0, 1.0, 0.0))
+    let sb0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix1, max_y, iz0), nb, ix1 * us, iz0 * us, style)
+    let sb1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, mid_y, min_z), nb, max_x * us, min_z * us, style)
+    let sb2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, mid_y, min_z), nb, min_x * us, min_z * us, style)
+    let sb3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix0, max_y, iz0), nb, ix0 * us, iz0 * us, style)
+    app21.math_geo.push_quad(mut mb, sb0, sb1, sb2, sb3)
+
+    let nr = app21.math_geo.norm_safe(app21.math_geo.v3(1.0, 1.0, 0.0), app21.math_geo.v3(0.0, 1.0, 0.0))
+    let sr0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix1, max_y, iz1), nr, iz1 * us, ix1 * us, style)
+    let sr1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, mid_y, max_z), nr, max_z * us, max_x * us, style)
+    let sr2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(max_x, mid_y, min_z), nr, min_z * us, max_x * us, style)
+    let sr3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix1, max_y, iz0), nr, iz0 * us, ix1 * us, style)
+    app21.math_geo.push_quad(mut mb, sr0, sr1, sr2, sr3)
+
+    let nl = app21.math_geo.norm_safe(app21.math_geo.v3(-1.0, 1.0, 0.0), app21.math_geo.v3(0.0, 1.0, 0.0))
+    let sl0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix0, max_y, iz0), nl, iz0 * us, ix0 * us, style)
+    let sl1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, mid_y, min_z), nl, min_z * us, min_x * us, style)
+    let sl2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(min_x, mid_y, max_z), nl, max_z * us, min_x * us, style)
+    let sl3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix0, max_y, iz1), nl, iz1 * us, ix0 * us, style)
+    app21.math_geo.push_quad(mut mb, sl0, sl1, sl2, sl3)
+}
+
+// 真鍮マイナスネジ頭（座ぐりリング＋20 分割ドーム頭＋中央マイナス溝・候補 D 正本意匠）
+priv fn append_brass_screw_ex(
+    mut mb: app21.math_geo.MeshBuilder,
+    cx: f32,
+    base_y: f32,
+    cz: f32,
+    radius_x: f32,
+    radius_z: f32,
+    height: f32,
+    slot_angle: f32,
+    segs: u32,
+    head_mat_id: f32,
+    slot_mat_id: f32,
+    countersink: bool,
+) {
+    let brass_top = app21.math_geo.style_new(0.88, 0.72, 0.38, 0.20, 0.96, head_mat_id)
+    let brass_mid = app21.math_geo.style_new(0.84, 0.68, 0.35, 0.22, 0.96, head_mat_id)
+    let brass_slot = app21.math_geo.style_new(0.16, 0.10, 0.045, 0.64, 0.55, slot_mat_id)
+    let brass_sink = app21.math_geo.style_new(0.24, 0.16, 0.08, 0.58, 0.65, slot_mat_id)
+
+    let n_segs = if segs < 8 { 8 } else { segs }
+    let top_y = base_y + height
+    let mid_y = base_y + height * 0.72
+    let apex_y = top_y + height * 0.36
+    let center_v = app21.math_geo.push_vertex(
+        mut mb,
+        app21.math_geo.v3(cx, apex_y, cz),
+        app21.math_geo.v3(0.0, 1.0, 0.0),
+        0.5,
+        0.5,
+        brass_top,
+    )
+    let ring_inner = Vec.with_capacity<u32>(n_segs.to_u64())
+    let ring_outer = Vec.with_capacity<u32>(n_segs.to_u64())
+    let ring_bot = Vec.with_capacity<u32>(n_segs.to_u64())
+    let ring_sink_in = Vec.with_capacity<u32>(n_segs.to_u64())
+    let ring_sink_out = Vec.with_capacity<u32>(n_segs.to_u64())
+    for i in 0..n_segs.to_u64() {
+        let ang = (i.to_f32() / n_segs.to_f32()) * std.f32.TAU
+        let ca = std.f32.cos(ang)
+        let sa = std.f32.sin(ang)
+        let ix = cx + ca * radius_x * 0.62
+        let iz = cz + sa * radius_z * 0.62
+        let px = cx + ca * radius_x
+        let pz = cz + sa * radius_z
+        let ni = app21.math_geo.norm_safe(app21.math_geo.v3(ca * 0.24, 1.0, sa * 0.24), app21.math_geo.v3(0.0, 1.0, 0.0))
+        let nt = app21.math_geo.norm_safe(app21.math_geo.v3(ca * 0.52, 0.85, sa * 0.52), app21.math_geo.v3(0.0, 1.0, 0.0))
+        let ns = app21.math_geo.norm_safe(app21.math_geo.v3(ca, 0.22, sa), app21.math_geo.v3(1.0, 0.0, 0.0))
+        ring_inner.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix, top_y + height * 0.14, iz), ni, 0.5 + ca * 0.31, 0.5 + sa * 0.31, brass_top))
+        ring_outer.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(px, mid_y, pz), nt, 0.5 + ca * 0.5, 0.5 + sa * 0.5, brass_mid))
+        ring_bot.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(px, base_y, pz), ns, 0.5 + ca * 0.5, 0.0, brass_mid))
+        if countersink {
+            let sx0 = cx + ca * radius_x * 0.98
+            let sz0 = cz + sa * radius_z * 0.98
+            let sx1 = cx + ca * radius_x * 1.18
+            let sz1 = cz + sa * radius_z * 1.18
+            let nsk = app21.math_geo.norm_safe(app21.math_geo.v3(-ca * 0.35, 1.0, -sa * 0.35), app21.math_geo.v3(0.0, 1.0, 0.0))
+            ring_sink_in.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(sx0, base_y + height * 0.04, sz0), nsk, 0.5, 0.5, brass_sink))
+            ring_sink_out.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(sx1, base_y + height * 0.12, sz1), nsk, 0.5, 0.5, brass_sink))
+        }
+    }
+    for i in 0..n_segs.to_u64() {
+        let j = (i + 1) % n_segs.to_u64()
+        app21.math_geo.push_tri(mut mb, center_v, ring_inner[j], ring_inner[i])
+        app21.math_geo.push_quad(mut mb, ring_inner[i], ring_inner[j], ring_outer[j], ring_outer[i])
+        app21.math_geo.push_quad(mut mb, ring_outer[i], ring_outer[j], ring_bot[j], ring_bot[i])
+        if countersink {
+            app21.math_geo.push_quad(mut mb, ring_sink_in[i], ring_sink_in[j], ring_sink_out[j], ring_sink_out[i])
+        }
+    }
+
+    // マイナス溝（ドーム頂点に沿った引き締まった暗真鍮スリット帯）
+    let c = std.f32.cos(slot_angle)
+    let s = std.f32.sin(slot_angle)
+    let lx = c * radius_x * 0.86
+    let lz = s * radius_z * 0.86
+    let wx = -s * radius_x * 0.13
+    let wz = c * radius_z * 0.13
+    let sy = apex_y + height * 0.06
+    let g0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(cx - lx - wx, sy, cz - lz - wz), app21.math_geo.v3(0.0, 1.0, 0.0), 0.0, 0.0, brass_slot)
+    let g1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(cx - lx + wx, sy, cz - lz + wz), app21.math_geo.v3(0.0, 1.0, 0.0), 0.0, 1.0, brass_slot)
+    let g2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(cx + lx + wx, sy, cz + lz + wz), app21.math_geo.v3(0.0, 1.0, 0.0), 1.0, 1.0, brass_slot)
+    let g3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(cx + lx - wx, sy, cz + lz - wz), app21.math_geo.v3(0.0, 1.0, 0.0), 1.0, 0.0, brass_slot)
+    app21.math_geo.push_quad(mut mb, g0, g1, g2, g3)
+}
+
+priv fn append_brass_screw(
+    mut mb: app21.math_geo.MeshBuilder,
+    cx: f32,
+    base_y: f32,
+    cz: f32,
+    radius_x: f32,
+    radius_z: f32,
+    height: f32,
+    slot_angle: f32,
+) {
+    append_brass_screw_ex(
+        mut mb,
+        cx,
+        base_y,
+        cz,
+        radius_x,
+        radius_z,
+        height,
+        slot_angle,
+        12,
+        app21.math_geo.MAT_BRASS,
+        app21.math_geo.MAT_BRASS,
+        false,
+    )
+}
+
+// 角丸長方形 2D 輪郭（4 隅を各 6 分割した 28 点・CW 順）と各点の外向き法線を算出する
+priv fn rounded_rect_ring_point(
+    idx: u32,
+    hx: f32,
+    hz: f32,
+    rx: f32,
+    rz: f32,
+) -> (f32, f32, f32, f32) {
+    let segs: u32 = 6
+    let per_corner: u32 = segs + 1
+    let corner = idx / per_corner
+    let k = idx % per_corner
+    let t = k.to_f32() / segs.to_f32()
+    let half_pi = std.f32.PI * 0.5
+    let ang = (corner.to_f32() + t) * half_pi
+    let ca = std.f32.cos(ang)
+    let sa = std.f32.sin(ang)
+    let crx = std.f32.min(rx, hx * 0.45)
+    let crz = std.f32.min(rz, hz * 0.45)
+    let cx = if corner == 0 || corner == 3 { hx - crx } else { -hx + crx }
+    let cz = if corner == 0 || corner == 1 { hz - crz } else { -hz + crz }
+    (cx + ca * crx, cz + sa * crz, ca, sa)
+}
+
+// 角丸ソリッド底板（手元トレイの深いダークウォールナット彫り込み底用）
+priv fn append_rounded_slab(
+    mut mb: app21.math_geo.MeshBuilder,
+    hx: f32,
+    hz: f32,
+    rx: f32,
+    rz: f32,
+    y_bot: f32,
+    y_top: f32,
+    uv_scale: f32,
+    style: app21.math_geo.MaterialStyle,
+) {
+    let n_pts: u32 = 28
+    let up = app21.math_geo.v3(0.0, 1.0, 0.0)
+    let center_v = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(0.0, y_top, 0.0), up, 0.0, 0.0, style)
+    let top_ring = Vec.with_capacity<u32>(n_pts.to_u64())
+    let wall_top = Vec.with_capacity<u32>(n_pts.to_u64())
+    let wall_bot = Vec.with_capacity<u32>(n_pts.to_u64())
+    for i in 0..n_pts.to_u64() {
+        let pt = rounded_rect_ring_point(i.to_u32(), hx, hz, rx, rz)
+        let px = pt.0
+        let pz = pt.1
+        let n_out = app21.math_geo.norm_safe(app21.math_geo.v3(pt.2, 0.0, pt.3), app21.math_geo.v3(1.0, 0.0, 0.0))
+        top_ring.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(px, y_top, pz), up, px * uv_scale, pz * uv_scale, style))
+        wall_top.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(px, y_top, pz), n_out, px * uv_scale, y_top * uv_scale, style))
+        wall_bot.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(px, y_bot, pz), n_out, px * uv_scale, y_bot * uv_scale, style))
+    }
+    for i in 0..n_pts.to_u64() {
+        let j = (i + 1) % n_pts.to_u64()
+        app21.math_geo.push_tri(mut mb, center_v, top_ring[j], top_ring[i])
+        app21.math_geo.push_quad(mut mb, wall_top[i], wall_top[j], wall_bot[j], wall_bot[i])
+    }
+}
+
+// 角丸フィレット＆45° 面取りリム付き中空額縁フレーム（トレイ外枠・真鍮内枠共用）
+priv fn append_rounded_frame(
+    mut mb: app21.math_geo.MeshBuilder,
+    ox: f32,
+    oz: f32,
+    orx: f32,
+    orz: f32,
+    ix: f32,
+    iz: f32,
+    irx: f32,
+    irz: f32,
+    y_bot: f32,
+    y_top: f32,
+    bev_x: f32,
+    bev_z: f32,
+    bev_y: f32,
+    uv_scale: f32,
+    style: app21.math_geo.MaterialStyle,
+) {
+    let n_pts: u32 = 28
+    let mid_y = y_top - bev_y
+    let up = app21.math_geo.v3(0.0, 1.0, 0.0)
+
+    let o_bot = Vec.with_capacity<u32>(n_pts.to_u64())
+    let o_mid = Vec.with_capacity<u32>(n_pts.to_u64())
+    let o_mid_b = Vec.with_capacity<u32>(n_pts.to_u64())
+    let o_top_b = Vec.with_capacity<u32>(n_pts.to_u64())
+    let o_top_f = Vec.with_capacity<u32>(n_pts.to_u64())
+    let i_top_f = Vec.with_capacity<u32>(n_pts.to_u64())
+    let i_top_b = Vec.with_capacity<u32>(n_pts.to_u64())
+    let i_mid_b = Vec.with_capacity<u32>(n_pts.to_u64())
+    let i_mid = Vec.with_capacity<u32>(n_pts.to_u64())
+    let i_bot = Vec.with_capacity<u32>(n_pts.to_u64())
+
+    for i in 0..n_pts.to_u64() {
+        let iu = i.to_u32()
+        let po = rounded_rect_ring_point(iu, ox, oz, orx, orz)
+        let pob = rounded_rect_ring_point(iu, ox - bev_x, oz - bev_z, std.f32.max(orx - bev_x, 0.002), std.f32.max(orz - bev_z, 0.004))
+        let pib = rounded_rect_ring_point(iu, ix + bev_x, iz + bev_z, std.f32.max(irx + bev_x * 0.5, 0.002), std.f32.max(irz + bev_z * 0.5, 0.004))
+        let pi = rounded_rect_ring_point(iu, ix, iz, irx, irz)
+
+        let n_out = app21.math_geo.norm_safe(app21.math_geo.v3(po.2, 0.0, po.3), app21.math_geo.v3(1.0, 0.0, 0.0))
+        let n_ob = app21.math_geo.norm_safe(app21.math_geo.v3(po.2, 1.0, po.3), up)
+        let n_ib = app21.math_geo.norm_safe(app21.math_geo.v3(-pi.2, 1.0, -pi.3), up)
+        let n_in = app21.math_geo.norm_safe(app21.math_geo.v3(-pi.2, 0.0, -pi.3), app21.math_geo.v3(-1.0, 0.0, 0.0))
+
+        o_bot.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(po.0, y_bot, po.1), n_out, po.0 * uv_scale, y_bot * uv_scale, style))
+        o_mid.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(po.0, mid_y, po.1), n_out, po.0 * uv_scale, mid_y * uv_scale, style))
+        o_mid_b.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(po.0, mid_y, po.1), n_ob, po.0 * uv_scale, po.1 * uv_scale, style))
+        o_top_b.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(pob.0, y_top, pob.1), n_ob, pob.0 * uv_scale, pob.1 * uv_scale, style))
+        o_top_f.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(pob.0, y_top, pob.1), up, pob.0 * uv_scale, pob.1 * uv_scale, style))
+        i_top_f.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(pib.0, y_top, pib.1), up, pib.0 * uv_scale, pib.1 * uv_scale, style))
+        i_top_b.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(pib.0, y_top, pib.1), n_ib, pib.0 * uv_scale, pib.1 * uv_scale, style))
+        i_mid_b.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(pi.0, mid_y, pi.1), n_ib, pi.0 * uv_scale, pi.1 * uv_scale, style))
+        i_mid.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(pi.0, mid_y, pi.1), n_in, pi.0 * uv_scale, mid_y * uv_scale, style))
+        i_bot.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(pi.0, y_bot, pi.1), n_in, pi.0 * uv_scale, y_bot * uv_scale, style))
+    }
+
+    for i in 0..n_pts.to_u64() {
+        let j = (i + 1) % n_pts.to_u64()
+        app21.math_geo.push_quad(mut mb, o_mid[i], o_mid[j], o_bot[j], o_bot[i])
+        app21.math_geo.push_quad(mut mb, o_top_b[i], o_top_b[j], o_mid_b[j], o_mid_b[i])
+        app21.math_geo.push_quad(mut mb, i_top_f[i], i_top_f[j], o_top_f[j], o_top_f[i])
+        app21.math_geo.push_quad(mut mb, i_mid_b[i], i_mid_b[j], i_top_b[j], i_top_b[i])
+        app21.math_geo.push_quad(mut mb, i_bot[i], i_bot[j], i_mid[j], i_mid[i])
+    }
+}
+
+// map_data のリングの符号付き面積から外向き法線符号を求める
+priv fn map_ring_outward_sign(ring_idx: u32) -> f32 {
+    let start = app21.map_data.ring_start(ring_idx)
+    let rlen = app21.map_data.ring_len(ring_idx)
+    if rlen < 3 {
+        return 1.0
+    }
+    let acc: f32 = 0.0
+    for i_u64 in 0..rlen.to_u64() {
+        let i = i_u64.to_u32()
+        let v0 = app21.map_data.ring_vert(start + i)
+        let v1 = app21.map_data.ring_vert(start + ((i + 1) % rlen))
+        acc += app21.map_data.vert_x(v0) * app21.map_data.vert_z(v1)
+            - app21.map_data.vert_x(v1) * app21.map_data.vert_z(v0)
+    }
+    if acc >= 0.0 { 1.0 } else { -1.0 }
+}
+
+// リング頂点 ei における滑らかな平均外向きマイター法線 (mx, mz) と隣接最短辺長を算出する
+// （浅瀬コンターのコーナー割れ解消・ピース外周 45° 面取り V 溝インセット用）
+priv fn map_ring_vertex_miter(ring_idx: u32, ei: u32, out_sign: f32) -> (f32, f32, f32) {
+    let start = app21.map_data.ring_start(ring_idx)
+    let rlen = app21.map_data.ring_len(ring_idx)
+    let prev_i = if ei == 0 { rlen - 1 } else { ei - 1 }
+    let next_i = (ei + 1) % rlen
+
+    let vp = app21.map_data.ring_vert(start + prev_i)
+    let vc = app21.map_data.ring_vert(start + ei)
+    let vn = app21.map_data.ring_vert(start + next_i)
+
+    let xp = app21.map_data.vert_x(vp)
+    let zp = app21.map_data.vert_z(vp)
+    let xc = app21.map_data.vert_x(vc)
+    let zc = app21.map_data.vert_z(vc)
+    let xn = app21.map_data.vert_x(vn)
+    let zn = app21.map_data.vert_z(vn)
+
+    let dx0 = xc - xp
+    let dz0 = zc - zp
+    let l0 = std.f32.sqrt(std.f32.max(dx0 * dx0 + dz0 * dz0, 1.0e-12))
+    let dx1 = xn - xc
+    let dz1 = zn - zc
+    let l1 = std.f32.sqrt(std.f32.max(dx1 * dx1 + dz1 * dz1, 1.0e-12))
+
+    let n0x = (dz0 / l0) * out_sign
+    let n0z = (-dx0 / l0) * out_sign
+    let n1x = (dz1 / l1) * out_sign
+    let n1z = (-dx1 / l1) * out_sign
+
+    let bx = n0x + n1x
+    let bz = n0z + n1z
+    let bl2 = bx * bx + bz * bz
+    let min_l = std.f32.min(l0, l1)
+    if bl2 <= 1.0e-8 {
+        return (n1x, n1z, min_l)
+    }
+    let bl = std.f32.sqrt(bl2)
+    let ux = bx / bl
+    let uz = bz / bl
+    // マイター伸縮を最大 1.45 倍へ安全クランプ（鋭角スパイク防止）
+    let cos_h = std.f32.max(ux * n1x + uz * n1z, 0.68)
+    let miter = std.f32.min(1.0 / cos_h, 1.45)
+    (ux * miter, uz * miter, min_l)
+}
+
+// リングのバウンディング最小寸法から小島・細い半島向けの局所内縮減衰スケール（0.22..1.0）を算出する
+// （大きな内縮で細いリングが逆転・自己交差・スパイクするのを防ぐ安全クランプ）
+priv fn map_ring_inset_scale(ring_idx: u32) -> f32 {
+    let start = app21.map_data.ring_start(ring_idx)
+    let rlen = app21.map_data.ring_len(ring_idx)
+    if rlen < 3 {
+        return 1.0
+    }
+    let min_x: f32 = 1.0e9
+    let max_x: f32 = -1.0e9
+    let min_z: f32 = 1.0e9
+    let max_z: f32 = -1.0e9
+    for i_u64 in 0..rlen.to_u64() {
+        let i = i_u64.to_u32()
+        let v = app21.map_data.ring_vert(start + i)
+        let vx = app21.map_data.vert_x(v)
+        let vz = app21.map_data.vert_z(v)
+        if vx < min_x { min_x = vx }
+        if vx > max_x { max_x = vx }
+        if vz < min_z { min_z = vz }
+        if vz > max_z { max_z = vz }
+    }
+    let dim = std.f32.min(max_x - min_x, max_z - min_z)
+    std.f32.clamp(dim / 0.30, 0.22, 1.0)
+}
+
+// 幾何法線 cross(p1-p0, p2-p0) と参照法線 n_ref の内積が正になる表向き三角形のみ安全出力する
+priv fn push_quad_checked(
+    mut mb: app21.math_geo.MeshBuilder,
+    i0: u32,
+    i1: u32,
+    i2: u32,
+    i3: u32,
+    p0: app21.math_geo.Vec3,
+    p1: app21.math_geo.Vec3,
+    p2: app21.math_geo.Vec3,
+    p3: app21.math_geo.Vec3,
+    n_ref: app21.math_geo.Vec3,
+) {
+    let g1 = app21.math_geo.cross(app21.math_geo.sub(p1, p0), app21.math_geo.sub(p2, p0))
+    if app21.math_geo.len_sq(g1) > 1.0e-13 && app21.math_geo.dot(g1, n_ref) > 0.0 {
+        app21.math_geo.push_tri(mut mb, i0, i1, i2)
+    }
+    let g2 = app21.math_geo.cross(app21.math_geo.sub(p2, p0), app21.math_geo.sub(p3, p0))
+    if app21.math_geo.len_sq(g2) > 1.0e-13 && app21.math_geo.dot(g2, n_ref) > 0.0 {
+        app21.math_geo.push_tri(mut mb, i0, i2, i3)
+    }
+}
+
+// 1) 全 47 都道府県木製ピースの統合メッシュ＆県別描画レンジを生成する
+// - 各県は自身の代表点 (center_x, center_z) をローカル原点 (0, 0) に持つ
+// - 上面頂点は aPos.y = PIECE_TOP_Y（フラット基準）、aNorm = (0,1,0)、
+//   aCol.xyz = 地形レリーフ勾配法線 (rn.x, rn.y, rn.z)、aMat.y = relief_h ∈ [0, 1]
+//   を格納することで、VBO 再生成ゼロでスタイル 0/1（フラット）とスタイル 2（立体地形レリーフ）を即座に切替可能！
+pub fn build_all_pieces_mesh() -> PiecesMeshData {
+    let mb = app21.math_geo.mesh_with_capacity(28000, 56000)
+    let first: [u32; 64] = [0; 64]
+    let count: [u32; 64] = [0; 64]
+
+    // 全 2893 頂点の地形レリーフ法線を全 3503 三角形から一括計算（県境を跨ぐ山脈の法線も滑らかにつながる！）
+    let total_v = app21.map_data.MAP_VERT_COUNT.to_u64()
+    let rnx = Vec.filled<f32>(total_v, 0.0)
+    let rny = Vec.filled<f32>(total_v, 0.0)
+    let rnz = Vec.filled<f32>(total_v, 0.0)
+    let total_tris = (app21.map_data.MAP_TRI_INDEX_COUNT / 3).to_u64()
+
+    for ti in 0..total_tris {
+        let base = (ti * 3).to_u32()
+        let ia = app21.map_data.tri_index(base)
+        let ib = app21.map_data.tri_index(base + 1)
+        let ic = app21.map_data.tri_index(base + 2)
+        let ha = std.f32.clamp(app21.map_data.vert_relief_h(ia), 0.0, 1.0) * PIECE_RELIEF_HEIGHT
+        let hb = std.f32.clamp(app21.map_data.vert_relief_h(ib), 0.0, 1.0) * PIECE_RELIEF_HEIGHT
+        let hc = std.f32.clamp(app21.map_data.vert_relief_h(ic), 0.0, 1.0) * PIECE_RELIEF_HEIGHT
+        let pa = app21.math_geo.v3(app21.map_data.vert_x(ia), ha, app21.map_data.vert_z(ia))
+        let pb = app21.math_geo.v3(app21.map_data.vert_x(ib), hb, app21.map_data.vert_z(ib))
+        let pc = app21.math_geo.v3(app21.map_data.vert_x(ic), hc, app21.map_data.vert_z(ic))
+        let fn_raw = app21.math_geo.cross(app21.math_geo.sub(pb, pa), app21.math_geo.sub(pc, pa))
+        let fn_up = if fn_raw.y < 0.0 { app21.math_geo.scale(fn_raw, -1.0) } else { fn_raw }
+        if app21.math_geo.len_sq(fn_up) > 1.0e-12 {
+            let ua = ia.to_u64()
+            let ub = ib.to_u64()
+            let uc = ic.to_u64()
+            rnx[ua] = rnx[ua] + fn_up.x
+            rny[ua] = rny[ua] + fn_up.y
+            rnz[ua] = rnz[ua] + fn_up.z
+            rnx[ub] = rnx[ub] + fn_up.x
+            rny[ub] = rny[ub] + fn_up.y
+            rnz[ub] = rnz[ub] + fn_up.z
+            rnx[uc] = rnx[uc] + fn_up.x
+            rny[uc] = rny[uc] + fn_up.y
+            rnz[uc] = rnz[uc] + fn_up.z
+        }
+    }
+
+    // グローバル頂点 ID → 県ローカル VBO 頂点インデックスへの再利用マップ
+    let v_stamp = Vec.filled<u32>(total_v, 0)
+    let v_local = Vec.filled<u32>(total_v, 0)
+    // ピース外周の 45° 面取り V 溝用インセット量（県ごとにリセット）
+    let v_inset_x = Vec.filled<f32>(total_v, 0.0)
+    let v_inset_z = Vec.filled<f32>(total_v, 0.0)
+    let v_inset_d = Vec.filled<f32>(total_v, 0.0)
+    let v_inset_stamp = Vec.filled<u32>(total_v, 0)
+    let uv_s: f32 = 0.52
+
+    for p_u64 in 0..47 {
+        let p = p_u64.to_u32()
+        let stamp = p + 1
+        let cx = app21.map_data.pref_center_x(p)
+        let cz = app21.map_data.pref_center_z(p)
+        let idx_begin = mb.indices.len().to_u32()
+
+        // 外周リング頂点の内向き面取りオフセットを事前計算（隣接県境に美しい V 溝を刻む）
+        let rf_pre = app21.map_data.pref_ring_first(p)
+        let rc_pre = app21.map_data.pref_ring_count(p)
+        for rk in 0..rc_pre.to_u64() {
+            let r_idx = rf_pre + rk.to_u32()
+            let r_start = app21.map_data.ring_start(r_idx)
+            let r_len = app21.map_data.ring_len(r_idx)
+            if r_len < 3 {
+                continue
+            }
+            let out_sign = map_ring_outward_sign(r_idx)
+            let ring_scale = map_ring_inset_scale(r_idx)
+            for ei_u64 in 0..r_len.to_u64() {
+                let ei = ei_u64.to_u32()
+                let gv = app21.map_data.ring_vert(r_start + ei)
+                let gvu = gv.to_u64()
+                let m = map_ring_vertex_miter(r_idx, ei, out_sign)
+                // 小島・細い半島で自己交差しないようリング寸法スケールと隣接辺長 18% の両方でクランプ
+                let ins = std.f32.min(PIECE_BEVEL_INSET * ring_scale, m.2 * 0.18)
+                v_inset_x[gvu] = -m.0 * ins
+                v_inset_z[gvu] = -m.1 * ins
+                v_inset_d[gvu] = ins
+                v_inset_stamp[gvu] = stamp
+            }
+        }
+
+        // --- (a) 上面メッシュ（全三角形・外周はわずかに内向きインセットして 45° 面取り幅を確保） ---
+        let t_start = app21.map_data.pref_tri_start(p)
+        let t_cnt = app21.map_data.pref_tri_count(p)
+        for ti in 0..t_cnt.to_u64() {
+            let base = t_start + (ti * 3).to_u32()
+            let ga = app21.map_data.tri_index(base)
+            let gb = app21.map_data.tri_index(base + 1)
+            let gc = app21.map_data.tri_index(base + 2)
+
+            let gau = ga.to_u64()
+            let gbu = gb.to_u64()
+            let gcu = gc.to_u64()
+            let ax = app21.map_data.vert_x(ga) - cx + (if v_inset_stamp[gau] == stamp { v_inset_x[gau] } else { 0.0 })
+            let az = app21.map_data.vert_z(ga) - cz + (if v_inset_stamp[gau] == stamp { v_inset_z[gau] } else { 0.0 })
+            let bx = app21.map_data.vert_x(gb) - cx + (if v_inset_stamp[gbu] == stamp { v_inset_x[gbu] } else { 0.0 })
+            let bz = app21.map_data.vert_z(gb) - cz + (if v_inset_stamp[gbu] == stamp { v_inset_z[gbu] } else { 0.0 })
+            let cx_v = app21.map_data.vert_x(gc) - cx + (if v_inset_stamp[gcu] == stamp { v_inset_x[gcu] } else { 0.0 })
+            let cz_v = app21.map_data.vert_z(gc) - cz + (if v_inset_stamp[gcu] == stamp { v_inset_z[gcu] } else { 0.0 })
+            let cross_y = (bz - az) * (cx_v - ax) - (bx - ax) * (cz_v - az)
+            if !std.f32.is_finite(cross_y) || std.f32.abs(cross_y) <= 1.0e-10 {
+                continue
+            }
+
+            let g_ids: [u32; 3] = [ga, gb, gc]
+            let l_ids: [u32; 3] = [0, 0, 0]
+            for k in 0..3 {
+                let gv = g_ids[k]
+                let gvu = gv.to_u64()
+                if v_stamp[gvu] != stamp {
+                    let ix = if v_inset_stamp[gvu] == stamp { v_inset_x[gvu] } else { 0.0 }
+                    let iz = if v_inset_stamp[gvu] == stamp { v_inset_z[gvu] } else { 0.0 }
+                    let lx = app21.map_data.vert_x(gv) - cx + ix
+                    let lz = app21.map_data.vert_z(gv) - cz + iz
+                    let rh = std.f32.clamp(app21.map_data.vert_relief_h(gv), 0.0, 1.0)
+                    let rn = app21.math_geo.norm_safe(
+                        app21.math_geo.v3(rnx[gvu], rny[gvu], rnz[gvu]),
+                        app21.math_geo.v3(0.0, 1.0, 0.0),
+                    )
+                    // 上面法線 rn を aCol に格納（シェーダーでスタイル 2 時に直読）
+                    let st = app21.math_geo.style_new(
+                        rn.x,
+                        std.f32.max(rn.y, 0.15),
+                        rn.z,
+                        0.36,
+                        rh,
+                        app21.math_geo.MAT_WOOD_PIECE,
+                    )
+                    let lid = app21.math_geo.push_vertex(
+                        mut mb,
+                        app21.math_geo.v3(lx, PIECE_TOP_Y, lz),
+                        app21.math_geo.v3(0.0, 1.0, 0.0),
+                        lx * uv_s,
+                        lz * uv_s,
+                        st,
+                    )
+                    v_stamp[gvu] = stamp
+                    v_local[gvu] = lid
+                }
+                l_ids[k] = v_local[gvu]
+            }
+
+            if cross_y > 0.0 {
+                app21.math_geo.push_tri(mut mb, l_ids[0], l_ids[1], l_ids[2])
+            } else {
+                app21.math_geo.push_tri(mut mb, l_ids[0], l_ids[2], l_ids[1])
+            }
+        }
+
+        // --- (b) 全外周リング（島嶼含む）の 45° 面取りベベル帯 ＋ 垂直側面ウォール ---
+        let rf = app21.map_data.pref_ring_first(p)
+        let rc = app21.map_data.pref_ring_count(p)
+        for rk in 0..rc.to_u64() {
+            let r_idx = rf + rk.to_u32()
+            let r_start = app21.map_data.ring_start(r_idx)
+            let r_len = app21.map_data.ring_len(r_idx)
+            if r_len < 3 {
+                continue
+            }
+            let out_sign = map_ring_outward_sign(r_idx)
+            let arc_u: f32 = 0.0
+
+            for ei_u64 in 0..r_len.to_u64() {
+                let ei = ei_u64.to_u32()
+                let next_ei = (ei + 1) % r_len
+                let g0 = app21.map_data.ring_vert(r_start + ei)
+                let g1 = app21.map_data.ring_vert(r_start + next_ei)
+                let g0u = g0.to_u64()
+                let g1u = g1.to_u64()
+                let rx0 = app21.map_data.vert_x(g0) - cx
+                let rz0 = app21.map_data.vert_z(g0) - cz
+                let rx1 = app21.map_data.vert_x(g1) - cx
+                let rz1 = app21.map_data.vert_z(g1) - cz
+                let dx = rx1 - rx0
+                let dz = rz1 - rz0
+                let elen2 = dx * dx + dz * dz
+                if !std.f32.is_finite(elen2) || elen2 <= 1.0e-10 {
+                    continue
+                }
+                let elen = std.f32.sqrt(elen2)
+                let inv_e = 1.0 / elen
+                let ox = (dz * inv_e) * out_sign
+                let oz = (-dx * inv_e) * out_sign
+
+                // 面取り上端はインセット上面エッジと完全密着、下端は元の県境より極微内側（V 溝形成）
+                let tx0 = rx0 + (if v_inset_stamp[g0u] == stamp { v_inset_x[g0u] } else { 0.0 })
+                let tz0 = rz0 + (if v_inset_stamp[g0u] == stamp { v_inset_z[g0u] } else { 0.0 })
+                let tx1 = rx1 + (if v_inset_stamp[g1u] == stamp { v_inset_x[g1u] } else { 0.0 })
+                let tz1 = rz1 + (if v_inset_stamp[g1u] == stamp { v_inset_z[g1u] } else { 0.0 })
+
+                let m0 = map_ring_vertex_miter(r_idx, ei, out_sign)
+                let m1 = map_ring_vertex_miter(r_idx, next_ei, out_sign)
+                // 側面内縮は 45° 面取り幅を必ず確保できるよう上面インセットより内側にクランプする
+                let top_d0 = if v_inset_stamp[g0u] == stamp { v_inset_d[g0u] } else { PIECE_BEVEL_INSET }
+                let top_d1 = if v_inset_stamp[g1u] == stamp { v_inset_d[g1u] } else { PIECE_BEVEL_INSET }
+                let s0_ins = std.f32.min(PIECE_SIDE_INSET, std.f32.min(m0.2 * 0.08, std.f32.max(top_d0 - 0.006, 0.0)))
+                let s1_ins = std.f32.min(PIECE_SIDE_INSET, std.f32.min(m1.2 * 0.08, std.f32.max(top_d1 - 0.006, 0.0)))
+                let sx0 = rx0 - m0.0 * s0_ins
+                let sz0 = rz0 - m0.1 * s0_ins
+                let sx1 = rx1 - m1.0 * s1_ins
+                let sz1 = rz1 - m1.1 * s1_ins
+
+                let rh0 = std.f32.clamp(app21.map_data.vert_relief_h(g0), 0.0, 1.0)
+                let rh1 = std.f32.clamp(app21.map_data.vert_relief_h(g1), 0.0, 1.0)
+                let mid_y = PIECE_TOP_Y - PIECE_BEVEL_H
+                // 45° 面取り斜面の厳密法線（水平外向き : 上向き = 1 : 1）
+                let n_bevel = app21.math_geo.norm_safe(app21.math_geo.v3(ox, 1.0, oz), app21.math_geo.v3(0.0, 1.0, 0.0))
+                let n_side = app21.math_geo.norm_safe(app21.math_geo.v3(ox, 0.0, oz), app21.math_geo.v3(1.0, 0.0, 0.0))
+
+                let u0 = arc_u * uv_s
+                let u1 = (arc_u + elen) * uv_s
+
+                let st_bt0 = app21.math_geo.style_new(n_bevel.x, n_bevel.y, n_bevel.z, 0.28, rh0, app21.math_geo.MAT_WOOD_BEVEL)
+                let st_bt1 = app21.math_geo.style_new(n_bevel.x, n_bevel.y, n_bevel.z, 0.28, rh1, app21.math_geo.MAT_WOOD_BEVEL)
+                let st_bm0 = app21.math_geo.style_new(n_bevel.x, n_bevel.y, n_bevel.z, 0.28, rh0 * 0.65, app21.math_geo.MAT_WOOD_BEVEL)
+                let st_bm1 = app21.math_geo.style_new(n_bevel.x, n_bevel.y, n_bevel.z, 0.28, rh1 * 0.65, app21.math_geo.MAT_WOOD_BEVEL)
+
+                let pb0 = app21.math_geo.v3(tx0, PIECE_TOP_Y, tz0)
+                let pb1 = app21.math_geo.v3(tx1, PIECE_TOP_Y, tz1)
+                let pb2 = app21.math_geo.v3(sx1, mid_y, sz1)
+                let pb3 = app21.math_geo.v3(sx0, mid_y, sz0)
+                let b0 = app21.math_geo.push_vertex(mut mb, pb0, n_bevel, u0, 1.0, st_bt0)
+                let b1 = app21.math_geo.push_vertex(mut mb, pb1, n_bevel, u1, 1.0, st_bt1)
+                let b2 = app21.math_geo.push_vertex(mut mb, pb2, n_bevel, u1, 0.68, st_bm1)
+                let b3 = app21.math_geo.push_vertex(mut mb, pb3, n_bevel, u0, 0.68, st_bm0)
+                if out_sign > 0.0 {
+                    push_quad_checked(mut mb, b0, b1, b2, b3, pb0, pb1, pb2, pb3, n_bevel)
+                } else {
+                    push_quad_checked(mut mb, b0, b3, b2, b1, pb0, pb3, pb2, pb1, n_bevel)
+                }
+
+                let st_st0 = app21.math_geo.style_new(n_side.x, n_side.y, n_side.z, 0.56, rh0 * 0.65, app21.math_geo.MAT_WOOD_SIDE)
+                let st_st1 = app21.math_geo.style_new(n_side.x, n_side.y, n_side.z, 0.56, rh1 * 0.65, app21.math_geo.MAT_WOOD_SIDE)
+                let st_sb = app21.math_geo.style_new(n_side.x, n_side.y, n_side.z, 0.56, 0.0, app21.math_geo.MAT_WOOD_SIDE)
+
+                let pw0 = app21.math_geo.v3(sx0, mid_y, sz0)
+                let pw1 = app21.math_geo.v3(sx1, mid_y, sz1)
+                let pw2 = app21.math_geo.v3(sx1, PIECE_BOTTOM_Y, sz1)
+                let pw3 = app21.math_geo.v3(sx0, PIECE_BOTTOM_Y, sz0)
+                let w0 = app21.math_geo.push_vertex(mut mb, pw0, n_side, u0, 0.68, st_st0)
+                let w1 = app21.math_geo.push_vertex(mut mb, pw1, n_side, u1, 0.68, st_st1)
+                let w2 = app21.math_geo.push_vertex(mut mb, pw2, n_side, u1, 0.0, st_sb)
+                let w3 = app21.math_geo.push_vertex(mut mb, pw3, n_side, u0, 0.0, st_sb)
+                if out_sign > 0.0 {
+                    push_quad_checked(mut mb, w0, w1, w2, w3, pw0, pw1, pw2, pw3, n_side)
+                } else {
+                    push_quad_checked(mut mb, w0, w3, w2, w1, pw0, pw3, pw2, pw1, n_side)
+                }
+
+                arc_u += elen
+            }
+        }
+
+        let idx_end = mb.indices.len().to_u32()
+        first[p_u64] = idx_begin
+        count[p_u64] = idx_end - idx_begin
+    }
+
+    PiecesMeshData {
+        mesh: mb,
+        ranges: PiecesMeshRanges { first: first, count: count },
+    }
+}
+
+// 量子化 XZ 座標（解像度 1/2000w）から 32bit 点キーを生成する
+priv fn quantize_xz_key(x: f32, z: f32) -> u64 {
+    let qx = std.f32.clamp(x * 2000.0 + 32768.5, 0.0, 65535.0).to_u64()
+    let qz = std.f32.clamp(z * 2000.0 + 32768.5, 0.0, 65535.0).to_u64()
+    ((qx & 65535) << 16) | (qz & 65535)
+}
+
+// 2 点の量子化 XZ 座標から向きに依存しない 64bit 無向エッジキーを生成する
+priv fn undirected_edge_key(x0: f32, z0: f32, x1: f32, z1: f32) -> u64 {
+    let k0 = quantize_xz_key(x0, z0)
+    let k1 = quantize_xz_key(x1, z1)
+    if k0 <= k1 {
+        (k0 << 32) | k1
+    } else {
+        (k1 << 32) | k0
+    }
+}
+
+// 全 100 リングの辺を走査し、無向エッジごとの出現回数マップを構築する
+// （count >= 2: 他県・別リングと共有される内陸県境エッジ / count == 1: 海と接する海岸線エッジ）
+priv fn build_edge_occurrence_map() -> Map<u64, u32> {
+    let counts = Map.new<u64, u32>()
+    for r_u64 in 0..app21.map_data.MAP_RING_COUNT.to_u64() {
+        let r_idx = r_u64.to_u32()
+        let r_start = app21.map_data.ring_start(r_idx)
+        let r_len = app21.map_data.ring_len(r_idx)
+        if r_len < 3 {
+            continue
+        }
+        for ei_u64 in 0..r_len.to_u64() {
+            let ei = ei_u64.to_u32()
+            let g0 = app21.map_data.ring_vert(r_start + ei)
+            let g1 = app21.map_data.ring_vert(r_start + ((ei + 1) % r_len))
+            let ek = undirected_edge_key(
+                app21.map_data.vert_x(g0),
+                app21.map_data.vert_z(g0),
+                app21.map_data.vert_x(g1),
+                app21.map_data.vert_z(g1),
+            )
+            let prev = counts.lookup(ek) ?? 0
+            counts.insert(ek, prev + 1)
+        }
+    }
+    counts
+}
+
+// JFA GPU ベイク用: 全 47 県（沖縄インセット反映済み）の陸地三角形マスクメッシュを生成する
+pub fn build_land_mask_mesh() -> app21.math_geo.MeshBuilder {
+    let total_v = app21.map_data.MAP_VERT_COUNT.to_u64()
+    let total_tris = (app21.map_data.MAP_TRI_INDEX_COUNT / 3).to_u64()
+    let mb = app21.math_geo.mesh_with_capacity(total_v, total_tris * 3)
+    let st = app21.math_geo.style_new(1.0, 1.0, 1.0, 1.0, 0.0, 0.0)
+    let up_n = app21.math_geo.v3(0.0, 1.0, 0.0)
+
+    for vi_u64 in 0..total_v {
+        let vi = vi_u64.to_u32()
+        let vx = app21.map_data.vert_x(vi)
+        let vz = app21.map_data.vert_z(vi)
+        let _ = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(vx, 0.0, vz), up_n, vx, vz, st)
+    }
+    for ti in 0..total_tris {
+        let base = (ti * 3).to_u32()
+        let ia = app21.map_data.tri_index(base)
+        let ib = app21.map_data.tri_index(base + 1)
+        let ic = app21.map_data.tri_index(base + 2)
+        let ax = app21.map_data.vert_x(ia)
+        let az = app21.map_data.vert_z(ia)
+        let bx = app21.map_data.vert_x(ib)
+        let bz = app21.map_data.vert_z(ib)
+        let cx = app21.map_data.vert_x(ic)
+        let cz = app21.map_data.vert_z(ic)
+        let cross_y = (bz - az) * (cx - ax) - (bx - ax) * (cz - az)
+        if !std.f32.is_finite(cross_y) || std.f32.abs(cross_y) <= 1.0e-10 {
+            continue
+        }
+        if cross_y > 0.0 {
+            app21.math_geo.push_tri(mut mb, ia, ib, ic)
+        } else {
+            app21.math_geo.push_tri(mut mb, ia, ic, ib)
+        }
+    }
+    mb
+}
+
+// 2) 盤面静的ジオメトリ生成
+// - 海面ベース盤（広域・浅瀬コンターは JFA GPU ベイク 2D SDF により FS_BOARD で高品質描画）
+// - 全 47 県の凹みキャビティ底・内陸県境のみのリブ＆内壁（海岸線への外側突出・明色リブを全廃）
+// - 沖縄インセット真鍮角枠
+// - 盤面外周ウォールナット木枠＆四隅真鍮コーナープレート・マイナスネジ
+pub fn build_board_mesh() -> app21.math_geo.MeshBuilder {
+    let mb = app21.math_geo.mesh_with_capacity(20000, 42000)
+
+    // --- (a) 広域海面ベース盤（どの端までパンしても画面端切れゼロ） ---
+    let ocean_st = app21.math_geo.style_new(0.11, 0.24, 0.34, 0.72, 0.0, app21.math_geo.MAT_OCEAN)
+    let ox0: f32 = -14.5
+    let ox1: f32 = 12.5
+    let oz0: f32 = -13.0
+    let oz1: f32 = 13.5
+    let o0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ox0, OCEAN_Y, oz0), app21.math_geo.v3(0.0, 1.0, 0.0), ox0, oz0, ocean_st)
+    let o1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ox0, OCEAN_Y, oz1), app21.math_geo.v3(0.0, 1.0, 0.0), ox0, oz1, ocean_st)
+    let o2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ox1, OCEAN_Y, oz1), app21.math_geo.v3(0.0, 1.0, 0.0), ox1, oz1, ocean_st)
+    let o3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ox1, OCEAN_Y, oz0), app21.math_geo.v3(0.0, 1.0, 0.0), ox1, oz0, ocean_st)
+    app21.math_geo.push_quad(mut mb, o0, o1, o2, o3)
+
+    // --- (b) 全 47 県のトポロジー分類（内陸県境エッジ vs 海岸線エッジ）＆海岸線内縮座標算出 ---
+    let edge_counts = build_edge_occurrence_map()
+    let total_v_cav = app21.map_data.MAP_VERT_COUNT.to_u64()
+    let coast_nx = Vec.filled<f32>(total_v_cav, 0.0)
+    let coast_nz = Vec.filled<f32>(total_v_cav, 0.0)
+    let coast_cnt = Vec.filled<u32>(total_v_cav, 0)
+    let coast_min_l = Vec.filled<f32>(total_v_cav, 1.0e9)
+
+    for r_u64 in 0..app21.map_data.MAP_RING_COUNT.to_u64() {
+        let r_idx = r_u64.to_u32()
+        let r_start = app21.map_data.ring_start(r_idx)
+        let r_len = app21.map_data.ring_len(r_idx)
+        if r_len < 3 {
+            continue
+        }
+        let out_sign = map_ring_outward_sign(r_idx)
+        for ei_u64 in 0..r_len.to_u64() {
+            let ei = ei_u64.to_u32()
+            let g0 = app21.map_data.ring_vert(r_start + ei)
+            let g1 = app21.map_data.ring_vert(r_start + ((ei + 1) % r_len))
+            let g0u = g0.to_u64()
+            let g1u = g1.to_u64()
+            let x0 = app21.map_data.vert_x(g0)
+            let z0 = app21.map_data.vert_z(g0)
+            let x1 = app21.map_data.vert_x(g1)
+            let z1 = app21.map_data.vert_z(g1)
+            let dx = x1 - x0
+            let dz = z1 - z0
+            let elen2 = dx * dx + dz * dz
+            if !std.f32.is_finite(elen2) || elen2 <= 1.0e-10 {
+                continue
+            }
+            let ek = undirected_edge_key(x0, z0, x1, z1)
+            let is_inland = (edge_counts.lookup(ek) ?? 0) >= 2
+            if !is_inland {
+                let elen = std.f32.sqrt(elen2)
+                let ox = (dz / elen) * out_sign
+                let oz = (-dx / elen) * out_sign
+                if g0u < total_v_cav {
+                    coast_nx[g0u] = coast_nx[g0u] + ox
+                    coast_nz[g0u] = coast_nz[g0u] + oz
+                    coast_cnt[g0u] = coast_cnt[g0u] + 1
+                    if elen < coast_min_l[g0u] {
+                        coast_min_l[g0u] = elen
+                    }
+                }
+                if g1u < total_v_cav {
+                    coast_nx[g1u] = coast_nx[g1u] + ox
+                    coast_nz[g1u] = coast_nz[g1u] + oz
+                    coast_cnt[g1u] = coast_cnt[g1u] + 1
+                    if elen < coast_min_l[g1u] {
+                        coast_min_l[g1u] = elen
+                    }
+                }
+            }
+        }
+    }
+
+    // 海岸線に接する頂点のみピース外周側面 (PIECE_SIDE_INSET) より内側へ控え、
+    // 配置済みピースの下にキャビティ床・壁が 100% 隠れるようにする
+    let cav_x = Vec.filled<f32>(total_v_cav, 0.0)
+    let cav_z = Vec.filled<f32>(total_v_cav, 0.0)
+    for vi_u64 in 0..total_v_cav {
+        let vi = vi_u64.to_u32()
+        let vx = app21.map_data.vert_x(vi)
+        let vz = app21.map_data.vert_z(vi)
+        if coast_cnt[vi_u64] > 0 {
+            let nx = coast_nx[vi_u64]
+            let nz = coast_nz[vi_u64]
+            let l2 = nx * nx + nz * nz
+            if l2 > 1.0e-8 {
+                let l = std.f32.sqrt(l2)
+                let ux = nx / l
+                let uz = nz / l
+                // 平均法線長に対するマイター倍率（最大 1.40 倍で安全クランプ）
+                let avg_l = l / coast_cnt[vi_u64].to_f32()
+                let miter = std.f32.min(1.0 / std.f32.max(avg_l, 0.71), 1.40)
+                let ins = std.f32.min(COAST_CAVITY_INSET, coast_min_l[vi_u64] * 0.14)
+                cav_x[vi_u64] = vx - ux * miter * ins
+                cav_z[vi_u64] = vz - uz * miter * ins
+            } else {
+                cav_x[vi_u64] = vx
+                cav_z[vi_u64] = vz
+            }
+        } else {
+            cav_x[vi_u64] = vx
+            cav_z[vi_u64] = vz
+        }
+    }
+
+    // --- (c) 全 47 県の凹みキャビティ底面・海岸線控えめ段差壁・内陸県境レーザー刻印デカール ---
+    // キャビティ底は全頂点で同一の geomAo (vMat.y = 0.90) とし、デカール帯の外縁が床へ 100% シームレスに合流するようにする
+    let cav_floor_st = app21.math_geo.style_new(0.82, 0.70, 0.50, 0.72, 0.90, app21.math_geo.MAT_CAVITY_FLOOR)
+    let coast_top_st = app21.math_geo.style_new(0.72, 0.58, 0.38, 0.74, 0.72, app21.math_geo.MAT_CAVITY_FLOOR)
+    let coast_bot_st = app21.math_geo.style_new(0.60, 0.46, 0.29, 0.80, 0.45, app21.math_geo.MAT_CAVITY_FLOOR)
+    let rib_st = app21.math_geo.style_new(0.82, 0.70, 0.50, 0.72, 0.90, app21.math_geo.MAT_CAVITY_RIB)
+
+    let base_floor = app21.math_geo.mesh_vertex_count(mb)
+    for vi_u64 in 0..total_v_cav {
+        let vx = cav_x[vi_u64]
+        let vz = cav_z[vi_u64]
+        let _ = app21.math_geo.push_vertex(
+            mut mb,
+            app21.math_geo.v3(vx, CAVITY_FLOOR_Y, vz),
+            app21.math_geo.v3(0.0, 1.0, 0.0),
+            vx * 0.48,
+            vz * 0.48,
+            cav_floor_st,
+        )
+    }
+    let total_tris = (app21.map_data.MAP_TRI_INDEX_COUNT / 3).to_u64()
+    for ti in 0..total_tris {
+        let base = (ti * 3).to_u32()
+        let ia = app21.map_data.tri_index(base)
+        let ib = app21.map_data.tri_index(base + 1)
+        let ic = app21.map_data.tri_index(base + 2)
+        let ax = cav_x[ia.to_u64()]
+        let az = cav_z[ia.to_u64()]
+        let bx = cav_x[ib.to_u64()]
+        let bz = cav_z[ib.to_u64()]
+        let cx = cav_x[ic.to_u64()]
+        let cz = cav_z[ic.to_u64()]
+        let cross_y = (bz - az) * (cx - ax) - (bx - ax) * (cz - az)
+        if !std.f32.is_finite(cross_y) || std.f32.abs(cross_y) <= 1.0e-10 {
+            continue
+        }
+        if cross_y > 0.0 {
+            app21.math_geo.push_tri(mut mb, base_floor + ia, base_floor + ib, base_floor + ic)
+        } else {
+            app21.math_geo.push_tri(mut mb, base_floor + ia, base_floor + ic, base_floor + ib)
+        }
+    }
+
+    // 全 100 リングを内陸県境と海岸線で厳密分岐し、
+    // - 海岸線: 明色リブ・外側突出を全廃し、内縮位置から海面へ静かに降りる低い段差壁のみ生成
+    // - 内陸県境: 床から +0.001 のフラットなレーザー刻印デカール帯（半幅 half_rib）のみ生成
+    //   （FS_BOARD 側で fwidth AA の刻印線に描画し、外縁は床へ完全シームレス合流）
+    let half_rib = CAVITY_RIB_W * 0.5
+    let up_n = app21.math_geo.v3(0.0, 1.0, 0.0)
+    for r_u64 in 0..app21.map_data.MAP_RING_COUNT.to_u64() {
+        let r_idx = r_u64.to_u32()
+        let r_start = app21.map_data.ring_start(r_idx)
+        let r_len = app21.map_data.ring_len(r_idx)
+        if r_len < 3 {
+            continue
+        }
+        let out_sign = map_ring_outward_sign(r_idx)
+        let arc_u: f32 = 0.0
+        for ei_u64 in 0..r_len.to_u64() {
+            let ei = ei_u64.to_u32()
+            let next_ei = (ei + 1) % r_len
+            let g0 = app21.map_data.ring_vert(r_start + ei)
+            let g1 = app21.map_data.ring_vert(r_start + next_ei)
+            let ox0_raw = app21.map_data.vert_x(g0)
+            let oz0_raw = app21.map_data.vert_z(g0)
+            let ox1_raw = app21.map_data.vert_x(g1)
+            let oz1_raw = app21.map_data.vert_z(g1)
+            let ek = undirected_edge_key(ox0_raw, oz0_raw, ox1_raw, oz1_raw)
+            let is_inland = (edge_counts.lookup(ek) ?? 0) >= 2
+
+            let e0x = cav_x[g0.to_u64()]
+            let e0z = cav_z[g0.to_u64()]
+            let e1x = cav_x[g1.to_u64()]
+            let e1z = cav_z[g1.to_u64()]
+            let dx = e1x - e0x
+            let dz = e1z - e0z
+            let elen2 = dx * dx + dz * dz
+            if !std.f32.is_finite(elen2) || elen2 <= 1.0e-10 {
+                continue
+            }
+            let elen = std.f32.sqrt(elen2)
+            let inv_e = 1.0 / elen
+            let ox = (dz * inv_e) * out_sign
+            let oz = (-dx * inv_e) * out_sign
+            let arc0 = arc_u
+            let arc1 = arc_u + elen
+            arc_u += elen
+
+            if !is_inland {
+                // 海岸線エッジ: 外側突出ゼロ・明色リブゼロ。未配置時にキャビティ床が海面へ静かに降りる段差壁のみ
+                let n_coast = app21.math_geo.norm_safe(app21.math_geo.v3(ox, 0.15, oz), app21.math_geo.v3(1.0, 0.0, 0.0))
+                let pc0 = app21.math_geo.v3(e0x, CAVITY_FLOOR_Y, e0z)
+                let pc1 = app21.math_geo.v3(e1x, CAVITY_FLOOR_Y, e1z)
+                let pc2 = app21.math_geo.v3(e1x, OCEAN_Y, e1z)
+                let pc3 = app21.math_geo.v3(e0x, OCEAN_Y, e0z)
+                let v0 = app21.math_geo.push_vertex(mut mb, pc0, n_coast, 0.0, 1.0, coast_top_st)
+                let v1 = app21.math_geo.push_vertex(mut mb, pc1, n_coast, elen * 0.5, 1.0, coast_top_st)
+                let v2 = app21.math_geo.push_vertex(mut mb, pc2, n_coast, elen * 0.5, 0.0, coast_bot_st)
+                let v3 = app21.math_geo.push_vertex(mut mb, pc3, n_coast, 0.0, 0.0, coast_bot_st)
+                if out_sign > 0.0 {
+                    push_quad_checked(mut mb, v0, v1, v2, v3, pc0, pc1, pc2, pc3, n_coast)
+                } else {
+                    push_quad_checked(mut mb, v0, v3, v2, v1, pc0, pc3, pc2, pc1, n_coast)
+                }
+                continue
+            }
+
+            // 内陸県境エッジ: 床 +0.001 のフラットなレーザー刻印デカール帯（自県側へ半幅 half_rib）
+            // 頂点マイターで角を隙間なく接続し、uv.x = 中心線からの符号付き正規化横距離 (-1..+1) / uv.y = 沿線距離
+            let m0 = map_ring_vertex_miter(r_idx, ei, out_sign)
+            let m1 = map_ring_vertex_miter(r_idx, next_ei, out_sign)
+            let h0 = std.f32.min(half_rib, std.f32.max(m0.2 * 0.24, 0.009))
+            let h1 = std.f32.min(half_rib, std.f32.max(m1.2 * 0.24, 0.009))
+            let in0x = e0x - m0.0 * h0
+            let in0z = e0z - m0.1 * h0
+            let in1x = e1x - m1.0 * h1
+            let in1z = e1z - m1.1 * h1
+            let side_s: f32 = if out_sign > 0.0 { -1.0 } else { 1.0 }
+
+            let pr0 = app21.math_geo.v3(in0x, CAVITY_RIB_Y, in0z)
+            let pr1 = app21.math_geo.v3(in1x, CAVITY_RIB_Y, in1z)
+            let pr2 = app21.math_geo.v3(e1x, CAVITY_RIB_Y, e1z)
+            let pr3 = app21.math_geo.v3(e0x, CAVITY_RIB_Y, e0z)
+            let r0 = app21.math_geo.push_vertex(mut mb, pr0, up_n, side_s, arc0, rib_st)
+            let r1 = app21.math_geo.push_vertex(mut mb, pr1, up_n, side_s, arc1, rib_st)
+            let r2 = app21.math_geo.push_vertex(mut mb, pr2, up_n, 0.0, arc1, rib_st)
+            let r3 = app21.math_geo.push_vertex(mut mb, pr3, up_n, 0.0, arc0, rib_st)
+            if out_sign > 0.0 {
+                push_quad_checked(mut mb, r0, r1, r2, r3, pr0, pr1, pr2, pr3, up_n)
+            } else {
+                push_quad_checked(mut mb, r0, r3, r2, r1, pr0, pr3, pr2, pr1, up_n)
+            }
+        }
+    }
+
+    // --- (d) 沖縄インセット真鍮仕切り枠 ---
+    append_brass_inset_frame(
+        mut mb,
+        app21.map_data.OKINAWA_INSET_MIN_X,
+        app21.map_data.OKINAWA_INSET_MIN_Z,
+        app21.map_data.OKINAWA_INSET_MAX_X,
+        app21.map_data.OKINAWA_INSET_MAX_Z,
+        9999.0,
+        9999.0,
+    )
+
+    // --- (e) 盤面外周のウォールナット木枠＆四隅真鍮コーナープレート・マイナスネジ ---
+    append_walnut_outer_frame(
+        mut mb,
+        app21.map_data.BOARD_MIN_X,
+        app21.map_data.BOARD_MIN_Z,
+        app21.map_data.BOARD_MAX_X,
+        app21.map_data.BOARD_MAX_Z,
+    )
+
+    mb
+}
+
+// 真鍮ドームマーカーピン（拡大インセット対象の本土実位置を示す。未配置時は盤面から立ち上がり、配置後も上面にドーム頭が見える）
+priv fn append_brass_marker_pin(
+    mut mb: app21.math_geo.MeshBuilder,
+    cx: f32,
+    cz: f32,
+) {
+    let brass_shaft = app21.math_geo.style_new(0.80, 0.64, 0.32, 0.24, 0.96, app21.math_geo.MAT_BRASS)
+    let brass_dome = app21.math_geo.style_new(0.92, 0.76, 0.40, 0.18, 0.97, app21.math_geo.MAT_BRASS)
+    let n_segs: u32 = 12
+    let shaft_r: f32 = 0.022
+    let dome_r: f32 = 0.055
+    let y_bot = OCEAN_Y
+    let y_head_base = PIECE_TOP_Y + 0.008
+    let y_head_mid = y_head_base + 0.014
+    let y_head_apex = y_head_base + 0.028
+
+    // 細い真鍮軸（OCEAN_Y .. y_head_base）
+    let s_top = Vec.with_capacity<u32>(n_segs.to_u64())
+    let s_bot = Vec.with_capacity<u32>(n_segs.to_u64())
+    // ドーム頭リング（外周・中間）
+    let d_bot = Vec.with_capacity<u32>(n_segs.to_u64())
+    let d_mid = Vec.with_capacity<u32>(n_segs.to_u64())
+    let d_in = Vec.with_capacity<u32>(n_segs.to_u64())
+
+    let apex_v = app21.math_geo.push_vertex(
+        mut mb,
+        app21.math_geo.v3(cx, y_head_apex, cz),
+        app21.math_geo.v3(0.0, 1.0, 0.0),
+        0.5,
+        0.5,
+        brass_dome,
+    )
+
+    for i in 0..n_segs.to_u64() {
+        let ang = (i.to_f32() / n_segs.to_f32()) * std.f32.TAU
+        let ca = std.f32.cos(ang)
+        let sa = std.f32.sin(ang)
+        let ns = app21.math_geo.norm_safe(app21.math_geo.v3(ca, 0.0, sa), app21.math_geo.v3(1.0, 0.0, 0.0))
+        let nm = app21.math_geo.norm_safe(app21.math_geo.v3(ca * 0.65, 0.76, sa * 0.65), app21.math_geo.v3(0.0, 1.0, 0.0))
+        let ni = app21.math_geo.norm_safe(app21.math_geo.v3(ca * 0.28, 0.96, sa * 0.28), app21.math_geo.v3(0.0, 1.0, 0.0))
+
+        let sx = cx + ca * shaft_r
+        let sz = cz + sa * shaft_r
+        s_top.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(sx, y_head_base, sz), ns, 0.5, 1.0, brass_shaft))
+        s_bot.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(sx, y_bot, sz), ns, 0.5, 0.0, brass_shaft))
+
+        let dx = cx + ca * dome_r
+        let dz = cz + sa * dome_r
+        let ix = cx + ca * dome_r * 0.56
+        let iz = cz + sa * dome_r * 0.56
+        d_bot.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(dx, y_head_base, dz), ns, 0.5 + ca * 0.5, 0.0, brass_dome))
+        d_mid.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(dx, y_head_mid, dz), nm, 0.5 + ca * 0.5, 0.5 + sa * 0.5, brass_dome))
+        d_in.push(app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ix, y_head_apex - 0.006, iz), ni, 0.5 + ca * 0.28, 0.5 + sa * 0.28, brass_dome))
+    }
+
+    for i in 0..n_segs.to_u64() {
+        let j = (i + 1) % n_segs.to_u64()
+        app21.math_geo.push_quad(mut mb, s_top[i], s_top[j], s_bot[j], s_bot[i])
+        app21.math_geo.push_quad(mut mb, d_mid[i], d_mid[j], d_bot[j], d_bot[i])
+        app21.math_geo.push_quad(mut mb, d_in[i], d_in[j], d_mid[j], d_mid[i])
+        app21.math_geo.push_tri(mut mb, apex_v, d_in[j], d_in[i])
+    }
+}
+
+// 望ましい外向き方向 n_hint に合わせた厳密法線付き表向き三角形を出力する
+priv fn push_face_tri(
+    mut mb: app21.math_geo.MeshBuilder,
+    p0: app21.math_geo.Vec3,
+    p1: app21.math_geo.Vec3,
+    p2: app21.math_geo.Vec3,
+    n_hint: app21.math_geo.Vec3,
+    u0: f32,
+    v0: f32,
+    u1: f32,
+    v1: f32,
+    u2: f32,
+    v2: f32,
+    style: app21.math_geo.MaterialStyle,
+) {
+    let g = app21.math_geo.cross(app21.math_geo.sub(p1, p0), app21.math_geo.sub(p2, p0))
+    if app21.math_geo.len_sq(g) <= 1.0e-13 {
+        return
+    }
+    let flip = app21.math_geo.dot(g, n_hint) < 0.0
+    let n = app21.math_geo.norm_safe(if flip { app21.math_geo.scale(g, -1.0) } else { g }, n_hint)
+    let i0 = app21.math_geo.push_vertex(mut mb, p0, n, u0, v0, style)
+    let i1 = app21.math_geo.push_vertex(mut mb, p1, n, u1, v1, style)
+    let i2 = app21.math_geo.push_vertex(mut mb, p2, n, u2, v2, style)
+    if flip {
+        app21.math_geo.push_tri(mut mb, i0, i2, i1)
+    } else {
+        app21.math_geo.push_tri(mut mb, i0, i1, i2)
+    }
+}
+
+// 平面四角形を望ましい外向き方向 n_hint に合わせた厳密法線付き表向き 2 三角形で出力する
+priv fn push_face_quad(
+    mut mb: app21.math_geo.MeshBuilder,
+    p0: app21.math_geo.Vec3,
+    p1: app21.math_geo.Vec3,
+    p2: app21.math_geo.Vec3,
+    p3: app21.math_geo.Vec3,
+    n_hint: app21.math_geo.Vec3,
+    u0: f32,
+    v0: f32,
+    u1: f32,
+    v1: f32,
+    u2: f32,
+    v2: f32,
+    u3: f32,
+    v3: f32,
+    style: app21.math_geo.MaterialStyle,
+) {
+    let g1 = app21.math_geo.cross(app21.math_geo.sub(p1, p0), app21.math_geo.sub(p2, p0))
+    let g2 = app21.math_geo.cross(app21.math_geo.sub(p2, p0), app21.math_geo.sub(p3, p0))
+    let g = app21.math_geo.add(g1, g2)
+    if app21.math_geo.len_sq(g) <= 1.0e-13 {
+        return
+    }
+    let flip = app21.math_geo.dot(g, n_hint) < 0.0
+    let n = app21.math_geo.norm_safe(if flip { app21.math_geo.scale(g, -1.0) } else { g }, n_hint)
+    let i0 = app21.math_geo.push_vertex(mut mb, p0, n, u0, v0, style)
+    let i1 = app21.math_geo.push_vertex(mut mb, p1, n, u1, v1, style)
+    let i2 = app21.math_geo.push_vertex(mut mb, p2, n, u2, v2, style)
+    let i3 = app21.math_geo.push_vertex(mut mb, p3, n, u3, v3, style)
+    if flip {
+        push_quad_checked(mut mb, i0, i3, i2, i1, p0, p3, p2, p1, n)
+    } else {
+        push_quad_checked(mut mb, i0, i1, i2, i3, p0, p1, p2, p3, n)
+    }
+}
+
+// リーダーライン進行距離 s における上面 Y 高さ（枠基部 s <= 0.065 は水平 +0.036 -> s >= 0.365 で +0.228 へ smoothstep 立ち上げ）
+priv fn leader_top_y(s: f32) -> f32 {
+    let u = std.f32.clamp((s - 0.065) / 0.30, 0.0, 1.0)
+    let sm = u * u * (3.0 - 2.0 * u)
+    0.036 + (0.228 - 0.036) * sm
+}
+
+// 真鍮リーダーラインの閉じた 1 区間立体バー（s0..s1・半幅 hw0 -> hw1・厚み 0.014）
+priv fn append_leader_bar_seg(
+    mut mb: app21.math_geo.MeshBuilder,
+    ax: f32,
+    az: f32,
+    ux: f32,
+    uz: f32,
+    rx: f32,
+    rz: f32,
+    s0: f32,
+    s1: f32,
+    hw0: f32,
+    hw1: f32,
+    style: app21.math_geo.MaterialStyle,
+) {
+    if s1 <= s0 + 1.0e-4 || hw0 <= 1.0e-4 || hw1 <= 1.0e-4 {
+        return
+    }
+    let thick: f32 = 0.014
+    let yt0 = leader_top_y(s0)
+    let yb0 = yt0 - thick
+    let yt1 = leader_top_y(s1)
+    let yb1 = yt1 - thick
+
+    let cx0 = ax + ux * s0
+    let cz0 = az + uz * s0
+    let cx1 = ax + ux * s1
+    let cz1 = az + uz * s1
+
+    let t0l = app21.math_geo.v3(cx0 - rx * hw0, yt0, cz0 - rz * hw0)
+    let t0r = app21.math_geo.v3(cx0 + rx * hw0, yt0, cz0 + rz * hw0)
+    let t1r = app21.math_geo.v3(cx1 + rx * hw1, yt1, cz1 + rz * hw1)
+    let t1l = app21.math_geo.v3(cx1 - rx * hw1, yt1, cz1 - rz * hw1)
+
+    let b0l = app21.math_geo.v3(cx0 - rx * hw0, yb0, cz0 - rz * hw0)
+    let b0r = app21.math_geo.v3(cx0 + rx * hw0, yb0, cz0 + rz * hw0)
+    let b1r = app21.math_geo.v3(cx1 + rx * hw1, yb1, cz1 + rz * hw1)
+    let b1l = app21.math_geo.v3(cx1 - rx * hw1, yb1, cz1 - rz * hw1)
+
+    // 上面・底面・背面・前面・左側面・右側面（全 6 面閉構造）
+    push_face_quad(mut mb, t0l, t0r, t1r, t1l, app21.math_geo.v3(0.0, 1.0, 0.0), s0, 0.0, s0, 1.0, s1, 1.0, s1, 0.0, style)
+    push_face_quad(mut mb, b0l, b1l, b1r, b0r, app21.math_geo.v3(0.0, -1.0, 0.0), s0, 0.0, s1, 0.0, s1, 1.0, s0, 1.0, style)
+    push_face_quad(mut mb, t0l, b0l, b0r, t0r, app21.math_geo.v3(-ux, 0.0, -uz), 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, style)
+    push_face_quad(mut mb, t1r, b1r, b1l, t1l, app21.math_geo.v3(ux, 0.0, uz), 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, style)
+    push_face_quad(mut mb, t0l, t1l, b1l, b0l, app21.math_geo.v3(-rx, 0.0, -rz), s0, 1.0, s1, 1.0, s1, 0.0, s0, 0.0, style)
+    push_face_quad(mut mb, t1r, t0r, b0r, b1r, app21.math_geo.v3(rx, 0.0, rz), s1, 1.0, s0, 1.0, s0, 0.0, s1, 0.0, style)
+}
+
+// 真鍮拡大インセット枠外側面から本土ピンを指す 3D 海図風真鍮破線リーダーライン＋三角矢じり
+priv fn append_brass_leader_line(
+    mut mb: app21.math_geo.MeshBuilder,
+    ok0x: f32,
+    ok0z: f32,
+    ok1x: f32,
+    ok1z: f32,
+    pin_x: f32,
+    pin_z: f32,
+) {
+    let cx = 0.5 * (ok0x + ok1x)
+    let cz = 0.5 * (ok0z + ok1z)
+    let hx_outer = 0.5 * (ok1x - ok0x) + 0.028
+    let hz_outer = 0.5 * (ok1z - ok0z) + 0.028
+    let dx = pin_x - cx
+    let dz = pin_z - cz
+    let tx = hx_outer / std.f32.max(std.f32.abs(dx), 0.000001)
+    let tz = hz_outer / std.f32.max(std.f32.abs(dz), 0.000001)
+    let t = std.f32.min(tx, tz)
+    let ax = cx + dx * t
+    let az = cz + dz * t
+
+    let lx = pin_x - ax
+    let lz = pin_z - az
+    let len = std.f32.sqrt(lx * lx + lz * lz)
+    if !std.f32.is_finite(len) || len <= 0.14 {
+        return
+    }
+    let ux = lx / len
+    let uz = lz / len
+    let rx = -uz
+    let rz = ux
+
+    let brass_leader = app21.math_geo.style_new(0.96, 0.80, 0.42, 0.32, 0.86, app21.math_geo.MAT_BRASS)
+    let s_tip = len - 0.068
+    let head_len_raw = std.f32.min(0.24, std.f32.max(0.15, (s_tip - 0.08) * 0.26))
+    let head_len = std.f32.min(head_len_raw, std.f32.max(s_tip - 0.04, 0.04))
+    let s_base = s_tip - head_len
+    let head_hw: f32 = 0.092
+
+    // 1) 枠側ジョイント基部テーパーラグ（s = 0.0 .. 0.065, 半幅 0.044 -> 0.024）
+    let lug_end = std.f32.min(0.065, s_base)
+    if lug_end > 0.01 {
+        append_leader_bar_seg(mut mb, ax, az, ux, uz, rx, rz, 0.0, lug_end, 0.044, 0.024, brass_leader)
+    }
+
+    // 2) 中間の海図風真鍮破線（ピッチ約 0.23, ダッシュ比率 62%, ギャップ 38%, 半幅 0.024）
+    let s_dash_start: f32 = 0.085
+    let s_dash_end = s_base - 0.035
+    let dash_span = s_dash_end - s_dash_start
+    if dash_span > 0.02 {
+        let n_est = ((dash_span + 0.38 * 0.23) / 0.23 + 0.5).to_u32()
+        let n_dashes: u32 = if n_est < 1 { 1 } else { n_est }
+        if n_dashes == 1 {
+            append_leader_bar_seg(mut mb, ax, az, ux, uz, rx, rz, s_dash_start, s_dash_end, 0.024, 0.024, brass_leader)
+        } else {
+            let pitch = dash_span / (n_dashes.to_f32() - 0.38)
+            let d_len = pitch * 0.62
+            for k in 0..n_dashes.to_u64() {
+                let ds0 = s_dash_start + k.to_f32() * pitch
+                let ds1 = ds0 + d_len
+                append_leader_bar_seg(mut mb, ax, az, ux, uz, rx, rz, ds0, ds1, 0.024, 0.024, brass_leader)
+            }
+        }
+    }
+
+    // 3) ピン直前の 3D 三角矢じりプリズム（上面・左右斜側面・背面・底面の閉構造）
+    if head_len > 0.02 {
+        let thick: f32 = 0.014
+        let yt_base = leader_top_y(s_base)
+        let yb_base = yt_base - thick
+        let yt_tip = leader_top_y(s_tip)
+        let yb_tip = yt_tip - thick
+
+        let bx = ax + ux * s_base
+        let bz = az + uz * s_base
+        let tx_p = ax + ux * s_tip
+        let tz_p = az + uz * s_tip
+
+        let t_tip = app21.math_geo.v3(tx_p, yt_tip, tz_p)
+        let t_l = app21.math_geo.v3(bx - rx * head_hw, yt_base, bz - rz * head_hw)
+        let t_r = app21.math_geo.v3(bx + rx * head_hw, yt_base, bz + rz * head_hw)
+
+        let b_tip = app21.math_geo.v3(tx_p, yb_tip, tz_p)
+        let b_l = app21.math_geo.v3(bx - rx * head_hw, yb_base, bz - rz * head_hw)
+        let b_r = app21.math_geo.v3(bx + rx * head_hw, yb_base, bz + rz * head_hw)
+
+        let n_left = app21.math_geo.norm_safe(
+            app21.math_geo.v3(ux * head_hw - rx * head_len, 0.0, uz * head_hw - rz * head_len),
+            app21.math_geo.v3(-rx, 0.0, -rz),
+        )
+        let n_right = app21.math_geo.norm_safe(
+            app21.math_geo.v3(ux * head_hw + rx * head_len, 0.0, uz * head_hw + rz * head_len),
+            app21.math_geo.v3(rx, 0.0, rz),
+        )
+
+        // 上面・底面・背面・左斜側面・右斜側面
+        push_face_tri(mut mb, t_tip, t_l, t_r, app21.math_geo.v3(0.0, 1.0, 0.0), 0.5, 1.0, 0.0, 0.0, 1.0, 0.0, brass_leader)
+        push_face_tri(mut mb, b_tip, b_r, b_l, app21.math_geo.v3(0.0, -1.0, 0.0), 0.5, 1.0, 1.0, 0.0, 0.0, 0.0, brass_leader)
+        push_face_quad(mut mb, t_l, b_l, b_r, t_r, app21.math_geo.v3(-ux, 0.0, -uz), 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, brass_leader)
+        push_face_quad(mut mb, t_tip, t_l, b_l, b_tip, n_left, 1.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, brass_leader)
+        push_face_quad(mut mb, t_tip, b_tip, b_r, t_r, n_right, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, brass_leader)
+    }
+}
+
+// 1 枠ぶんの真鍮拡大インセット枠（面取りフレーム＋四隅マイナスネジ＋任意の本土ドームマーカーピン＆破線矢印）
+priv fn append_brass_inset_frame(
+    mut mb: app21.math_geo.MeshBuilder,
+    ok0x: f32,
+    ok0z: f32,
+    ok1x: f32,
+    ok1z: f32,
+    pin_x: f32,
+    pin_z: f32,
+) {
+    let brass_st = app21.math_geo.style_new(0.84, 0.68, 0.36, 0.24, 0.96, app21.math_geo.MAT_BRASS)
+    let bar_w: f32 = 0.055
+    let bar_top: f32 = 0.022
+    append_beveled_box(mut mb, ok0x - bar_w, OCEAN_Y, ok0z - bar_w, ok1x + bar_w, bar_top, ok0z, 0.012, 1.2, brass_st)
+    append_beveled_box(mut mb, ok0x - bar_w, OCEAN_Y, ok1z, ok1x + bar_w, bar_top, ok1z + bar_w, 0.012, 1.2, brass_st)
+    append_beveled_box(mut mb, ok0x - bar_w, OCEAN_Y, ok0z, ok0x, bar_top, ok1z, 0.012, 1.2, brass_st)
+    append_beveled_box(mut mb, ok1x, OCEAN_Y, ok0z, ok1x + bar_w, bar_top, ok1z, 0.012, 1.2, brass_st)
+    append_brass_screw(mut mb, ok0x - bar_w * 0.5, bar_top, ok0z - bar_w * 0.5, 0.036, 0.036, 0.014, 0.4)
+    append_brass_screw(mut mb, ok1x + bar_w * 0.5, bar_top, ok0z - bar_w * 0.5, 0.036, 0.036, 0.014, 1.1)
+    append_brass_screw(mut mb, ok0x - bar_w * 0.5, bar_top, ok1z + bar_w * 0.5, 0.036, 0.036, 0.014, 2.2)
+    append_brass_screw(mut mb, ok1x + bar_w * 0.5, bar_top, ok1z + bar_w * 0.5, 0.036, 0.036, 0.014, 0.8)
+
+    if std.f32.is_finite(pin_x) && std.f32.is_finite(pin_z) && pin_x < 900.0 && pin_z < 900.0 {
+        append_brass_marker_pin(mut mb, pin_x, pin_z)
+        append_brass_leader_line(mut mb, ok0x, ok0z, ok1x, ok1z, pin_x, pin_z)
+    }
+}
+
+// 盤面外周のウォールナット木枠＆真鍮ライナー＆四隅真鍮コーナープレート・マイナスネジ
+priv fn append_walnut_outer_frame(
+    mut mb: app21.math_geo.MeshBuilder,
+    board_min_x: f32,
+    board_min_z: f32,
+    board_max_x: f32,
+    board_max_z: f32,
+) {
+    let brass_st = app21.math_geo.style_new(0.84, 0.68, 0.36, 0.24, 0.96, app21.math_geo.MAT_BRASS)
+    let walnut_st = app21.math_geo.style_new(0.24, 0.14, 0.08, 0.44, 0.0, app21.math_geo.MAT_WALNUT_FRAME)
+    let bx0 = board_min_x - 0.35
+    let bx1 = board_max_x + 0.35
+    let bz0 = board_min_z - 0.35
+    let bz1 = board_max_z + 0.35
+    let fw: f32 = 0.62
+    let fy1: f32 = 0.24
+    let liner_w: f32 = 0.045
+    let liner_y: f32 = 0.06
+    append_box(mut mb, bx0 - liner_w, OCEAN_Y, bz0 - liner_w, bx1 + liner_w, liner_y, bz0, 1.0, brass_st)
+    append_box(mut mb, bx0 - liner_w, OCEAN_Y, bz1, bx1 + liner_w, liner_y, bz1 + liner_w, 1.0, brass_st)
+    append_box(mut mb, bx0 - liner_w, OCEAN_Y, bz0, bx0, liner_y, bz1, 1.0, brass_st)
+    append_box(mut mb, bx1, OCEAN_Y, bz0, bx1 + liner_w, liner_y, bz1, 1.0, brass_st)
+
+    append_beveled_box(mut mb, bx0 - fw, OCEAN_Y, bz0 - fw, bx1 + fw, fy1, bz0 - liner_w, 0.055, 0.45, walnut_st)
+    append_beveled_box(mut mb, bx0 - fw, OCEAN_Y, bz1 + liner_w, bx1 + fw, fy1, bz1 + fw, 0.055, 0.45, walnut_st)
+    append_beveled_box(mut mb, bx0 - fw, OCEAN_Y, bz0 - liner_w, bx0 - liner_w, fy1, bz1 + liner_w, 0.055, 0.45, walnut_st)
+    append_beveled_box(mut mb, bx1 + liner_w, OCEAN_Y, bz0 - liner_w, bx1 + fw, fy1, bz1 + liner_w, 0.055, 0.45, walnut_st)
+
+    let cp_len: f32 = 1.05
+    let cp_y: f32 = fy1 + 0.014
+    // 左上
+    append_beveled_box(mut mb, bx0 - fw - 0.01, fy1 - 0.02, bz0 - fw - 0.01, bx0 - fw + cp_len, cp_y, bz0 - liner_w + 0.01, 0.012, 1.0, brass_st)
+    append_beveled_box(mut mb, bx0 - fw - 0.01, fy1 - 0.02, bz0 - fw - 0.01, bx0 - liner_w + 0.01, cp_y, bz0 - fw + cp_len, 0.012, 1.0, brass_st)
+    append_brass_screw(mut mb, bx0 - fw * 0.5, cp_y, bz0 - fw * 0.5, 0.075, 0.075, 0.022, 0.55)
+    // 右上
+    append_beveled_box(mut mb, bx1 + fw - cp_len, fy1 - 0.02, bz0 - fw - 0.01, bx1 + fw + 0.01, cp_y, bz0 - liner_w + 0.01, 0.012, 1.0, brass_st)
+    append_beveled_box(mut mb, bx1 + liner_w - 0.01, fy1 - 0.02, bz0 - fw - 0.01, bx1 + fw + 0.01, cp_y, bz0 - fw + cp_len, 0.012, 1.0, brass_st)
+    append_brass_screw(mut mb, bx1 + fw * 0.5, cp_y, bz0 - fw * 0.5, 0.075, 0.075, 0.022, 1.25)
+    // 左下
+    append_beveled_box(mut mb, bx0 - fw - 0.01, fy1 - 0.02, bz1 + liner_w - 0.01, bx0 - fw + cp_len, cp_y, bz1 + fw + 0.01, 0.012, 1.0, brass_st)
+    append_beveled_box(mut mb, bx0 - fw - 0.01, fy1 - 0.02, bz1 + fw - cp_len, bx0 - liner_w + 0.01, cp_y, bz1 + fw + 0.01, 0.012, 1.0, brass_st)
+    append_brass_screw(mut mb, bx0 - fw * 0.5, cp_y, bz1 + fw * 0.5, 0.075, 0.075, 0.022, 2.05)
+    // 右下
+    append_beveled_box(mut mb, bx1 + fw - cp_len, fy1 - 0.02, bz1 + liner_w - 0.01, bx1 + fw + 0.01, cp_y, bz1 + fw + 0.01, 0.012, 1.0, brass_st)
+    append_beveled_box(mut mb, bx1 + liner_w - 0.01, fy1 - 0.02, bz1 + fw - cp_len, bx1 + fw + 0.01, cp_y, bz1 + fw + 0.01, 0.012, 1.0, brass_st)
+    append_brass_screw(mut mb, bx1 + fw * 0.5, cp_y, bz1 + fw * 0.5, 0.075, 0.075, 0.022, 0.25)
+}
+
+// --- 動的 WBD1 世界ボード用 3D ジオメトリ生成ヘルパー ---
+
+priv fn dyn_ring_outward_sign(
+    vx: [f32],
+    vz: [f32],
+    r_start: u32,
+    r_len: u32,
+    r_verts: [u32],
+) -> f32 {
+    if r_len < 3 {
+        return 1.0
+    }
+    let acc: f32 = 0.0
+    for i_u64 in 0..r_len.to_u64() {
+        let i = i_u64.to_u32()
+        let v0 = r_verts[(r_start + i).to_u64()].to_u64()
+        let v1 = r_verts[(r_start + ((i + 1) % r_len)).to_u64()].to_u64()
+        acc += vx[v0] * vz[v1] - vx[v1] * vz[v0]
+    }
+    if acc >= 0.0 { 1.0 } else { -1.0 }
+}
+
+priv fn dyn_ring_vertex_miter(
+    vx: [f32],
+    vz: [f32],
+    r_start: u32,
+    r_len: u32,
+    r_verts: [u32],
+    ei: u32,
+    out_sign: f32,
+) -> (f32, f32, f32) {
+    let prev_i = if ei == 0 { r_len - 1 } else { ei - 1 }
+    let next_i = (ei + 1) % r_len
+    let vp = r_verts[(r_start + prev_i).to_u64()].to_u64()
+    let vc = r_verts[(r_start + ei).to_u64()].to_u64()
+    let vn = r_verts[(r_start + next_i).to_u64()].to_u64()
+
+    let dx0 = vx[vc] - vx[vp]
+    let dz0 = vz[vc] - vz[vp]
+    let l0 = std.f32.sqrt(std.f32.max(dx0 * dx0 + dz0 * dz0, 1.0e-12))
+    let dx1 = vx[vn] - vx[vc]
+    let dz1 = vz[vn] - vz[vc]
+    let l1 = std.f32.sqrt(std.f32.max(dx1 * dx1 + dz1 * dz1, 1.0e-12))
+
+    let n0x = (dz0 / l0) * out_sign
+    let n0z = (-dx0 / l0) * out_sign
+    let n1x = (dz1 / l1) * out_sign
+    let n1z = (-dx1 / l1) * out_sign
+
+    let bx = n0x + n1x
+    let bz = n0z + n1z
+    let bl2 = bx * bx + bz * bz
+    let min_l = std.f32.min(l0, l1)
+    if bl2 <= 1.0e-8 {
+        return (n1x, n1z, min_l)
+    }
+    let bl = std.f32.sqrt(bl2)
+    let ux = bx / bl
+    let uz = bz / bl
+    let cos_h = std.f32.max(ux * n1x + uz * n1z, 0.68)
+    let miter = std.f32.min(1.0 / cos_h, 1.45)
+    (ux * miter, uz * miter, min_l)
+}
+
+priv fn dyn_ring_inset_scale(
+    vx: [f32],
+    vz: [f32],
+    r_start: u32,
+    r_len: u32,
+    r_verts: [u32],
+) -> f32 {
+    if r_len < 3 {
+        return 1.0
+    }
+    let min_x: f32 = 1.0e9
+    let max_x: f32 = -1.0e9
+    let min_z: f32 = 1.0e9
+    let max_z: f32 = -1.0e9
+    for i_u64 in 0..r_len.to_u64() {
+        let i = i_u64.to_u32()
+        let v = r_verts[(r_start + i).to_u64()].to_u64()
+        let x = vx[v]
+        let z = vz[v]
+        if x < min_x { min_x = x }
+        if x > max_x { max_x = x }
+        if z < min_z { min_z = z }
+        if z > max_z { max_z = z }
+    }
+    let dim = std.f32.min(max_x - min_x, max_z - min_z)
+    std.f32.clamp(dim / 0.30, 0.22, 1.0)
+}
+
+// piece_kind == 1 が Phase 5 の 2 段構造（下段ラグーン台座リング vert_relief_h < 0.25 を保有）かを判定する
+// （旧テスト用の単一リング混在ピースは false を返し従来パスへ安全フォールバックする）
+priv fn piece_is_two_tier_reef(b: app21.board_store.DynamicBoard, p_u64: u64) -> bool {
+    let pref = b.table[p_u64]
+    if pref.piece_kind != app21.map_types.PIECE_KIND_REEF_ISLAND {
+        return false
+    }
+    let geo = b.piece_geo[p_u64]
+    for rk in 0..geo.ring_count.to_u64() {
+        let r_idx = (geo.ring_first + rk.to_u32()).to_u64()
+        let r_start = b.ring_start[r_idx]
+        let r_len = b.ring_len[r_idx]
+        if r_len >= 3 {
+            let v0 = b.ring_verts[r_start.to_u64()].to_u64()
+            if b.vert_relief_h[v0] < 0.25 {
+                return true
+            }
+        }
+    }
+    false
+}
+
+priv fn build_edge_occurrence_map_dynamic(
+    b: app21.board_store.DynamicBoard,
+    ring_skip: [u32],
+) -> Map<u64, u32> {
+    let counts = Map.new<u64, u32>()
+    let nr = b.ring_start.len()
+    for r_u64 in 0..nr {
+        if r_u64 < ring_skip.len() && ring_skip[r_u64] != 0 {
+            continue
+        }
+        let r_start = b.ring_start[r_u64]
+        let r_len = b.ring_len[r_u64]
+        if r_len < 3 {
+            continue
+        }
+        for ei_u64 in 0..r_len.to_u64() {
+            let ei = ei_u64.to_u32()
+            let g0 = b.ring_verts[(r_start + ei).to_u64()].to_u64()
+            let g1 = b.ring_verts[(r_start + ((ei + 1) % r_len)).to_u64()].to_u64()
+            let ek = undirected_edge_key(b.vert_x[g0], b.vert_z[g0], b.vert_x[g1], b.vert_z[g1])
+            let prev = counts.lookup(ek) ?? 0
+            counts.insert(ek, prev + 1)
+        }
+    }
+    counts
+}
+
+// 動的ボード用: 全可動ピースの統合メッシュ＆ピース別レンジ（最大 64 ピース）
+pub fn build_all_pieces_mesh_dynamic(b: app21.board_store.DynamicBoard) -> PiecesMeshData {
+    let total_v = b.vert_x.len()
+    let total_tris = b.tri_indices.len() / 3
+    let mb = app21.math_geo.mesh_with_capacity(total_v * 4 + 1024, total_tris * 3 + b.ring_verts.len() * 12)
+    let first: [u32; 64] = [0; 64]
+    let count: [u32; 64] = [0; 64]
+
+    let rnx = Vec.filled<f32>(total_v, 0.0)
+    let rny = Vec.filled<f32>(total_v, 0.0)
+    let rnz = Vec.filled<f32>(total_v, 0.0)
+
+    for ti in 0..total_tris {
+        let ia = b.tri_indices[ti * 3].to_u64()
+        let ib = b.tri_indices[ti * 3 + 1].to_u64()
+        let ic = b.tri_indices[ti * 3 + 2].to_u64()
+        let ha = std.f32.clamp(b.vert_relief_h[ia], 0.0, 1.0) * PIECE_RELIEF_HEIGHT
+        let hb = std.f32.clamp(b.vert_relief_h[ib], 0.0, 1.0) * PIECE_RELIEF_HEIGHT
+        let hc = std.f32.clamp(b.vert_relief_h[ic], 0.0, 1.0) * PIECE_RELIEF_HEIGHT
+        let pa = app21.math_geo.v3(b.vert_x[ia], ha, b.vert_z[ia])
+        let pb = app21.math_geo.v3(b.vert_x[ib], hb, b.vert_z[ib])
+        let pc = app21.math_geo.v3(b.vert_x[ic], hc, b.vert_z[ic])
+        let fn_raw = app21.math_geo.cross(app21.math_geo.sub(pb, pa), app21.math_geo.sub(pc, pa))
+        let fn_up = if fn_raw.y < 0.0 { app21.math_geo.scale(fn_raw, -1.0) } else { fn_raw }
+        if app21.math_geo.len_sq(fn_up) > 1.0e-12 {
+            rnx[ia] = rnx[ia] + fn_up.x
+            rny[ia] = rny[ia] + fn_up.y
+            rnz[ia] = rnz[ia] + fn_up.z
+            rnx[ib] = rnx[ib] + fn_up.x
+            rny[ib] = rny[ib] + fn_up.y
+            rnz[ib] = rnz[ib] + fn_up.z
+            rnx[ic] = rnx[ic] + fn_up.x
+            rny[ic] = rny[ic] + fn_up.y
+            rnz[ic] = rnz[ic] + fn_up.z
+        }
+    }
+
+    let v_stamp = Vec.filled<u32>(total_v, 0)
+    let v_local = Vec.filled<u32>(total_v, 0)
+    let v_inset_x = Vec.filled<f32>(total_v, 0.0)
+    let v_inset_z = Vec.filled<f32>(total_v, 0.0)
+    let v_inset_d = Vec.filled<f32>(total_v, 0.0)
+    let v_inset_stamp = Vec.filled<u32>(total_v, 0)
+    let uv_s: f32 = 0.52
+    let n_pieces = b.meta.num_pieces.to_u64()
+
+    for p_u64 in 0..n_pieces {
+        let stamp = (p_u64 + 1).to_u32()
+        let pref = b.table[p_u64]
+        let geo = b.piece_geo[p_u64]
+        let is_two_tier_reef = piece_is_two_tier_reef(b, p_u64)
+        let cx = pref.center_x
+        let cz = pref.center_z
+        let idx_begin = mb.indices.len().to_u32()
+
+        for rk in 0..geo.ring_count.to_u64() {
+            let r_idx = (geo.ring_first + rk.to_u32()).to_u64()
+            let r_start = b.ring_start[r_idx]
+            let r_len = b.ring_len[r_idx]
+            if r_len < 3 {
+                continue
+            }
+            let r_v0 = b.ring_verts[r_start.to_u64()].to_u64()
+            let r_rh0 = b.vert_relief_h[r_v0]
+            // 2 段リーフピースの上段小島・環礁リング（rh >= 0.5）は上面を内縮せず実輪郭を維持し、
+            // ベベルを外裾野へわずかに広げて台座へ下ろすことで小島でも自己交差・裏返りゼロを保証する
+            if is_two_tier_reef && r_rh0 >= 0.5 {
+                continue
+            }
+            let out_sign = dyn_ring_outward_sign(b.vert_x, b.vert_z, r_start, r_len, b.ring_verts)
+            let ring_scale = dyn_ring_inset_scale(b.vert_x, b.vert_z, r_start, r_len, b.ring_verts)
+            let base_bevel_ins: f32 = if is_two_tier_reef && r_rh0 < 0.25 { 0.022 } else { PIECE_BEVEL_INSET }
+            let edge_frac: f32 = if is_two_tier_reef && r_rh0 < 0.25 { 0.16 } else { 0.18 }
+            for ei_u64 in 0..r_len.to_u64() {
+                let ei = ei_u64.to_u32()
+                let gvu = b.ring_verts[(r_start + ei).to_u64()].to_u64()
+                let m = dyn_ring_vertex_miter(b.vert_x, b.vert_z, r_start, r_len, b.ring_verts, ei, out_sign)
+                let ins = std.f32.min(base_bevel_ins * ring_scale, m.2 * edge_frac)
+                v_inset_x[gvu] = -m.0 * ins
+                v_inset_z[gvu] = -m.1 * ins
+                v_inset_d[gvu] = ins
+                v_inset_stamp[gvu] = stamp
+            }
+        }
+
+        // 上面メッシュ
+        for ti in 0..geo.tri_count.to_u64() {
+            let base = (geo.tri_start + (ti * 3).to_u32()).to_u64()
+            let ga = b.tri_indices[base]
+            let gb = b.tri_indices[base + 1]
+            let gc = b.tri_indices[base + 2]
+            let gau = ga.to_u64()
+            let gbu = gb.to_u64()
+            let gcu = gc.to_u64()
+
+            let rha = b.vert_relief_h[gau]
+            let rhb = b.vert_relief_h[gbu]
+            let rhc = b.vert_relief_h[gcu]
+            let is_shelf_tri = is_two_tier_reef && rha < 0.25 && rhb < 0.25 && rhc < 0.25
+            let is_island_tri = is_two_tier_reef && rha >= 0.5 && rhb >= 0.5 && rhc >= 0.5
+
+            let ax = b.vert_x[gau] - cx + (if v_inset_stamp[gau] == stamp { v_inset_x[gau] } else { 0.0 })
+            let az = b.vert_z[gau] - cz + (if v_inset_stamp[gau] == stamp { v_inset_z[gau] } else { 0.0 })
+            let bx = b.vert_x[gbu] - cx + (if v_inset_stamp[gbu] == stamp { v_inset_x[gbu] } else { 0.0 })
+            let bz = b.vert_z[gbu] - cz + (if v_inset_stamp[gbu] == stamp { v_inset_z[gbu] } else { 0.0 })
+            let cx_v = b.vert_x[gcu] - cx + (if v_inset_stamp[gcu] == stamp { v_inset_x[gcu] } else { 0.0 })
+            let cz_v = b.vert_z[gcu] - cz + (if v_inset_stamp[gcu] == stamp { v_inset_z[gcu] } else { 0.0 })
+            let cross_y = (bz - az) * (cx_v - ax) - (bx - ax) * (cz_v - az)
+            if !std.f32.is_finite(cross_y) || std.f32.abs(cross_y) <= 1.0e-10 {
+                continue
+            }
+
+            let top_y: f32 = if is_shelf_tri { REEF_SHELF_TOP_Y } else { PIECE_TOP_Y }
+            let g_ids: [u32; 3] = [ga, gb, gc]
+            let l_ids: [u32; 3] = [0, 0, 0]
+            for k in 0..3 {
+                let gvu = g_ids[k].to_u64()
+                if v_stamp[gvu] != stamp {
+                    let ix = if v_inset_stamp[gvu] == stamp { v_inset_x[gvu] } else { 0.0 }
+                    let iz = if v_inset_stamp[gvu] == stamp { v_inset_z[gvu] } else { 0.0 }
+                    let lx = b.vert_x[gvu] - cx + ix
+                    let lz = b.vert_z[gvu] - cz + iz
+                    let rh = std.f32.clamp(b.vert_relief_h[gvu], 0.0, 1.0)
+                    let st = if is_shelf_tri {
+                        app21.math_geo.style_new(
+                            0.0,
+                            1.0,
+                            0.0,
+                            0.22,
+                            0.0,
+                            app21.math_geo.MAT_REEF_TOP,
+                        )
+                    } else if is_island_tri {
+                        app21.math_geo.style_new(
+                            0.0,
+                            1.0,
+                            0.0,
+                            0.36,
+                            rh,
+                            app21.math_geo.MAT_WOOD_PIECE,
+                        )
+                    } else {
+                        let rn = app21.math_geo.norm_safe(
+                            app21.math_geo.v3(rnx[gvu], rny[gvu], rnz[gvu]),
+                            app21.math_geo.v3(0.0, 1.0, 0.0),
+                        )
+                        app21.math_geo.style_new(
+                            rn.x,
+                            std.f32.max(rn.y, 0.15),
+                            rn.z,
+                            0.36,
+                            rh,
+                            app21.math_geo.MAT_WOOD_PIECE,
+                        )
+                    }
+                    let lid = app21.math_geo.push_vertex(
+                        mut mb,
+                        app21.math_geo.v3(lx, top_y, lz),
+                        app21.math_geo.v3(0.0, 1.0, 0.0),
+                        lx * uv_s,
+                        lz * uv_s,
+                        st,
+                    )
+                    v_stamp[gvu] = stamp
+                    v_local[gvu] = lid
+                }
+                l_ids[k] = v_local[gvu]
+            }
+
+            if cross_y > 0.0 {
+                app21.math_geo.push_tri(mut mb, l_ids[0], l_ids[1], l_ids[2])
+            } else {
+                app21.math_geo.push_tri(mut mb, l_ids[0], l_ids[2], l_ids[1])
+            }
+        }
+
+        // 外周 45° 面取りベベル帯 ＋ 垂直側面ウォール
+        for rk in 0..geo.ring_count.to_u64() {
+            let r_idx = (geo.ring_first + rk.to_u32()).to_u64()
+            let r_start = b.ring_start[r_idx]
+            let r_len = b.ring_len[r_idx]
+            if r_len < 3 {
+                continue
+            }
+            let r_v0 = b.ring_verts[r_start.to_u64()].to_u64()
+            let r_rh0 = b.vert_relief_h[r_v0]
+            let is_shelf_ring = is_two_tier_reef && r_rh0 < 0.25
+            let is_island_ring = is_two_tier_reef && r_rh0 >= 0.5
+
+            let ring_top_y: f32 = if is_shelf_ring { REEF_SHELF_TOP_Y } else { PIECE_TOP_Y }
+            let ring_mid_y: f32 = if is_shelf_ring {
+                REEF_SHELF_BEVEL_Y
+            } else if is_island_ring {
+                REEF_ISLAND_BEVEL_Y
+            } else {
+                PIECE_TOP_Y - PIECE_BEVEL_H
+            }
+            let ring_bot_y: f32 = if is_island_ring { REEF_ISLAND_BOTTOM_Y } else { PIECE_BOTTOM_Y }
+            let bevel_mat: f32 = if is_shelf_ring { app21.math_geo.MAT_REEF_TOP } else { app21.math_geo.MAT_WOOD_BEVEL }
+            let side_mat: f32 = if is_shelf_ring { app21.math_geo.MAT_REEF_SIDE } else { app21.math_geo.MAT_WOOD_SIDE }
+            let bevel_rough: f32 = if is_shelf_ring { 0.24 } else { 0.28 }
+            let side_rough: f32 = if is_shelf_ring { 0.42 } else { 0.56 }
+
+            let out_sign = dyn_ring_outward_sign(b.vert_x, b.vert_z, r_start, r_len, b.ring_verts)
+            let arc_u: f32 = 0.0
+
+            for ei_u64 in 0..r_len.to_u64() {
+                let ei = ei_u64.to_u32()
+                let next_ei = (ei + 1) % r_len
+                let g0u = b.ring_verts[(r_start + ei).to_u64()].to_u64()
+                let g1u = b.ring_verts[(r_start + next_ei).to_u64()].to_u64()
+                let rx0 = b.vert_x[g0u] - cx
+                let rz0 = b.vert_z[g0u] - cz
+                let rx1 = b.vert_x[g1u] - cx
+                let rz1 = b.vert_z[g1u] - cz
+                let dx = rx1 - rx0
+                let dz = rz1 - rz0
+                let elen2 = dx * dx + dz * dz
+                if !std.f32.is_finite(elen2) || elen2 <= 1.0e-10 {
+                    continue
+                }
+                let elen = std.f32.sqrt(elen2)
+                let inv_e = 1.0 / elen
+                let ox = (dz * inv_e) * out_sign
+                let oz = (-dx * inv_e) * out_sign
+
+                let m0 = dyn_ring_vertex_miter(b.vert_x, b.vert_z, r_start, r_len, b.ring_verts, ei, out_sign)
+                let m1 = dyn_ring_vertex_miter(b.vert_x, b.vert_z, r_start, r_len, b.ring_verts, next_ei, out_sign)
+
+                let tx0: f32 = if is_island_ring { rx0 } else { rx0 + (if v_inset_stamp[g0u] == stamp { v_inset_x[g0u] } else { 0.0 }) }
+                let tz0: f32 = if is_island_ring { rz0 } else { rz0 + (if v_inset_stamp[g0u] == stamp { v_inset_z[g0u] } else { 0.0 }) }
+                let tx1: f32 = if is_island_ring { rx1 } else { rx1 + (if v_inset_stamp[g1u] == stamp { v_inset_x[g1u] } else { 0.0 }) }
+                let tz1: f32 = if is_island_ring { rz1 } else { rz1 + (if v_inset_stamp[g1u] == stamp { v_inset_z[g1u] } else { 0.0 }) }
+
+                let sx0: f32 = 0.0
+                let sz0: f32 = 0.0
+                let sx1: f32 = 0.0
+                let sz1: f32 = 0.0
+                if is_island_ring {
+                    // 上段小島は上面外縁から外裾野へわずかに広げて台座へ密着させる（自己交差・裏返りゼロ）
+                    let sk0 = std.f32.min(0.012, m0.2 * 0.16)
+                    let sk1 = std.f32.min(0.012, m1.2 * 0.16)
+                    sx0 = rx0 + m0.0 * sk0
+                    sz0 = rz0 + m0.1 * sk0
+                    sx1 = rx1 + m1.0 * sk1
+                    sz1 = rz1 + m1.1 * sk1
+                } else {
+                    let top_d0 = if v_inset_stamp[g0u] == stamp { v_inset_d[g0u] } else { PIECE_BEVEL_INSET }
+                    let top_d1 = if v_inset_stamp[g1u] == stamp { v_inset_d[g1u] } else { PIECE_BEVEL_INSET }
+                    let s0_ins = std.f32.min(PIECE_SIDE_INSET, std.f32.min(m0.2 * 0.08, std.f32.max(top_d0 - 0.005, 0.0)))
+                    let s1_ins = std.f32.min(PIECE_SIDE_INSET, std.f32.min(m1.2 * 0.08, std.f32.max(top_d1 - 0.005, 0.0)))
+                    sx0 = rx0 - m0.0 * s0_ins
+                    sz0 = rz0 - m0.1 * s0_ins
+                    sx1 = rx1 - m1.0 * s1_ins
+                    sz1 = rz1 - m1.1 * s1_ins
+                }
+
+                let rh0 = if is_shelf_ring { 0.0 } else { std.f32.clamp(b.vert_relief_h[g0u], 0.0, 1.0) }
+                let rh1 = if is_shelf_ring { 0.0 } else { std.f32.clamp(b.vert_relief_h[g1u], 0.0, 1.0) }
+                let n_bevel = app21.math_geo.norm_safe(app21.math_geo.v3(ox, 1.0, oz), app21.math_geo.v3(0.0, 1.0, 0.0))
+                let n_side = app21.math_geo.norm_safe(app21.math_geo.v3(ox, 0.0, oz), app21.math_geo.v3(1.0, 0.0, 0.0))
+
+                let u0 = arc_u * uv_s
+                let u1 = (arc_u + elen) * uv_s
+
+                let st_bt0 = app21.math_geo.style_new(n_bevel.x, n_bevel.y, n_bevel.z, bevel_rough, rh0, bevel_mat)
+                let st_bt1 = app21.math_geo.style_new(n_bevel.x, n_bevel.y, n_bevel.z, bevel_rough, rh1, bevel_mat)
+                let st_bm0 = app21.math_geo.style_new(n_bevel.x, n_bevel.y, n_bevel.z, bevel_rough, rh0 * 0.65, bevel_mat)
+                let st_bm1 = app21.math_geo.style_new(n_bevel.x, n_bevel.y, n_bevel.z, bevel_rough, rh1 * 0.65, bevel_mat)
+
+                let pb0 = app21.math_geo.v3(tx0, ring_top_y, tz0)
+                let pb1 = app21.math_geo.v3(tx1, ring_top_y, tz1)
+                let pb2 = app21.math_geo.v3(sx1, ring_mid_y, sz1)
+                let pb3 = app21.math_geo.v3(sx0, ring_mid_y, sz0)
+                let b0 = app21.math_geo.push_vertex(mut mb, pb0, n_bevel, u0, 1.0, st_bt0)
+                let b1 = app21.math_geo.push_vertex(mut mb, pb1, n_bevel, u1, 1.0, st_bt1)
+                let b2 = app21.math_geo.push_vertex(mut mb, pb2, n_bevel, u1, 0.68, st_bm1)
+                let b3 = app21.math_geo.push_vertex(mut mb, pb3, n_bevel, u0, 0.68, st_bm0)
+                if out_sign > 0.0 {
+                    push_quad_checked(mut mb, b0, b1, b2, b3, pb0, pb1, pb2, pb3, n_bevel)
+                } else {
+                    push_quad_checked(mut mb, b0, b3, b2, b1, pb0, pb3, pb2, pb1, n_bevel)
+                }
+
+                let st_st0 = app21.math_geo.style_new(n_side.x, n_side.y, n_side.z, side_rough, rh0 * 0.65, side_mat)
+                let st_st1 = app21.math_geo.style_new(n_side.x, n_side.y, n_side.z, side_rough, rh1 * 0.65, side_mat)
+                let st_sb = app21.math_geo.style_new(n_side.x, n_side.y, n_side.z, side_rough, 0.0, side_mat)
+
+                let pw0 = app21.math_geo.v3(sx0, ring_mid_y, sz0)
+                let pw1 = app21.math_geo.v3(sx1, ring_mid_y, sz1)
+                let pw2 = app21.math_geo.v3(sx1, ring_bot_y, sz1)
+                let pw3 = app21.math_geo.v3(sx0, ring_bot_y, sz0)
+                let w0 = app21.math_geo.push_vertex(mut mb, pw0, n_side, u0, 0.68, st_st0)
+                let w1 = app21.math_geo.push_vertex(mut mb, pw1, n_side, u1, 0.68, st_st1)
+                let w2 = app21.math_geo.push_vertex(mut mb, pw2, n_side, u1, 0.0, st_sb)
+                let w3 = app21.math_geo.push_vertex(mut mb, pw3, n_side, u0, 0.0, st_sb)
+                if out_sign > 0.0 {
+                    push_quad_checked(mut mb, w0, w1, w2, w3, pw0, pw1, pw2, pw3, n_side)
+                } else {
+                    push_quad_checked(mut mb, w0, w3, w2, w1, pw0, pw3, pw2, pw1, n_side)
+                }
+
+                arc_u += elen
+            }
+        }
+
+        let idx_end = mb.indices.len().to_u32()
+        first[p_u64] = idx_begin
+        count[p_u64] = idx_end - idx_begin
+    }
+
+    PiecesMeshData {
+        mesh: mb,
+        ranges: PiecesMeshRanges { first: first, count: count },
+    }
+}
+
+// 動的ボード用: JFA 海岸線 SDF 陸地マスク（全可動ピース ＋ 外周ガイド彫刻大陸の両方を含める）
+pub fn build_land_mask_mesh_dynamic(b: app21.board_store.DynamicBoard) -> app21.math_geo.MeshBuilder {
+    let nv = b.vert_x.len()
+    let nti = b.tri_indices.len()
+    let nbv = b.bg_vert_x.len()
+    let nbti = b.bg_tri_indices.len()
+    let mb = app21.math_geo.mesh_with_capacity(nv + nbv, nti + nbti)
+    let st = app21.math_geo.style_new(1.0, 1.0, 1.0, 1.0, 0.0, 0.0)
+    let up_n = app21.math_geo.v3(0.0, 1.0, 0.0)
+
+    // 1) 可動ピース三角形（piece_kind == 1 の上段島三角形 rh >= 0.5 はスキップし、下段台座外周のみで SDF 化）
+    for vi in 0..nv {
+        let vx = b.vert_x[vi]
+        let vz = b.vert_z[vi]
+        let _ = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(vx, 0.0, vz), up_n, vx, vz, st)
+    }
+    let n_pieces = b.meta.num_pieces.to_u64()
+    for p_u64 in 0..n_pieces {
+        let geo = b.piece_geo[p_u64]
+        let is_two_tier = piece_is_two_tier_reef(b, p_u64)
+        for ti in 0..geo.tri_count.to_u64() {
+            let base = (geo.tri_start + (ti * 3).to_u32()).to_u64()
+            let ia = b.tri_indices[base]
+            let ib = b.tri_indices[base + 1]
+            let ic = b.tri_indices[base + 2]
+            let iau = ia.to_u64()
+            let ibu = ib.to_u64()
+            let icu = ic.to_u64()
+            if is_two_tier
+                && b.vert_relief_h[iau] >= 0.5
+                && b.vert_relief_h[ibu] >= 0.5
+                && b.vert_relief_h[icu] >= 0.5
+            {
+                continue
+            }
+            let ax = b.vert_x[iau]
+            let az = b.vert_z[iau]
+            let bx = b.vert_x[ibu]
+            let bz = b.vert_z[ibu]
+            let cx = b.vert_x[icu]
+            let cz = b.vert_z[icu]
+            let cross_y = (bz - az) * (cx - ax) - (bx - ax) * (cz - az)
+            if !std.f32.is_finite(cross_y) || std.f32.abs(cross_y) <= 1.0e-10 {
+                continue
+            }
+            if cross_y > 0.0 {
+                app21.math_geo.push_tri(mut mb, ia, ib, ic)
+            } else {
+                app21.math_geo.push_tri(mut mb, ia, ic, ib)
+            }
+        }
+    }
+
+    // 2) 外周ガイド彫刻大陸三角形
+    if nbv >= 3 && nbti >= 3 {
+        let bg_base = app21.math_geo.mesh_vertex_count(mb)
+        for vi in 0..nbv {
+            let vx = b.bg_vert_x[vi]
+            let vz = b.bg_vert_z[vi]
+            let _ = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(vx, 0.0, vz), up_n, vx, vz, st)
+        }
+        let bg_tris = nbti / 3
+        for ti in 0..bg_tris {
+            let ia = b.bg_tri_indices[ti * 3]
+            let ib = b.bg_tri_indices[ti * 3 + 1]
+            let ic = b.bg_tri_indices[ti * 3 + 2]
+            let ax = b.bg_vert_x[ia.to_u64()]
+            let az = b.bg_vert_z[ia.to_u64()]
+            let bx = b.bg_vert_x[ib.to_u64()]
+            let bz = b.bg_vert_z[ib.to_u64()]
+            let cx = b.bg_vert_x[ic.to_u64()]
+            let cz = b.bg_vert_z[ic.to_u64()]
+            let cross_y = (bz - az) * (cx - ax) - (bx - ax) * (cz - az)
+            if !std.f32.is_finite(cross_y) || std.f32.abs(cross_y) <= 1.0e-10 {
+                continue
+            }
+            if cross_y > 0.0 {
+                app21.math_geo.push_tri(mut mb, bg_base + ia, bg_base + ib, bg_base + ic)
+            } else {
+                app21.math_geo.push_tri(mut mb, bg_base + ia, bg_base + ic, bg_base + ib)
+            }
+        }
+    }
+    mb
+}
+
+// 非可動の外周ガイド彫刻大陸（落ち着いた亜麻グレーブラウンの上面＋側面＋細境界リブ）
+priv fn append_outer_guide_land(
+    mut mb: app21.math_geo.MeshBuilder,
+    b: app21.board_store.DynamicBoard,
+) {
+    let nbv = b.bg_vert_x.len()
+    let nbti = b.bg_tri_indices.len()
+    if nbv < 3 || nbti < 3 {
+        return
+    }
+    let up_n = app21.math_geo.v3(0.0, 1.0, 0.0)
+    let guide_top_st = app21.math_geo.style_new(0.47, 0.43, 0.37, 0.82, 0.0, app21.math_geo.MAT_GUIDE_LAND)
+    let guide_side_st = app21.math_geo.style_new(0.36, 0.33, 0.28, 0.85, 0.0, app21.math_geo.MAT_GUIDE_LAND)
+    let guide_rib_st = app21.math_geo.style_new(0.28, 0.25, 0.21, 0.86, 0.0, app21.math_geo.MAT_GUIDE_LAND)
+
+    // 上面 (Y = GUIDE_LAND_TOP_Y = -0.014)
+    let base_v = app21.math_geo.mesh_vertex_count(mb)
+    for vi in 0..nbv {
+        let vx = b.bg_vert_x[vi]
+        let vz = b.bg_vert_z[vi]
+        let _ = app21.math_geo.push_vertex(
+            mut mb,
+            app21.math_geo.v3(vx, GUIDE_LAND_TOP_Y, vz),
+            up_n,
+            vx * 0.42,
+            vz * 0.42,
+            guide_top_st,
+        )
+    }
+    let bg_tris = nbti / 3
+    for ti in 0..bg_tris {
+        let ia = b.bg_tri_indices[ti * 3]
+        let ib = b.bg_tri_indices[ti * 3 + 1]
+        let ic = b.bg_tri_indices[ti * 3 + 2]
+        let ax = b.bg_vert_x[ia.to_u64()]
+        let az = b.bg_vert_z[ia.to_u64()]
+        let bx = b.bg_vert_x[ib.to_u64()]
+        let bz = b.bg_vert_z[ib.to_u64()]
+        let cx = b.bg_vert_x[ic.to_u64()]
+        let cz = b.bg_vert_z[ic.to_u64()]
+        let cross_y = (bz - az) * (cx - ax) - (bx - ax) * (cz - az)
+        if !std.f32.is_finite(cross_y) || std.f32.abs(cross_y) <= 1.0e-10 {
+            continue
+        }
+        if cross_y > 0.0 {
+            app21.math_geo.push_tri(mut mb, base_v + ia, base_v + ib, base_v + ic)
+        } else {
+            app21.math_geo.push_tri(mut mb, base_v + ia, base_v + ic, base_v + ib)
+        }
+    }
+
+    // 側面ウォール＆細境界リブ
+    let nbr = b.bg_ring_start.len()
+    let rib_y = GUIDE_LAND_TOP_Y + 0.0012
+    for r_u64 in 0..nbr {
+        let r_start = b.bg_ring_start[r_u64]
+        let r_len = b.bg_ring_len[r_u64]
+        if r_len < 3 {
+            continue
+        }
+        let out_sign = dyn_ring_outward_sign(b.bg_vert_x, b.bg_vert_z, r_start, r_len, b.bg_ring_verts)
+        for ei_u64 in 0..r_len.to_u64() {
+            let ei = ei_u64.to_u32()
+            let next_ei = (ei + 1) % r_len
+            let g0 = b.bg_ring_verts[(r_start + ei).to_u64()].to_u64()
+            let g1 = b.bg_ring_verts[(r_start + next_ei).to_u64()].to_u64()
+            let x0 = b.bg_vert_x[g0]
+            let z0 = b.bg_vert_z[g0]
+            let x1 = b.bg_vert_x[g1]
+            let z1 = b.bg_vert_z[g1]
+            let dx = x1 - x0
+            let dz = z1 - z0
+            let elen2 = dx * dx + dz * dz
+            if !std.f32.is_finite(elen2) || elen2 <= 1.0e-10 {
+                continue
+            }
+            let elen = std.f32.sqrt(elen2)
+            let inv_e = 1.0 / elen
+            let ox = (dz * inv_e) * out_sign
+            let oz = (-dx * inv_e) * out_sign
+
+            // 側面 (GUIDE_LAND_TOP_Y -> OCEAN_Y)
+            let n_side = app21.math_geo.norm_safe(app21.math_geo.v3(ox, 0.15, oz), app21.math_geo.v3(1.0, 0.0, 0.0))
+            let ps0 = app21.math_geo.v3(x0, GUIDE_LAND_TOP_Y, z0)
+            let ps1 = app21.math_geo.v3(x1, GUIDE_LAND_TOP_Y, z1)
+            let ps2 = app21.math_geo.v3(x1, OCEAN_Y, z1)
+            let ps3 = app21.math_geo.v3(x0, OCEAN_Y, z0)
+            let s0 = app21.math_geo.push_vertex(mut mb, ps0, n_side, 0.0, 1.0, guide_side_st)
+            let s1 = app21.math_geo.push_vertex(mut mb, ps1, n_side, elen * 0.5, 1.0, guide_side_st)
+            let s2 = app21.math_geo.push_vertex(mut mb, ps2, n_side, elen * 0.5, 0.0, guide_side_st)
+            let s3 = app21.math_geo.push_vertex(mut mb, ps3, n_side, 0.0, 0.0, guide_side_st)
+            if out_sign > 0.0 {
+                push_quad_checked(mut mb, s0, s1, s2, s3, ps0, ps1, ps2, ps3, n_side)
+            } else {
+                push_quad_checked(mut mb, s0, s3, s2, s1, ps0, ps3, ps2, ps1, n_side)
+            }
+
+            // 細境界リブ（ガイド大陸外縁に沿って内側へ幅 0.022）
+            let m0 = dyn_ring_vertex_miter(b.bg_vert_x, b.bg_vert_z, r_start, r_len, b.bg_ring_verts, ei, out_sign)
+            let m1 = dyn_ring_vertex_miter(b.bg_vert_x, b.bg_vert_z, r_start, r_len, b.bg_ring_verts, next_ei, out_sign)
+            let rw0 = std.f32.min(0.022, m0.2 * 0.18)
+            let rw1 = std.f32.min(0.022, m1.2 * 0.18)
+            let pr0 = app21.math_geo.v3(x0 - m0.0 * rw0, rib_y, z0 - m0.1 * rw0)
+            let pr1 = app21.math_geo.v3(x1 - m1.0 * rw1, rib_y, z1 - m1.1 * rw1)
+            let pr2 = app21.math_geo.v3(x1, rib_y, z1)
+            let pr3 = app21.math_geo.v3(x0, rib_y, z0)
+            let r0 = app21.math_geo.push_vertex(mut mb, pr0, up_n, 0.0, 0.0, guide_rib_st)
+            let r1 = app21.math_geo.push_vertex(mut mb, pr1, up_n, 0.0, elen, guide_rib_st)
+            let r2 = app21.math_geo.push_vertex(mut mb, pr2, up_n, 1.0, elen, guide_rib_st)
+            let r3 = app21.math_geo.push_vertex(mut mb, pr3, up_n, 1.0, 0.0, guide_rib_st)
+            if out_sign > 0.0 {
+                push_quad_checked(mut mb, r0, r1, r2, r3, pr0, pr1, pr2, pr3, up_n)
+            } else {
+                push_quad_checked(mut mb, r0, r3, r2, r1, pr0, pr3, pr2, pr1, up_n)
+            }
+        }
+    }
+}
+
+// 動的ボード用: 盤面静的ジオメトリ生成
+pub fn build_board_mesh_dynamic(b: app21.board_store.DynamicBoard) -> app21.math_geo.MeshBuilder {
+    let total_v_cav = b.vert_x.len()
+    let total_tris = b.tri_indices.len() / 3
+    let mb = app21.math_geo.mesh_with_capacity(
+        total_v_cav * 2 + b.bg_vert_x.len() + 4096,
+        total_tris * 3 + b.bg_tri_indices.len() + 8192,
+    )
+
+    // --- (a) 広域海面ベース盤（現在ボード四方 +5.5w 余白で端切れゼロ） ---
+    let ocean_st = app21.math_geo.style_new(0.11, 0.24, 0.34, 0.72, 0.0, app21.math_geo.MAT_OCEAN)
+    let ox0 = b.meta.board_min_x - 5.5
+    let ox1 = b.meta.board_max_x + 5.5
+    let oz0 = b.meta.board_min_z - 5.5
+    let oz1 = b.meta.board_max_z + 5.5
+    let o0 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ox0, OCEAN_Y, oz0), app21.math_geo.v3(0.0, 1.0, 0.0), ox0, oz0, ocean_st)
+    let o1 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ox0, OCEAN_Y, oz1), app21.math_geo.v3(0.0, 1.0, 0.0), ox0, oz1, ocean_st)
+    let o2 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ox1, OCEAN_Y, oz1), app21.math_geo.v3(0.0, 1.0, 0.0), ox1, oz1, ocean_st)
+    let o3 = app21.math_geo.push_vertex(mut mb, app21.math_geo.v3(ox1, OCEAN_Y, oz0), app21.math_geo.v3(0.0, 1.0, 0.0), ox1, oz0, ocean_st)
+    app21.math_geo.push_quad(mut mb, o0, o1, o2, o3)
+
+    // --- (b) 非可動の外周ガイド彫刻大陸 ---
+    append_outer_guide_land(mut mb, b)
+
+    // --- (c) 可動ピースの凹みキャビティ底・海岸線段差壁・内陸国境レーザー刻印デカール帯 ---
+    // piece_kind == 1 の上段島リング（先頭頂点 vert_relief_h >= 0.5）は盤面キャビティからスキップし、
+    // 下段ラグーン台座の外周シルエットだけで 1 段凹み穴を生成する
+    let nr = b.ring_start.len()
+    let ring_skip = Vec.filled<u32>(nr, 0)
+    let n_pieces = b.meta.num_pieces.to_u64()
+    for p_u64 in 0..n_pieces {
+        if !piece_is_two_tier_reef(b, p_u64) {
+            continue
+        }
+        let geo = b.piece_geo[p_u64]
+        for rk in 0..geo.ring_count.to_u64() {
+            let r_idx = (geo.ring_first + rk.to_u32()).to_u64()
+            let r_start = b.ring_start[r_idx]
+            let r_len = b.ring_len[r_idx]
+            if r_len >= 3 {
+                let v0 = b.ring_verts[r_start.to_u64()].to_u64()
+                if b.vert_relief_h[v0] >= 0.5 {
+                    ring_skip[r_idx] = 1
+                }
+            }
+        }
+    }
+
+    let edge_counts = build_edge_occurrence_map_dynamic(b, ring_skip)
+    let coast_nx = Vec.filled<f32>(total_v_cav, 0.0)
+    let coast_nz = Vec.filled<f32>(total_v_cav, 0.0)
+    let coast_cnt = Vec.filled<u32>(total_v_cav, 0)
+    let coast_min_l = Vec.filled<f32>(total_v_cav, 1.0e9)
+
+    for r_u64 in 0..nr {
+        if ring_skip[r_u64] != 0 {
+            continue
+        }
+        let r_start = b.ring_start[r_u64]
+        let r_len = b.ring_len[r_u64]
+        if r_len < 3 {
+            continue
+        }
+        let out_sign = dyn_ring_outward_sign(b.vert_x, b.vert_z, r_start, r_len, b.ring_verts)
+        for ei_u64 in 0..r_len.to_u64() {
+            let ei = ei_u64.to_u32()
+            let g0u = b.ring_verts[(r_start + ei).to_u64()].to_u64()
+            let g1u = b.ring_verts[(r_start + ((ei + 1) % r_len)).to_u64()].to_u64()
+            let x0 = b.vert_x[g0u]
+            let z0 = b.vert_z[g0u]
+            let x1 = b.vert_x[g1u]
+            let z1 = b.vert_z[g1u]
+            let dx = x1 - x0
+            let dz = z1 - z0
+            let elen2 = dx * dx + dz * dz
+            if !std.f32.is_finite(elen2) || elen2 <= 1.0e-10 {
+                continue
+            }
+            let ek = undirected_edge_key(x0, z0, x1, z1)
+            let is_inland = (edge_counts.lookup(ek) ?? 0) >= 2
+            if !is_inland {
+                let elen = std.f32.sqrt(elen2)
+                let ox = (dz / elen) * out_sign
+                let oz = (-dx / elen) * out_sign
+                coast_nx[g0u] = coast_nx[g0u] + ox
+                coast_nz[g0u] = coast_nz[g0u] + oz
+                coast_cnt[g0u] = coast_cnt[g0u] + 1
+                if elen < coast_min_l[g0u] { coast_min_l[g0u] = elen }
+                coast_nx[g1u] = coast_nx[g1u] + ox
+                coast_nz[g1u] = coast_nz[g1u] + oz
+                coast_cnt[g1u] = coast_cnt[g1u] + 1
+                if elen < coast_min_l[g1u] { coast_min_l[g1u] = elen }
+            }
+        }
+    }
+
+    let cav_x = Vec.filled<f32>(total_v_cav, 0.0)
+    let cav_z = Vec.filled<f32>(total_v_cav, 0.0)
+    for vi_u64 in 0..total_v_cav {
+        let vx = b.vert_x[vi_u64]
+        let vz = b.vert_z[vi_u64]
+        if coast_cnt[vi_u64] > 0 {
+            let nx = coast_nx[vi_u64]
+            let nz = coast_nz[vi_u64]
+            let l2 = nx * nx + nz * nz
+            if l2 > 1.0e-8 {
+                let l = std.f32.sqrt(l2)
+                let ux = nx / l
+                let uz = nz / l
+                let avg_l = l / coast_cnt[vi_u64].to_f32()
+                let miter = std.f32.min(1.0 / std.f32.max(avg_l, 0.71), 1.40)
+                let ins = std.f32.min(COAST_CAVITY_INSET, coast_min_l[vi_u64] * 0.14)
+                cav_x[vi_u64] = vx - ux * miter * ins
+                cav_z[vi_u64] = vz - uz * miter * ins
+            } else {
+                cav_x[vi_u64] = vx
+                cav_z[vi_u64] = vz
+            }
+        } else {
+            cav_x[vi_u64] = vx
+            cav_z[vi_u64] = vz
+        }
+    }
+
+    let cav_floor_st = app21.math_geo.style_new(0.82, 0.70, 0.50, 0.72, 0.90, app21.math_geo.MAT_CAVITY_FLOOR)
+    let coast_top_st = app21.math_geo.style_new(0.72, 0.58, 0.38, 0.74, 0.72, app21.math_geo.MAT_CAVITY_FLOOR)
+    let coast_bot_st = app21.math_geo.style_new(0.60, 0.46, 0.29, 0.80, 0.45, app21.math_geo.MAT_CAVITY_FLOOR)
+    let rib_st = app21.math_geo.style_new(0.82, 0.70, 0.50, 0.72, 0.90, app21.math_geo.MAT_CAVITY_RIB)
+
+    let base_floor = app21.math_geo.mesh_vertex_count(mb)
+    for vi_u64 in 0..total_v_cav {
+        let vx = cav_x[vi_u64]
+        let vz = cav_z[vi_u64]
+        let _ = app21.math_geo.push_vertex(
+            mut mb,
+            app21.math_geo.v3(vx, CAVITY_FLOOR_Y, vz),
+            app21.math_geo.v3(0.0, 1.0, 0.0),
+            vx * 0.48,
+            vz * 0.48,
+            cav_floor_st,
+        )
+    }
+    for p_u64 in 0..n_pieces {
+        let geo = b.piece_geo[p_u64]
+        let is_two_tier = piece_is_two_tier_reef(b, p_u64)
+        for ti in 0..geo.tri_count.to_u64() {
+            let base = (geo.tri_start + (ti * 3).to_u32()).to_u64()
+            let ia = b.tri_indices[base]
+            let ib = b.tri_indices[base + 1]
+            let ic = b.tri_indices[base + 2]
+            let iau = ia.to_u64()
+            let ibu = ib.to_u64()
+            let icu = ic.to_u64()
+            if is_two_tier
+                && b.vert_relief_h[iau] >= 0.5
+                && b.vert_relief_h[ibu] >= 0.5
+                && b.vert_relief_h[icu] >= 0.5
+            {
+                continue
+            }
+            let ax = cav_x[iau]
+            let az = cav_z[iau]
+            let bx = cav_x[ibu]
+            let bz = cav_z[ibu]
+            let cx = cav_x[icu]
+            let cz = cav_z[icu]
+            let cross_y = (bz - az) * (cx - ax) - (bx - ax) * (cz - az)
+            if !std.f32.is_finite(cross_y) || std.f32.abs(cross_y) <= 1.0e-10 {
+                continue
+            }
+            if cross_y > 0.0 {
+                app21.math_geo.push_tri(mut mb, base_floor + ia, base_floor + ib, base_floor + ic)
+            } else {
+                app21.math_geo.push_tri(mut mb, base_floor + ia, base_floor + ic, base_floor + ib)
+            }
+        }
+    }
+
+    let half_rib = CAVITY_RIB_W * 0.5
+    let up_n = app21.math_geo.v3(0.0, 1.0, 0.0)
+    for r_u64 in 0..nr {
+        if ring_skip[r_u64] != 0 {
+            continue
+        }
+        let r_start = b.ring_start[r_u64]
+        let r_len = b.ring_len[r_u64]
+        if r_len < 3 {
+            continue
+        }
+        let out_sign = dyn_ring_outward_sign(b.vert_x, b.vert_z, r_start, r_len, b.ring_verts)
+        let arc_u: f32 = 0.0
+        for ei_u64 in 0..r_len.to_u64() {
+            let ei = ei_u64.to_u32()
+            let next_ei = (ei + 1) % r_len
+            let g0u = b.ring_verts[(r_start + ei).to_u64()].to_u64()
+            let g1u = b.ring_verts[(r_start + next_ei).to_u64()].to_u64()
+            let ek = undirected_edge_key(b.vert_x[g0u], b.vert_z[g0u], b.vert_x[g1u], b.vert_z[g1u])
+            let is_inland = (edge_counts.lookup(ek) ?? 0) >= 2
+
+            let e0x = cav_x[g0u]
+            let e0z = cav_z[g0u]
+            let e1x = cav_x[g1u]
+            let e1z = cav_z[g1u]
+            let dx = e1x - e0x
+            let dz = e1z - e0z
+            let elen2 = dx * dx + dz * dz
+            if !std.f32.is_finite(elen2) || elen2 <= 1.0e-10 {
+                continue
+            }
+            let elen = std.f32.sqrt(elen2)
+            let inv_e = 1.0 / elen
+            let ox = (dz * inv_e) * out_sign
+            let oz = (-dx * inv_e) * out_sign
+            let arc0 = arc_u
+            let arc1 = arc_u + elen
+            arc_u += elen
+
+            if !is_inland {
+                let n_coast = app21.math_geo.norm_safe(app21.math_geo.v3(ox, 0.15, oz), app21.math_geo.v3(1.0, 0.0, 0.0))
+                let pc0 = app21.math_geo.v3(e0x, CAVITY_FLOOR_Y, e0z)
+                let pc1 = app21.math_geo.v3(e1x, CAVITY_FLOOR_Y, e1z)
+                let pc2 = app21.math_geo.v3(e1x, OCEAN_Y, e1z)
+                let pc3 = app21.math_geo.v3(e0x, OCEAN_Y, e0z)
+                let v0 = app21.math_geo.push_vertex(mut mb, pc0, n_coast, 0.0, 1.0, coast_top_st)
+                let v1 = app21.math_geo.push_vertex(mut mb, pc1, n_coast, elen * 0.5, 1.0, coast_top_st)
+                let v2 = app21.math_geo.push_vertex(mut mb, pc2, n_coast, elen * 0.5, 0.0, coast_bot_st)
+                let v3 = app21.math_geo.push_vertex(mut mb, pc3, n_coast, 0.0, 0.0, coast_bot_st)
+                if out_sign > 0.0 {
+                    push_quad_checked(mut mb, v0, v1, v2, v3, pc0, pc1, pc2, pc3, n_coast)
+                } else {
+                    push_quad_checked(mut mb, v0, v3, v2, v1, pc0, pc3, pc2, pc1, n_coast)
+                }
+                continue
+            }
+
+            let m0 = dyn_ring_vertex_miter(b.vert_x, b.vert_z, r_start, r_len, b.ring_verts, ei, out_sign)
+            let m1 = dyn_ring_vertex_miter(b.vert_x, b.vert_z, r_start, r_len, b.ring_verts, next_ei, out_sign)
+            let h0 = std.f32.min(half_rib, std.f32.max(m0.2 * 0.24, 0.009))
+            let h1 = std.f32.min(half_rib, std.f32.max(m1.2 * 0.24, 0.009))
+            let in0x = e0x - m0.0 * h0
+            let in0z = e0z - m0.1 * h0
+            let in1x = e1x - m1.0 * h1
+            let in1z = e1z - m1.1 * h1
+            let side_s: f32 = if out_sign > 0.0 { -1.0 } else { 1.0 }
+
+            let pr0 = app21.math_geo.v3(in0x, CAVITY_RIB_Y, in0z)
+            let pr1 = app21.math_geo.v3(in1x, CAVITY_RIB_Y, in1z)
+            let pr2 = app21.math_geo.v3(e1x, CAVITY_RIB_Y, e1z)
+            let pr3 = app21.math_geo.v3(e0x, CAVITY_RIB_Y, e0z)
+            let r0 = app21.math_geo.push_vertex(mut mb, pr0, up_n, side_s, arc0, rib_st)
+            let r1 = app21.math_geo.push_vertex(mut mb, pr1, up_n, side_s, arc1, rib_st)
+            let r2 = app21.math_geo.push_vertex(mut mb, pr2, up_n, 0.0, arc1, rib_st)
+            let r3 = app21.math_geo.push_vertex(mut mb, pr3, up_n, 0.0, arc0, rib_st)
+            if out_sign > 0.0 {
+                push_quad_checked(mut mb, r0, r1, r2, r3, pr0, pr1, pr2, pr3, up_n)
+            } else {
+                push_quad_checked(mut mb, r0, r3, r2, r1, pr0, pr3, pr2, pr1, up_n)
+            }
+        }
+    }
+
+    // --- (d) 真鍮拡大インセット枠（0..=16 枠 ＋ 本土実位置ドームマーカーピン） ---
+    for i in 0..b.insets.len() {
+        let ins = b.insets[i]
+        append_brass_inset_frame(mut mb, ins.min_x, ins.min_z, ins.max_x, ins.max_z, ins.pin_x, ins.pin_z)
+    }
+
+    // --- (e) 盤面外周のウォールナット木枠＆四隅真鍮コーナープレート ---
+    append_walnut_outer_frame(
+        mut mb,
+        b.meta.board_min_x,
+        b.meta.board_min_z,
+        b.meta.board_max_x,
+        b.meta.board_max_z,
+    )
+
+    mb
+}
+
+// --- 統一ボードディスパッチ（board_box == 0: 日本内蔵 / != 0: 動的 WBD1 ボード） ---
+
+pub fn build_all_pieces_mesh_for_board(board_box: u64) -> PiecesMeshData {
+    if board_box == 0 {
+        return build_all_pieces_mesh()
+    }
+    std.hot.try_with_box<app21.board_store.DynamicBoard, PiecesMeshData>(
+        board_box,
+        |b: app21.board_store.DynamicBoard| -> PiecesMeshData {
+            build_all_pieces_mesh_dynamic(b)
+        },
+    ) ?? build_all_pieces_mesh()
+}
+
+pub fn build_land_mask_mesh_for_board(board_box: u64) -> app21.math_geo.MeshBuilder {
+    if board_box == 0 {
+        return build_land_mask_mesh()
+    }
+    std.hot.try_with_box<app21.board_store.DynamicBoard, app21.math_geo.MeshBuilder>(
+        board_box,
+        |b: app21.board_store.DynamicBoard| -> app21.math_geo.MeshBuilder {
+            build_land_mask_mesh_dynamic(b)
+        },
+    ) ?? build_land_mask_mesh()
+}
+
+pub fn build_board_mesh_for_board(board_box: u64) -> app21.math_geo.MeshBuilder {
+    if board_box == 0 {
+        return build_board_mesh()
+    }
+    std.hot.try_with_box<app21.board_store.DynamicBoard, app21.math_geo.MeshBuilder>(
+        board_box,
+        |b: app21.board_store.DynamicBoard| -> app21.math_geo.MeshBuilder {
+            build_board_mesh_dynamic(b)
+        },
+    ) ?? build_board_mesh()
+}
+
+// 3) 画面下部常駐「角丸フィレット 3 室ウォールナット＆異方性真鍮内枠手元トレイ」（候補 D 正本）
+// 正規化座標 x ∈ [-0.5, +0.5], z ∈ [-0.5, +0.5] で生成し、描画時にカメラ下部ウィンドウ寸法 (tw, td) へスケール配置する
+// （四隅 20 分割座ぐりドーム頭マイナスネジは VS_BOARD 側でアスペクト非依存の真円へ厳密補正）
+pub fn build_tray_mesh() -> app21.math_geo.MeshBuilder {
+    let mb = app21.math_geo.mesh_with_capacity(4200, 8400)
+
+    let walnut_outer = app21.math_geo.style_new(0.24, 0.135, 0.075, 0.40, 0.0, app21.math_geo.MAT_TRAY_WOOD)
+    let walnut_floor = app21.math_geo.style_new(0.13, 0.070, 0.038, 0.56, 0.0, app21.math_geo.MAT_TRAY_WOOD)
+    // 真鍮内枠 (mat_id=7.02) と縦仕切りバー (mat_id=7.12) を分離しローカル軸方向の異方性ヘアライン反射を表現
+    let brass_frame = app21.math_geo.style_new(0.90, 0.69, 0.32, 0.20, 0.96, 7.02)
+    let brass_div = app21.math_geo.style_new(0.90, 0.69, 0.32, 0.20, 0.96, 7.12)
+
+    let base_y: f32 = -0.068
+    let floor_y: f32 = TRAY_FLOOR_Y
+    let rim_y: f32 = 0.162
+    let brass_y: f32 = 0.148
+
+    let ox: f32 = 0.50
+    let oz: f32 = 0.50
+    let frame_x: f32 = 0.044
+    let frame_z: f32 = 0.110
+    let ix: f32 = ox - frame_x
+    let iz: f32 = oz - frame_z
+
+    // 角丸フィレット付き彫り込み底板（3 室の深いダークウォールナット底）
+    append_rounded_slab(mut mb, ox - 0.002, oz - 0.004, 0.020, 0.062, base_y, floor_y, 2.0, walnut_floor)
+
+    // 角丸フィレット＆45° 面取りリム付き濃色ウォールナット外枠
+    append_rounded_frame(
+        mut mb,
+        ox,
+        oz,
+        0.022,
+        0.068,
+        ix,
+        iz,
+        0.014,
+        0.044,
+        floor_y,
+        rim_y,
+        0.0050,
+        0.014,
+        0.018,
+        2.0,
+        walnut_outer,
+    )
+
+    // 角丸フィレット＆面取り付きブラッシュド真鍮内枠（ウォールナット内壁へ精密インレイ）
+    let bw_x: f32 = 0.010
+    let bw_z: f32 = 0.028
+    append_rounded_frame(
+        mut mb,
+        ix,
+        iz,
+        0.014,
+        0.044,
+        ix - bw_x,
+        iz - bw_z,
+        0.009,
+        0.028,
+        floor_y,
+        brass_y,
+        0.0020,
+        0.006,
+        0.009,
+        3.0,
+        brass_frame,
+    )
+
+    // 3 室を仕切る 2 本の異方性ブラッシュド真鍮縦仕切りバー（x = -ix/3, +ix/3）
+    let div_hw: f32 = 0.0065
+    let d_left: f32 = -ix / 3.0
+    let d_right: f32 = ix / 3.0
+    append_beveled_box(mut mb, d_left - div_hw, floor_y, -iz + bw_z * 0.45, d_left + div_hw, brass_y, iz - bw_z * 0.45, 0.003, 3.0, brass_div)
+    append_beveled_box(mut mb, d_right - div_hw, floor_y, -iz + bw_z * 0.45, d_right + div_hw, brass_y, iz - bw_z * 0.45, 0.003, 3.0, brass_div)
+
+    // 四隅の 20 分割座ぐりドーム頭マイナス真鍮ネジ（mat_id=7.30/7.42 -> VS_BOARD で厳密真円補償）
+    let sx = TRAY_SCREW_CX
+    let sz = TRAY_SCREW_CZ
+    let sr_x = TRAY_SCREW_RX
+    let sr_z = TRAY_SCREW_RZ
+    append_brass_screw_ex(mut mb, -sx, rim_y, -sz, sr_x, sr_z, 0.014, 0.42, 20, 7.30, 7.42, true)
+    append_brass_screw_ex(mut mb, sx, rim_y, -sz, sr_x, sr_z, 0.014, 1.28, 20, 7.30, 7.42, true)
+    append_brass_screw_ex(mut mb, -sx, rim_y, sz, sr_x, sr_z, 0.014, 2.18, 20, 7.30, 7.42, true)
+    append_brass_screw_ex(mut mb, sx, rim_y, sz, sr_x, sr_z, 0.014, 0.88, 20, 7.30, 7.42, true)
+
+    mb
+}

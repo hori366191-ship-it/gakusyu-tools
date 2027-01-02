@@ -1,0 +1,665 @@
+namespace app21.app
+
+// UI イベント種別（app_read_state word[10] 契約と完全一致）
+pub const STATE_EVENT_NONE: u32 = 0
+pub const STATE_EVENT_PLACED: u32 = 1
+pub const STATE_EVENT_RETURNED: u32 = 2
+pub const STATE_EVENT_COURSE_CLEARED: u32 = 3
+pub const STATE_EVENT_CARD_TAPPED: u32 = 4
+
+// 選択なしスロット表現（0xFFFFFFFF）
+pub const NO_ACTIVE_SLOT: u32 = 4294967295
+
+// FFI 側へリエンタラント安全に通知するための保留 UI 通知
+@derive(Copy)
+pub struct UiNotice {
+    pub has_notice: bool
+    pub code: u32
+    pub v0: i32
+    pub v1: i32
+    pub v2: i32
+}
+
+pub fn notice_none() -> UiNotice {
+    UiNotice {
+        has_notice: false,
+        code: 0,
+        v0: 0,
+        v1: 0,
+        v2: 0,
+    }
+}
+
+pub fn flush_notice(n: UiNotice) needs { app21.host.UiHost } {
+    if n.has_notice {
+        app21.host.UiHost.status(n.code, n.v0, n.v1, n.v2)
+    }
+}
+
+// app21 統合状態（完全 Copy・フレーム内ヒープ確保ゼロ・最大 64 ピース＆動的 WBD1 ボード対応）
+@derive(Copy)
+pub struct AppState {
+    pub table: [app21.map_types.PrefSummary; 64]
+    pub board_meta: app21.map_types.BoardMeta
+    pub board_box: u64
+    pub upload_box: u64
+    pub upload_ptr: u32
+    pub upload_cap: u32
+    pub puzzle: app21.puzzle.PuzzleState
+    pub physics: app21.physics.PhysicsState
+    pub render: app21.renderer.RendererState
+    pub reduced_motion: bool
+    pub wake_dirty: bool
+    pub last_event_kind: u32
+    pub last_event_pref: u32
+    pub event_seq: u32
+}
+
+// 初期状態で全国 47 都道府県（コース 6）をすぐ遊べる状態に初期化する
+pub fn app_new(seed: u32, reduced: u32) -> AppState {
+    let meta = app21.map_types.japan_board_meta()
+    let table = app21.map_types.default_pref_table()
+    let pz = app21.puzzle.puzzle_new_for_count(meta.num_pieces)
+    let eff_seed: u64 = if seed == 0 { 20260421 } else { seed.to_u64() }
+    app21.puzzle.start_course_with_table(mut pz, table, meta.num_pieces, app21.map_types.COURSE_ALL_JAPAN, eff_seed)
+    let ph = app21.physics.physics_new(1280.0, 900.0)
+    app21.physics.configure_for_course_with_board(mut ph, table, pz, meta, 0)
+
+    AppState {
+        table: table,
+        board_meta: meta,
+        board_box: 0,
+        upload_box: 0,
+        upload_ptr: 0,
+        upload_cap: 0,
+        puzzle: pz,
+        physics: ph,
+        render: app21.renderer.renderer_new(),
+        reduced_motion: reduced != 0,
+        wake_dirty: true,
+        last_event_kind: STATE_EVENT_NONE,
+        last_event_pref: 0,
+        event_seq: 0,
+    }
+}
+
+pub fn active_board_num(st: AppState) -> u32 {
+    st.board_meta.board_num
+}
+
+pub fn active_piece_count(st: AppState) -> u32 {
+    st.board_meta.num_pieces
+}
+
+// WBD1 バイナリから動的ボードをロードし、メッシュ・SDF・地形レリーフ・物理・パズルを一括切替する
+// 検証失敗時は直前のボード状態を完全に維持して 0 を返す
+pub fn load_wbd1_board(mut st: AppState, bytes: [u8]) -> u32 needs { app21.host.Gl } {
+    let parsed = app21.board_store.parse_wbd1(bytes)
+    let .Some(board) = parsed else {
+        return 0
+    }
+    let new_meta = board.meta
+    let new_table = board.table
+    let new_box = app21.board_store.store_board(move board)
+    if new_box == 0 {
+        return 0
+    }
+
+    let old_box = st.board_box
+    st.board_box = new_box
+    st.board_meta = new_meta
+    st.table = new_table
+    app21.board_store.drop_board(old_box)
+
+    let eff_seed: u64 = 20260421 + new_meta.board_num.to_u64()
+    app21.puzzle.start_course_with_table(
+        mut st.puzzle,
+        st.table,
+        new_meta.num_pieces,
+        app21.map_types.COURSE_ALL_JAPAN,
+        eff_seed,
+    )
+    app21.physics.configure_for_course_with_board(
+        mut st.physics,
+        st.table,
+        st.puzzle,
+        new_meta,
+        st.board_box,
+    )
+    app21.renderer.rebuild_board_gpu_resources(mut st.render, new_meta, st.board_box)
+    st.last_event_kind = STATE_EVENT_NONE
+    st.last_event_pref = 0
+    st.wake_dirty = true
+    1
+}
+
+// 内蔵の日本 47 都道府県ボード (board_num = 0) へ復帰し、GPU リソースと状態を再構築する
+pub fn reset_japan_board(mut st: AppState) -> u32 needs { app21.host.Gl } {
+    if st.board_meta.board_num == 0 && st.board_box == 0 {
+        return 1
+    }
+    let old_box = st.board_box
+    st.board_box = 0
+    app21.board_store.drop_board(old_box)
+
+    let meta = app21.map_types.japan_board_meta()
+    let table = app21.map_types.default_pref_table()
+    st.board_meta = meta
+    st.table = table
+
+    app21.puzzle.start_course_with_table(
+        mut st.puzzle,
+        st.table,
+        meta.num_pieces,
+        app21.map_types.COURSE_ALL_JAPAN,
+        20260421,
+    )
+    app21.physics.configure_for_course_with_board(mut st.physics, st.table, st.puzzle, meta, 0)
+    app21.renderer.rebuild_board_gpu_resources(mut st.render, meta, 0)
+    st.last_event_kind = STATE_EVENT_NONE
+    st.last_event_pref = 0
+    st.wake_dirty = true
+    1
+}
+
+pub fn set_quality_mobile(mut st: AppState, q: u32) needs { app21.host.Gl } {
+    app21.renderer.set_quality_mobile(mut st.render, q)
+    st.wake_dirty = true
+}
+
+pub fn set_quality_tier(mut st: AppState, tier: u32) needs { app21.host.Gl } {
+    app21.renderer.set_quality_tier(mut st.render, tier)
+    st.wake_dirty = true
+}
+
+pub fn apply_view_config(
+    mut st: AppState,
+    rw: u32,
+    rh: u32,
+    ow: u32,
+    oh: u32,
+    tier: u32,
+) needs { app21.host.Gl } {
+    let vw = if ow > 0 { ow.to_f32() } else if rw > 0 { rw.to_f32() } else { 1280.0 }
+    let vh = if oh > 0 { oh.to_f32() } else if rh > 0 { rh.to_f32() } else { 900.0 }
+    app21.physics.set_viewport(mut st.physics, vw, vh)
+    app21.renderer.apply_view_config(mut st.render, rw, rh, ow, oh, tier)
+    st.wake_dirty = true
+}
+
+pub fn resize_view(mut st: AppState, rw: u32, rh: u32) needs { app21.host.Gl } {
+    let vw = if rw > 0 { rw.to_f32() } else { 1280.0 }
+    let vh = if rh > 0 { rh.to_f32() } else { 900.0 }
+    app21.physics.set_viewport(mut st.physics, vw, vh)
+    app21.renderer.apply_view_config(mut st.render, rw, rh, rw, rh, st.render.quality_tier)
+    st.wake_dirty = true
+}
+
+pub fn reset_render(mut st: AppState) {
+    app21.renderer.renderer_reset(mut st.render)
+    st.wake_dirty = true
+}
+
+pub fn bake_step(mut st: AppState, step: u32) -> u32 needs { app21.host.Gl } {
+    let res = app21.renderer.bake_step_for_board(mut st.render, step, st.board_box)
+    st.wake_dirty = true
+    res
+}
+
+pub fn set_bench_mask(mut st: AppState, mask: u32) {
+    st.render.bench_mask = mask
+    st.render.shadow_dirty = true
+    st.wake_dirty = true
+}
+
+pub fn set_bench_msaa(mut st: AppState, samples: u32) needs { app21.host.Gl } {
+    let s_i: i32 = if samples == 0 {
+        0
+    } else if samples == 1 || samples >= 16 {
+        -1
+    } else {
+        samples.to_i32()
+    }
+    app21.renderer.set_bench_msaa(mut st.render, s_i)
+    st.wake_dirty = true
+}
+
+pub fn start_course(mut st: AppState, course_id: u32, seed: u32) {
+    let eff_seed: u64 = if seed == 0 { 20260421 + course_id.to_u64() } else { seed.to_u64() }
+    app21.puzzle.start_course_with_table(
+        mut st.puzzle,
+        st.table,
+        st.board_meta.num_pieces,
+        course_id,
+        eff_seed,
+    )
+    app21.physics.configure_for_course_with_board(
+        mut st.physics,
+        st.table,
+        st.puzzle,
+        st.board_meta,
+        st.board_box,
+    )
+    st.last_event_kind = STATE_EVENT_NONE
+    st.last_event_pref = 0
+    st.render.shadow_dirty = true
+    st.wake_dirty = true
+}
+
+pub fn start_custom_mask(mut st: AppState, mask_lo32: u32, mask_hi32: u32, seed: u32) {
+    let eff_seed: u64 = if seed == 0 { 20260499 } else { seed.to_u64() }
+    app21.puzzle.start_custom_mask_for_count(
+        mut st.puzzle,
+        st.board_meta.num_pieces,
+        mask_lo32,
+        mask_hi32,
+        eff_seed,
+    )
+    app21.physics.configure_for_course_with_board(
+        mut st.physics,
+        st.table,
+        st.puzzle,
+        st.board_meta,
+        st.board_box,
+    )
+    st.last_event_kind = STATE_EVENT_NONE
+    st.last_event_pref = 0
+    st.render.shadow_dirty = true
+    st.wake_dirty = true
+}
+
+pub fn set_board_style(mut st: AppState, style_id: u32) {
+    app21.renderer.set_board_style(mut st.render, style_id)
+    st.wake_dirty = true
+}
+
+pub fn pan_to_pref(mut st: AppState, pref_code: u32) {
+    if pref_code < 1 || pref_code > st.board_meta.num_pieces {
+        return
+    }
+    let pref = app21.map_types.pref_summary(st.table, pref_code)
+    // 北海道など非対称な大県も含め画面有効領域 (上部バー〜下部トレイ間) 中央へ収めるため BBox 中心＋南オフセットへ移動
+    let bbox_cx = (pref.min_x + pref.max_x) * 0.5
+    let bbox_cz = (pref.min_z + pref.max_z) * 0.5
+    let eff_span_z = app21.math_geo.fixed_camera_span_z_for_view(st.physics.vw, st.physics.vh)
+    app21.physics.pan_to_target(mut st.physics, bbox_cx, bbox_cz + eff_span_z * 0.09)
+    st.wake_dirty = true
+}
+
+pub fn pan_to_norm(mut st: AppState, nx: f32, nz: f32) {
+    app21.physics.pan_to_norm(mut st.physics, nx, nz)
+    st.wake_dirty = true
+}
+
+pub fn select_tray_slot(mut st: AppState, slot_idx: i32) {
+    app21.physics.select_tray_slot(mut st.physics, st.puzzle, slot_idx)
+    st.wake_dirty = true
+}
+
+pub fn focus_pref(mut st: AppState, pref_code: u32) {
+    app21.physics.set_focus_pref(mut st.physics, pref_code)
+    st.render.shadow_dirty = true
+    st.wake_dirty = true
+}
+
+pub fn wake(mut st: AppState) {
+    st.wake_dirty = true
+}
+
+pub fn is_busy(st: AppState) -> u32 {
+    if st.wake_dirty || app21.physics.is_busy(st.physics) {
+        1
+    } else {
+        0
+    }
+}
+
+priv fn push_state_event(mut st: AppState, kind: u32, pref_code: u32) {
+    st.event_seq = st.event_seq + 1
+    st.last_event_kind = kind
+    st.last_event_pref = pref_code & 255
+}
+
+// FFI ポインタ入力処理
+// FFI 規約: kind 0=move, 1=down, 2=up, 3=cancel
+// x, y: Canvas CSS 正規化座標 [0.0..=1.0]（> 1.5 のピクセル値が来た場合も安全に正規化フォールバック）
+pub fn handle_pointer_ffi(
+    mut st: AppState,
+    kind: u32,
+    raw_x: f32,
+    raw_y: f32,
+    is_touch: u32,
+) -> (i32, UiNotice) needs { app21.host.AudioHost } {
+    if !std.f32.is_finite(raw_x) || !std.f32.is_finite(raw_y) {
+        return (-1, notice_none())
+    }
+    let vw = if st.physics.vw >= 1.0 { st.physics.vw } else { 1280.0 }
+    let vh = if st.physics.vh >= 1.0 { st.physics.vh } else { 900.0 }
+
+    // 正規化座標 [0..1] とピクセル座標 (> 1.5) の両対応フォールバック
+    let use_pixel_fallback = raw_x > 1.5 || raw_y > 1.5
+    let nx = if use_pixel_fallback {
+        let denom_w = if st.render.out_w > 0 { st.render.out_w.to_f32() } else { vw }
+        std.f32.clamp(raw_x / std.f32.max(denom_w, 1.0), 0.0, 1.0)
+    } else {
+        std.f32.clamp(raw_x, 0.0, 1.0)
+    }
+    let ny = if use_pixel_fallback {
+        let denom_h = if st.render.out_h > 0 { st.render.out_h.to_f32() } else { vh }
+        std.f32.clamp(raw_y / std.f32.max(denom_h, 1.0), 0.0, 1.0)
+    } else {
+        std.f32.clamp(raw_y, 0.0, 1.0)
+    }
+    let px = nx * vw
+    let py = ny * vh
+    let stereo_pan = std.f32.clamp((nx - 0.5) * 1.1, -0.65, 0.65)
+
+    // FFI kind (0=move, 1=down, 2=up, 3=cancel) → physics kind 変換
+    let phys_kind: u32 = if kind == 0 {
+        app21.physics.PTR_MOVE
+    } else if kind == 1 {
+        app21.physics.PTR_DOWN
+    } else if kind == 2 {
+        app21.physics.PTR_UP
+    } else {
+        app21.physics.PTR_CANCEL
+    }
+
+    let out = app21.physics.handle_pointer(
+        mut st.physics,
+        mut st.puzzle,
+        st.table,
+        phys_kind,
+        px,
+        py,
+        is_touch != 0,
+    )
+    st.wake_dirty = true
+
+    if out.event_kind == app21.physics.EVENT_PICKUP {
+        app21.host.AudioHost.sfx(app21.synth.SFX_PICKUP, 0.72, stereo_pan, 1.0)
+        return (out.pref_code.to_i32(), notice_none())
+    }
+
+    if out.event_kind == app21.physics.EVENT_SELECT_SLOT {
+        app21.host.AudioHost.sfx(app21.synth.SFX_PICKUP, 0.58, stereo_pan, 1.08)
+        return (out.pref_code.to_i32(), notice_none())
+    }
+
+    if out.event_kind == app21.physics.EVENT_PLACED {
+        let snap_sfx = if out.is_large_pref {
+            app21.synth.SFX_SNAP_LARGE
+        } else {
+            app21.synth.SFX_SNAP_STD
+        }
+        app21.host.AudioHost.sfx(snap_sfx, 0.88, stereo_pan, 1.0)
+        if out.refill_code > 0 {
+            app21.host.AudioHost.sfx(app21.synth.SFX_REFILL, 0.52, stereo_pan * 0.5, 1.0)
+        }
+        push_state_event(mut st, STATE_EVENT_PLACED, out.pref_code)
+        st.render.shadow_dirty = true
+        let rem = app21.puzzle.remaining_count(st.puzzle).to_i32()
+        return (
+            out.pref_code.to_i32(),
+            UiNotice {
+                has_notice: true,
+                code: STATE_EVENT_PLACED,
+                v0: out.pref_code.to_i32(),
+                v1: rem,
+                v2: out.refill_code,
+            },
+        )
+    }
+
+    if out.event_kind == app21.physics.EVENT_COURSE_CLEAR {
+        let snap_sfx = if out.is_large_pref {
+            app21.synth.SFX_SNAP_LARGE
+        } else {
+            app21.synth.SFX_SNAP_STD
+        }
+        app21.host.AudioHost.sfx(snap_sfx, 0.86, stereo_pan, 1.0)
+        app21.host.AudioHost.sfx(app21.synth.SFX_FANFARE, 0.90, 0.0, 1.0)
+        push_state_event(mut st, STATE_EVENT_COURSE_CLEARED, out.pref_code)
+        st.render.shadow_dirty = true
+        return (
+            out.pref_code.to_i32(),
+            UiNotice {
+                has_notice: true,
+                code: STATE_EVENT_COURSE_CLEARED,
+                v0: out.pref_code.to_i32(),
+                v1: 0,
+                v2: st.puzzle.miss_total.to_i32(),
+            },
+        )
+    }
+
+    if out.event_kind == app21.physics.EVENT_MISS_RETURN {
+        app21.host.AudioHost.sfx(app21.synth.SFX_RETURN, 0.68, stereo_pan, 1.0)
+        push_state_event(mut st, STATE_EVENT_RETURNED, out.pref_code)
+        st.render.shadow_dirty = true
+        return (
+            out.pref_code.to_i32(),
+            UiNotice {
+                has_notice: true,
+                code: STATE_EVENT_RETURNED,
+                v0: out.pref_code.to_i32(),
+                v1: st.puzzle.miss_total.to_i32(),
+                v2: out.slot_idx,
+            },
+        )
+    }
+
+    if out.event_kind == app21.physics.EVENT_TAP_KARTE {
+        app21.host.AudioHost.sfx(app21.synth.SFX_PICKUP, 0.60, stereo_pan, 1.04)
+        app21.physics.set_focus_pref(mut st.physics, out.pref_code)
+        push_state_event(mut st, STATE_EVENT_CARD_TAPPED, out.pref_code)
+        st.render.shadow_dirty = true
+        return (
+            out.pref_code.to_i32(),
+            UiNotice {
+                has_notice: true,
+                code: STATE_EVENT_CARD_TAPPED,
+                v0: out.pref_code.to_i32(),
+                v1: 0,
+                v2: 0,
+            },
+        )
+    }
+
+    (0, notice_none())
+}
+
+// 1 フレームの物理更新＆3D 描画（完全ゼロアロケーション）
+// draw_flag != 0 かつ起床中または初回描画時のみ描画して 1 を返し、完全静止時は 0 を返して rAF スリープを促す
+pub fn frame(mut st: AppState, dt: f32, draw_flag: u32) -> u32 needs { app21.host.Gl } {
+    let active_before = st.wake_dirty || app21.physics.is_busy(st.physics) || st.render.frame_count == 0
+    let eff_dt = if st.reduced_motion {
+        std.f32.min(if std.f32.is_finite(dt) { dt } else { 0.0 }, 0.05) * 1.4
+    } else {
+        dt
+    }
+    app21.physics.step(mut st.physics, eff_dt)
+    let active_after = app21.physics.is_busy(st.physics)
+    let should_draw = draw_flag != 0 && (active_before || active_after)
+    if should_draw {
+        app21.renderer.render_frame(mut st.render, st.puzzle, st.physics, st.table)
+        st.wake_dirty = false
+        return 1
+    }
+    st.wake_dirty = false
+    0
+}
+
+// app_read_state 用の 16 words パケットを構築する
+pub fn read_state_words(st: AppState) -> [u32; 16] {
+    let active_slot: u32 = if st.physics.drag_mode == app21.physics.DRAG_PIECE && st.physics.drag_slot >= 0 {
+        st.physics.drag_slot.to_u32()
+    } else if st.physics.selected_slot >= 0 && st.physics.selected_slot < 3 {
+        st.physics.selected_slot.to_u32()
+    } else {
+        NO_ACTIVE_SLOT
+    }
+    let t0: u32 = if st.puzzle.tray_slots[0] > 0 { st.puzzle.tray_slots[0].to_u32() } else { 0 }
+    let t1: u32 = if st.puzzle.tray_slots[1] > 0 { st.puzzle.tray_slots[1].to_u32() } else { 0 }
+    let t2: u32 = if st.puzzle.tray_slots[2] > 0 { st.puzzle.tray_slots[2].to_u32() } else { 0 }
+    let payload: u32 = ((st.event_seq & 16777215) << 8) | (st.last_event_pref & 255)
+    let cam_q16 = app21.physics.cam_norm_q16(st.physics)
+    let span_q16 = app21.physics.view_span_q16(st.physics)
+
+    [
+        st.puzzle.placed_mask_lo,
+        st.puzzle.placed_mask_hi,
+        st.puzzle.target_mask_lo,
+        st.puzzle.target_mask_hi,
+        t0,
+        t1,
+        t2,
+        active_slot,
+        app21.puzzle.remaining_count(st.puzzle),
+        st.puzzle.miss_total,
+        st.last_event_kind,
+        payload,
+        cam_q16.0,
+        cam_q16.1,
+        span_q16.0,
+        span_q16.1,
+    ]
+}
+
+// アンカー出力 float 数定数（最大 64 ピース = 192 floats / 3D トレイ投影拡張込み = 204 floats）
+pub const ANCHOR_PIECE_FLOATS: u32 = 192
+pub const ANCHOR_TOTAL_FLOATS: u32 = 204
+pub const PREF_ANCHOR_FLOATS: u32 = 192
+pub const PREF_ANCHOR_EXT_FLOATS: u32 = 204
+
+// build_tray_mesh() の外枠上縁 Y・奥側外端 Z と厳密同期する投影定数
+priv const TRAY_RIM_TOP_LOCAL_Y: f32 = 0.162
+priv const TRAY_OUTER_HALF_X: f32 = 0.50
+priv const TRAY_OUTER_BACK_Z: f32 = -0.50
+
+// ワールド 3D 座標を実カメラ VP 行列で画面正規化座標 (nx, ny) へ投影する（左上=(0,0), 右下=(1,1)）
+priv fn project_world_norm(m: [f32; 16], px: f32, py: f32, pz: f32) -> (f32, f32, bool) {
+    let cx = m[0] * px + m[4] * py + m[8] * pz + m[12]
+    let cy = m[1] * px + m[5] * py + m[9] * pz + m[13]
+    let cw = m[3] * px + m[7] * py + m[11] * pz + m[15]
+    if !std.f32.is_finite(cw) || cw <= 1.0e-4 {
+        return (0.0, 0.0, false)
+    }
+    let inv_w = 1.0 / cw
+    let ndc_x = cx * inv_w
+    let ndc_y = cy * inv_w
+    let nx = ndc_x * 0.5 + 0.5
+    let ny = 0.5 - ndc_y * 0.5
+    if !std.f32.is_finite(nx) || !std.f32.is_finite(ny) {
+        return (0.0, 0.0, false)
+    }
+    (nx, ny, true)
+}
+
+// 最大 64 ピースの上面代表点 (0..191) と 3D 手元トレイ 3 スロット投影アンカー (192..203) を実カメラ VP 行列で出力する
+// - 0..num_pieces*3: 各有効ピース [nx, ny, vis_kind] (vis_kind: 0.0=非表示, 1.0=STATE_LOCKED_BG, 2.0=STATE_PLACED)
+// - num_pieces*3..192: 0.0 埋め
+// - 192..200 (3 * 3): 各スロット [center_nx, rim_top_ny, slot_nw]
+// - 201: tray_visible (1.0=描画中, 0.0=非表示)
+// - 202: トレイ外枠全体の左端 nx
+// - 203: トレイ外枠全体の右端 nx
+pub fn read_pref_anchors(st: AppState) -> [f32; 204] {
+    let out: [f32; 204] = [0.0; 204]
+    let vp = app21.math_geo.fixed_camera_vp(st.physics.cam, st.physics.vw, st.physics.vh)
+    let m = vp.m
+    let n_pieces = st.board_meta.num_pieces.to_u64()
+
+    for idx in 0..n_pieces {
+        let state = st.puzzle.pref_state[idx]
+        let vis_kind: f32 = if state == app21.puzzle.STATE_LOCKED_BG {
+            1.0
+        } else if state == app21.puzzle.STATE_PLACED {
+            2.0
+        } else {
+            0.0
+        }
+        let base = idx * 3
+        if vis_kind < 0.5 {
+            out[base] = 0.0
+            out[base + 1] = 0.0
+            out[base + 2] = 0.0
+            continue
+        }
+
+        let pref = st.table[idx]
+        let code = (idx + 1).to_u32()
+        let focus_y: f32 = if st.physics.focus_pref == code {
+            st.physics.focus_lift * 0.085
+        } else {
+            0.0
+        }
+        let px = pref.center_x
+        let py = app21.scene_meshes.PIECE_TOP_Y + focus_y
+        let pz = pref.center_z
+
+        let p = project_world_norm(m, px, py, pz)
+        if !p.2 {
+            out[base] = 0.0
+            out[base + 1] = 0.0
+            out[base + 2] = 0.0
+            continue
+        }
+        out[base] = p.0
+        out[base + 1] = p.1
+        out[base + 2] = vis_kind
+    }
+
+    // 3D 手元トレイ（m_tray と完全同一の TrayFrame・ローカル座標・VP 行列で投影）
+    let tf = app21.renderer.compute_tray_frame(st.physics)
+    let rim_wy = tf.cy + TRAY_RIM_TOP_LOCAL_Y
+    let rim_wz = tf.cz + TRAY_OUTER_BACK_Z * tf.depth
+
+    // build_tray_mesh() の 3 室真鍮内枠（ix=0.456, bw_x=0.010 -> 内端 ±0.446, 縦仕切り ±0.152 ± 0.0065）
+    let slot_left_lx: [f32; 3] = [-0.446, -0.1455, 0.1585]
+    let slot_right_lx: [f32; 3] = [-0.1585, 0.1455, 0.446]
+    let slot_center_lx: [f32; 3] = [
+        -app21.physics.TRAY_SLOT_OFFSET_FRAC,
+        0.0,
+        app21.physics.TRAY_SLOT_OFFSET_FRAC,
+    ]
+
+    for s in 0..3 {
+        let pc = project_world_norm(m, tf.cx + slot_center_lx[s] * tf.width, rim_wy, rim_wz)
+        let pl = project_world_norm(m, tf.cx + slot_left_lx[s] * tf.width, rim_wy, rim_wz)
+        let pr = project_world_norm(m, tf.cx + slot_right_lx[s] * tf.width, rim_wy, rim_wz)
+        let base = 192 + s * 3
+        if pc.2 && pl.2 && pr.2 {
+            out[base] = pc.0
+            out[base + 1] = pc.1
+            out[base + 2] = std.f32.max(pr.0 - pl.0, 0.0)
+        }
+    }
+
+    out[201] = if app21.renderer.is_tray_visible(st.render, st.puzzle) { 1.0 } else { 0.0 }
+
+    let outer_l = project_world_norm(m, tf.cx - TRAY_OUTER_HALF_X * tf.width, rim_wy, rim_wz)
+    let outer_r = project_world_norm(m, tf.cx + TRAY_OUTER_HALF_X * tf.width, rim_wy, rim_wz)
+    out[202] = if outer_l.2 { outer_l.0 } else { 0.0 }
+    out[203] = if outer_r.2 { outer_r.0 } else { 0.0 }
+
+    out
+}
+
+// 呼び出し側バッファへ投影アンカーを書き出し、書き込んだ float 数を返す
+// max_floats >= 204 なら 204 floats（最大 64 ピース + 3D トレイ投影）、未満は安全にクランプ
+pub fn read_pref_anchors_into(st: AppState, mut out_buf: [f32]) -> u32 {
+    let max_floats = out_buf.len().to_u32()
+    if max_floats < 3 {
+        return 0
+    }
+    let anchors = read_pref_anchors(st)
+    let capped: u32 = if max_floats >= ANCHOR_TOTAL_FLOATS {
+        ANCHOR_TOTAL_FLOATS
+    } else {
+        (max_floats / 3) * 3
+    }
+    for i in 0..capped.to_u64() {
+        out_buf[i] = anchors[i]
+    }
+    capped
+}

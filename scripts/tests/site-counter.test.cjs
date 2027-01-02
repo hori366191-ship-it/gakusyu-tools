@@ -24,7 +24,7 @@ const SCRIPT_PATH = path.join(ROOT, 'scripts', 'inject-site-counter.cjs');
 const staging = require(path.join(ROOT, 'scripts', 'app11', 'build-pages-staging.cjs'));
 const injector = require(SCRIPT_PATH);
 
-// 計測対象とすべき公開 HTML 全 31 件
+// 計測対象とすべき公開 HTML 全 32 件
 const EXPECTED_PUBLIC_HTML = [
   'index.html',
   'credits.html',
@@ -56,7 +56,8 @@ const EXPECTED_PUBLIC_HTML = [
   'app17/index.html',
   'app18/index.html',
   'app19/index.html',
-  'app20/index.html'
+  'app20/index.html',
+  'app21/index.html'
 ];
 
 const EXCLUDED_HTML = [
@@ -231,7 +232,7 @@ test.after(() => {
   }
 });
 
-test('[staging] 実配信物へ全 31 件挿入され、除外 2 件とローカル site/ は無改変・冪等性あり', () => {
+test('[staging] 実配信物へ全 32 件挿入され、除外 2 件とローカル site/ は無改変・冪等性あり', () => {
   assert.equal(
     injector.DEFAULT_ENDPOINT,
     'https://olivekitchen83.sakura.ne.jp/lab/wp-json/kcl/v1/sync'

@@ -1,0 +1,6889 @@
+{
+  "schema_version": 1,
+  "boards": [
+    {
+      "boardId": "asia",
+      "boardNum": 1,
+      "name": "アジア州",
+      "shortName": "アジア",
+      "pieceCount": 48
+    },
+    {
+      "boardId": "europe",
+      "boardNum": 2,
+      "name": "ヨーロッパ州",
+      "shortName": "ヨーロッパ",
+      "pieceCount": 46
+    },
+    {
+      "boardId": "africa",
+      "boardNum": 3,
+      "name": "アフリカ州",
+      "shortName": "アフリカ",
+      "pieceCount": 54
+    },
+    {
+      "boardId": "north_america",
+      "boardNum": 4,
+      "name": "北アメリカ州",
+      "shortName": "北アメリカ",
+      "pieceCount": 23
+    },
+    {
+      "boardId": "south_america",
+      "boardNum": 5,
+      "name": "南アメリカ州",
+      "shortName": "南アメリカ",
+      "pieceCount": 12
+    },
+    {
+      "boardId": "oceania",
+      "boardNum": 6,
+      "name": "オセアニア州",
+      "shortName": "オセアニア",
+      "pieceCount": 14
+    }
+  ],
+  "courses": [
+    {
+      "id": "w_asia_east_se",
+      "boardId": "asia",
+      "boardNum": 1,
+      "wasmCourseId": 0,
+      "name": "東・東南アジア",
+      "count": 17,
+      "featured": false,
+      "wide": false
+    },
+    {
+      "id": "w_asia_south_central",
+      "boardId": "asia",
+      "boardNum": 1,
+      "wasmCourseId": 1,
+      "name": "南・中央アジア",
+      "count": 13,
+      "featured": false,
+      "wide": false
+    },
+    {
+      "id": "w_asia_west",
+      "boardId": "asia",
+      "boardNum": 1,
+      "wasmCourseId": 2,
+      "name": "西アジア",
+      "count": 18,
+      "featured": false,
+      "wide": false
+    },
+    {
+      "id": "w_asia_all",
+      "boardId": "asia",
+      "boardNum": 1,
+      "wasmCourseId": 6,
+      "name": "アジア州 全域",
+      "count": 48,
+      "featured": true,
+      "wide": true
+    },
+    {
+      "id": "w_eur_west_north",
+      "boardId": "europe",
+      "boardNum": 2,
+      "wasmCourseId": 0,
+      "name": "西・北ヨーロッパ",
+      "count": 16,
+      "featured": false,
+      "wide": false
+    },
+    {
+      "id": "w_eur_south",
+      "boardId": "europe",
+      "boardNum": 2,
+      "wasmCourseId": 1,
+      "name": "南ヨーロッパ",
+      "count": 18,
+      "featured": false,
+      "wide": false
+    },
+    {
+      "id": "w_eur_east",
+      "boardId": "europe",
+      "boardNum": 2,
+      "wasmCourseId": 2,
+      "name": "東ヨーロッパ・ロシア",
+      "count": 12,
+      "featured": false,
+      "wide": false
+    },
+    {
+      "id": "w_eur_all",
+      "boardId": "europe",
+      "boardNum": 2,
+      "wasmCourseId": 6,
+      "name": "ヨーロッパ州 全域",
+      "count": 46,
+      "featured": true,
+      "wide": true
+    },
+    {
+      "id": "w_afr_north_west",
+      "boardId": "africa",
+      "boardNum": 3,
+      "wasmCourseId": 0,
+      "name": "北・西アフリカ",
+      "count": 22,
+      "featured": false,
+      "wide": false
+    },
+    {
+      "id": "w_afr_central_east",
+      "boardId": "africa",
+      "boardNum": 3,
+      "wasmCourseId": 1,
+      "name": "中部・東アフリカ",
+      "count": 18,
+      "featured": false,
+      "wide": false
+    },
+    {
+      "id": "w_afr_south_indian",
+      "boardId": "africa",
+      "boardNum": 3,
+      "wasmCourseId": 2,
+      "name": "南部アフリカ・インド洋",
+      "count": 14,
+      "featured": false,
+      "wide": false
+    },
+    {
+      "id": "w_afr_all",
+      "boardId": "africa",
+      "boardNum": 3,
+      "wasmCourseId": 6,
+      "name": "アフリカ州 全域",
+      "count": 54,
+      "featured": true,
+      "wide": true
+    },
+    {
+      "id": "w_nam_mainland",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "wasmCourseId": 0,
+      "name": "北米・中央アメリカ大陸",
+      "count": 10,
+      "featured": false,
+      "wide": false
+    },
+    {
+      "id": "w_nam_caribbean",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "wasmCourseId": 1,
+      "name": "カリブ海諸国",
+      "count": 13,
+      "featured": false,
+      "wide": false
+    },
+    {
+      "id": "w_nam_all",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "wasmCourseId": 6,
+      "name": "北アメリカ州 全域",
+      "count": 23,
+      "featured": true,
+      "wide": true
+    },
+    {
+      "id": "w_sam_all",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "wasmCourseId": 6,
+      "name": "南アメリカ州 全域",
+      "count": 12,
+      "featured": true,
+      "wide": false
+    },
+    {
+      "id": "w_oce_all",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "wasmCourseId": 6,
+      "name": "オセアニア州 全域",
+      "count": 14,
+      "featured": true,
+      "wide": false
+    }
+  ],
+  "countries": [
+    {
+      "iso": "JPN",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 1,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東アジア",
+      "name": "日本",
+      "shortName": "日本",
+      "kana": "にほん",
+      "capital": "東京",
+      "capitalKana": "とうきょう",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "弧状列島",
+        "環太平洋造山帯",
+        "温帯モンスーン"
+      ],
+      "featureTags": [
+        "自動車・精密機器工業",
+        "稲作と漁業",
+        "世界有数の長寿社会"
+      ],
+      "reverseHint": "首都: 東京 ／ 弧状列島・自動車や先端技術産業",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        4,
+        6
+      ]
+    },
+    {
+      "iso": "KOR",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 2,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東アジア",
+      "name": "大韓民国",
+      "shortName": "韓国",
+      "kana": "だいかんみんこく",
+      "capital": "ソウル",
+      "capitalKana": "そうる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "朝鮮半島南部",
+        "太白山脈",
+        "温帯"
+      ],
+      "featureTags": [
+        "半導体・造船・IT産業",
+        "自動車輸出大国",
+        "独自のハングル文化"
+      ],
+      "reverseHint": "首都: ソウル ／ 朝鮮半島南部・半導体やIT産業が盛ん",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        3
+      ]
+    },
+    {
+      "iso": "PRK",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 3,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東アジア",
+      "name": "朝鮮民主主義人民共和国",
+      "shortName": "北朝鮮",
+      "kana": "ちょうせんみんしゅしゅぎじんみんきょうわこく",
+      "capital": "平壌",
+      "capitalKana": "ぴょんやん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "朝鮮半島北部",
+        "蓋馬高原",
+        "冷帯・温帯"
+      ],
+      "featureTags": [
+        "鉄鉱石・石炭資源",
+        "重工業中心の計画経済",
+        "大同江流域の農業"
+      ],
+      "reverseHint": "首都: 平壌 ／ 朝鮮半島北部・鉱産資源が豊富",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        4
+      ]
+    },
+    {
+      "iso": "CHN",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 4,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東アジア",
+      "name": "中華人民共和国",
+      "shortName": "中国",
+      "kana": "ちゅうかじんみんきょうわこく",
+      "capital": "北京",
+      "capitalKana": "ぺきん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "チベット高原",
+        "長江・黄河",
+        "華北平原・タクラマカン砂漠"
+      ],
+      "featureTags": [
+        "世界の工場（製造業大国）",
+        "南の稲作・北の畑作",
+        "万里の長城など悠久の歴史"
+      ],
+      "reverseHint": "首都: 北京 ／ 長江と黄河・世界最大級の製造業と人口",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        3,
+        5,
+        6,
+        7,
+        8,
+        11,
+        18,
+        19,
+        21,
+        22,
+        25,
+        26,
+        29,
+        30
+      ]
+    },
+    {
+      "iso": "MNG",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 5,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東アジア",
+      "name": "モンゴル",
+      "shortName": "モンゴル",
+      "kana": "もんごる",
+      "capital": "ウランバートル",
+      "capitalKana": "うらんばーとる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "モンゴル高原",
+        "ゴビ砂漠",
+        "ステップ気候"
+      ],
+      "featureTags": [
+        "羊・馬などの遊牧",
+        "ゲルでの伝統生活",
+        "石炭・銅など鉱産資源"
+      ],
+      "reverseHint": "首都: ウランバートル ／ ゴビ砂漠と大草原の遊牧文化",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        4
+      ]
+    },
+    {
+      "iso": "TWN",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 6,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東アジア",
+      "name": "台湾",
+      "shortName": "台湾",
+      "kana": "たいわん",
+      "capital": "台北",
+      "capitalKana": "たいぺい",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "中央山脈（玉山）",
+        "亜熱帯・熱帯",
+        "台湾海峡"
+      ],
+      "featureTags": [
+        "世界屈指の半導体受託製造",
+        "電子機器・IT産業",
+        "烏龍茶や熱帯果樹"
+      ],
+      "reverseHint": "首都: 台北 ／ 世界有数の半導体産業と亜熱帯の島",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        4,
+        16
+      ]
+    },
+    {
+      "iso": "VNM",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 7,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東南アジア",
+      "name": "ベトナム",
+      "shortName": "ベトナム",
+      "kana": "べとなむ",
+      "capital": "ハノイ",
+      "capitalKana": "はのい",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "メコン川デルタ",
+        "紅河デルタ",
+        "アンナン山脈"
+      ],
+      "featureTags": [
+        "世界有数の米・コーヒー輸出",
+        "繊維・電子部品の加工貿易",
+        "ハロン湾などの景観"
+      ],
+      "reverseHint": "首都: ハノイ ／ メコン川の稲作とコーヒー・工業化が進む",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        8,
+        9
+      ]
+    },
+    {
+      "iso": "LAO",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 8,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東南アジア",
+      "name": "ラオス",
+      "shortName": "ラオス",
+      "kana": "らおす",
+      "capital": "ビエンチャン",
+      "capitalKana": "びえんちゃん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "東南アジア唯一の内陸国",
+        "メコン川",
+        "山地・高原"
+      ],
+      "featureTags": [
+        "水力発電の電力輸出",
+        "もち米中心の稲作",
+        "仏教寺院の古都ルアンパバーン"
+      ],
+      "reverseHint": "首都: ビエンチャン ／ 東南アジア唯一の内陸国・メコン川の水力発電",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        7,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "iso": "KHM",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 9,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東南アジア",
+      "name": "カンボジア",
+      "shortName": "カンボジア",
+      "kana": "かんぼじあ",
+      "capital": "プノンペン",
+      "capitalKana": "ぷのんぺん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "トンレサップ湖",
+        "メコン川低地",
+        "熱帯モンスーン"
+      ],
+      "featureTags": [
+        "アンコール・ワット（世界遺産）",
+        "稲作と淡水漁業",
+        "縫製業の成長"
+      ],
+      "reverseHint": "首都: プノンペン ／ トンレサップ湖とアンコール・ワット",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        7,
+        8,
+        10
+      ]
+    },
+    {
+      "iso": "THA",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 10,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東南アジア",
+      "name": "タイ",
+      "shortName": "タイ",
+      "kana": "たい",
+      "capital": "バンコク",
+      "capitalKana": "ばんこく",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "チャオプラヤ川デルタ",
+        "コーラート高原",
+        "サバナ気候"
+      ],
+      "featureTags": [
+        "自動車産業の東南アジア拠点",
+        "世界有数の米・天然ゴム輸出",
+        "仏教文化と観光業"
+      ],
+      "reverseHint": "首都: バンコク ／ チャオプラヤ川・東南アジアの自動車生産拠点",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        8,
+        9,
+        11,
+        12
+      ]
+    },
+    {
+      "iso": "MMR",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 11,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東南アジア",
+      "name": "ミャンマー",
+      "shortName": "ミャンマー",
+      "kana": "みゃんまー",
+      "capital": "ネピドー",
+      "capitalKana": "ねぴどー",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "エーヤワディー川",
+        "シャン高原",
+        "アラカン山脈"
+      ],
+      "featureTags": [
+        "稲作と豆類栽培",
+        "天然ガス・翡翠など資源",
+        "仏教パゴダ文化"
+      ],
+      "reverseHint": "首都: ネピドー ／ エーヤワディー川流域の稲作と仏教文化",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        8,
+        10,
+        18,
+        20
+      ]
+    },
+    {
+      "iso": "MYS",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 12,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東南アジア",
+      "name": "マレーシア",
+      "shortName": "マレーシア",
+      "kana": "まれーしあ",
+      "capital": "クアラルンプール",
+      "capitalKana": "くあらるんぷーる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "マレー半島南部",
+        "ボルネオ島北部",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "パーム油・天然ゴム生産",
+        "電子機器製造と石油・天然ガス",
+        "多民族国家（マレー・中華・インド系）"
+      ],
+      "reverseHint": "首都: クアラルンプール ／ パーム油と電子産業・多民族国家",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        10,
+        13,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "iso": "SGP",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 13,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東南アジア",
+      "name": "シンガポール",
+      "shortName": "シンガポール",
+      "kana": "しんがぽーる",
+      "capital": "シンガポール",
+      "capitalKana": "しんがぽーる",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "マレー半島南端の島",
+        "マラッカ海峡",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "世界有数の国際貿易港・中継貿易",
+        "アジアの国際金融センター",
+        "多民族・多言語の都市国家"
+      ],
+      "reverseHint": "首都: マレー半島南端の都市国家 ／ マラッカ海峡の中継貿易と国際金融",
+      "woodId": 1,
+      "pieceKind": 2,
+      "neighbors": [
+        12,
+        15
+      ]
+    },
+    {
+      "iso": "BRN",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 14,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東南アジア",
+      "name": "ブルネイ",
+      "shortName": "ブルネイ",
+      "kana": "ぶるねい",
+      "capital": "バンダルスリブガワン",
+      "capitalKana": "ばんだるすりぶがわん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ボルネオ島北西岸",
+        "熱帯雨林気候",
+        "南シナ海沿岸"
+      ],
+      "featureTags": [
+        "石油・液化天然ガス（LNG）輸出",
+        "豊かな社会福祉制度",
+        "イスラム教の王国"
+      ],
+      "reverseHint": "首都: バンダルスリブガワン ／ ボルネオ島北岸の石油・LNG資源国",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        12
+      ]
+    },
+    {
+      "iso": "IDN",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 15,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東南アジア",
+      "name": "インドネシア",
+      "shortName": "インドネシア",
+      "kana": "いんどねしあ",
+      "capital": "ジャカルタ",
+      "capitalKana": "じゃかるた",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "1万以上の島々（ジャワ・スマトラ等）",
+        "火山列島",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "世界最大のパーム油生産",
+        "石炭・ニッケル・天然ガス",
+        "世界最多のイスラム教徒人口"
+      ],
+      "reverseHint": "首都: ジャカルタ ／ 1万以上の島からなる火山列島・パーム油世界一",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        12,
+        13,
+        16,
+        17
+      ]
+    },
+    {
+      "iso": "PHL",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 16,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東南アジア",
+      "name": "フィリピン",
+      "shortName": "フィリピン",
+      "kana": "ふぃりぴん",
+      "capital": "マニラ",
+      "capitalKana": "まにら",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ルソン島・ミンダナオ島",
+        "環太平洋火山帯",
+        "熱帯モンスーン"
+      ],
+      "featureTags": [
+        "バナナ・パイナップル栽培",
+        "電子部品組立とBPO産業",
+        "アジア有数のキリスト教国"
+      ],
+      "reverseHint": "首都: マニラ ／ 7千以上の島々・バナナ栽培とキリスト教文化",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        6,
+        12,
+        15
+      ]
+    },
+    {
+      "iso": "TLS",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 17,
+      "subcourseId": 0,
+      "continentName": "アジア州",
+      "regionName": "東南アジア",
+      "name": "東ティモール",
+      "shortName": "東ティモール",
+      "kana": "ひがしてぃもーる",
+      "capital": "ディリ",
+      "capitalKana": "でぃり",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ティモール島東半部",
+        "険しい山岳地帯",
+        "熱帯気候"
+      ],
+      "featureTags": [
+        "21世紀最初の独立国",
+        "海底油田・天然ガス",
+        "高品質コーヒー栽培"
+      ],
+      "reverseHint": "首都: ディリ ／ 21世紀最初の独立国・コーヒーと海底資源",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        15
+      ]
+    },
+    {
+      "iso": "IND",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 18,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "南アジア",
+      "name": "インド",
+      "shortName": "インド",
+      "kana": "いんど",
+      "capital": "ニューデリー",
+      "capitalKana": "にゅーでりー",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "デカン高原",
+        "ガンジス川・ヒマラヤ山脈",
+        "熱帯モンスーン"
+      ],
+      "featureTags": [
+        "世界最大の人口とIT産業（ベンガルール）",
+        "綿花・茶・小麦・米の農業大国",
+        "ヒンドゥー教・仏教発祥の地"
+      ],
+      "reverseHint": "首都: ニューデリー ／ ガンジス川とデカン高原・世界一の人口とIT産業",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        11,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24
+      ]
+    },
+    {
+      "iso": "PAK",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 19,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "南アジア",
+      "name": "パキスタン",
+      "shortName": "パキスタン",
+      "kana": "ぱきすたん",
+      "capital": "イスラマバード",
+      "capitalKana": "いすらまばーど",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "インダス川流域",
+        "カラコルム山脈（K2）",
+        "乾燥気候"
+      ],
+      "featureTags": [
+        "インダス文明の遺跡（モヘンジョダロ）",
+        "綿花栽培と綿織物工業",
+        "イスラム教の大国"
+      ],
+      "reverseHint": "首都: イスラマバード ／ インダス川流域・綿花と綿織物工業",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        18,
+        25,
+        41
+      ]
+    },
+    {
+      "iso": "BGD",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 20,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "南アジア",
+      "name": "バングラデシュ",
+      "shortName": "バングラデシュ",
+      "kana": "ばんぐらでしゅ",
+      "capital": "ダッカ",
+      "capitalKana": "だっか",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ガンジス川大三角州",
+        "低平な氾濫原",
+        "熱帯モンスーン"
+      ],
+      "featureTags": [
+        "衣類・縫製品の世界的輸出国",
+        "稲作とジュート（黄麻）栽培",
+        "高密度人口"
+      ],
+      "reverseHint": "首都: ダッカ ／ ガンジス川の三角州・衣類縫製とジュート栽培",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        11,
+        18
+      ]
+    },
+    {
+      "iso": "NPL",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 21,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "南アジア",
+      "name": "ネパール",
+      "shortName": "ネパール",
+      "kana": "ねぱーる",
+      "capital": "カトマンズ",
+      "capitalKana": "かとまんず",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ヒマラヤ山脈・エベレスト",
+        "内陸山岳国",
+        "高山気候"
+      ],
+      "featureTags": [
+        "ヒマラヤ登山と観光業",
+        "段々畑の農業",
+        "釈迦生誕地ルンビニ"
+      ],
+      "reverseHint": "首都: カトマンズ ／ ヒマラヤ山脈と世界最高峰エベレスト",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        18
+      ]
+    },
+    {
+      "iso": "BTN",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 22,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "南アジア",
+      "name": "ブータン",
+      "shortName": "ブータン",
+      "kana": "ぶーたん",
+      "capital": "ティンプー",
+      "capitalKana": "てぃんぷー",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ヒマラヤ山脈東部の山岳国",
+        "豊かな森林",
+        "高山・温帯"
+      ],
+      "featureTags": [
+        "国民総幸福量（GNH）の理念",
+        "水力発電の電力輸出",
+        "チベット仏教文化"
+      ],
+      "reverseHint": "首都: ティンプー ／ ヒマラヤの山岳王国・国民総幸福量（GNH）",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        18
+      ]
+    },
+    {
+      "iso": "LKA",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 23,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "南アジア",
+      "name": "スリランカ",
+      "shortName": "スリランカ",
+      "kana": "すりらんか",
+      "capital": "スリジャヤワルダナプラコッテ",
+      "capitalKana": "すりじゃやわるだなぷらこって",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "インド洋の島（旧セイロン）",
+        "中央高地",
+        "熱帯モンスーン"
+      ],
+      "featureTags": [
+        "セイロン紅茶の世界的産地",
+        "宝石（サファイア）と香辛料",
+        "上座部仏教の古都遺跡"
+      ],
+      "reverseHint": "首都: スリジャヤワルダナプラコッテ ／ インド洋の島・セイロン紅茶の名産地",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        18,
+        24
+      ]
+    },
+    {
+      "iso": "MDV",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 24,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "南アジア",
+      "name": "モルディブ",
+      "shortName": "モルディブ",
+      "kana": "もるでぃぶ",
+      "capital": "マレ",
+      "capitalKana": "まれ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "サンゴ礁の環礁列島",
+        "平均標高約1〜2m",
+        "熱帯気候"
+      ],
+      "featureTags": [
+        "海面上昇への危機が深刻",
+        "リゾート観光業とカツオ漁業",
+        "インド洋の島嶼国"
+      ],
+      "reverseHint": "首都: マレ ／ インド洋のサンゴ礁環礁・海面上昇とリゾート観光",
+      "woodId": 1,
+      "pieceKind": 1,
+      "neighbors": [
+        18,
+        23
+      ]
+    },
+    {
+      "iso": "AFG",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 25,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "南アジア",
+      "name": "アフガニスタン",
+      "shortName": "アフガニスタン",
+      "kana": "あふがにすたん",
+      "capital": "カブール",
+      "capitalKana": "かぶーる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ヒンドゥークシュ山脈",
+        "乾燥高原の内陸国",
+        "ステップ・砂漠気候"
+      ],
+      "featureTags": [
+        "シルクロードの交通の要衝",
+        "ドライフルーツ・絨毯・鉱物資源",
+        "バーミヤン渓谷遺跡"
+      ],
+      "reverseHint": "首都: カブール ／ ヒンドゥークシュ山脈・シルクロードの要衝",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        19,
+        27,
+        28,
+        30,
+        41
+      ]
+    },
+    {
+      "iso": "KAZ",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 26,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "中央アジア",
+      "name": "カザフスタン",
+      "shortName": "カザフスタン",
+      "kana": "かずふすたん",
+      "capital": "アスタナ",
+      "capitalKana": "あすたな",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "世界最大の内陸国",
+        "広大なステップ平原",
+        "カスピ海・アラル海"
+      ],
+      "featureTags": [
+        "ウラン・原油・天然ガスの資源大国",
+        "広大な小麦栽培",
+        "バイコヌール宇宙基地"
+      ],
+      "reverseHint": "首都: アスタナ ／ 世界最大の内陸国・ウランと原油の資源大国",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        27,
+        28,
+        29
+      ]
+    },
+    {
+      "iso": "UZB",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 27,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "中央アジア",
+      "name": "ウズベキスタン",
+      "shortName": "ウズベキスタン",
+      "kana": "うずべきすたん",
+      "capital": "タシケント",
+      "capitalKana": "たしけんと",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "二重内陸国",
+        "キジルクム砂漠・アムダリヤ川",
+        "乾燥気候"
+      ],
+      "featureTags": [
+        "灌漑による綿花栽培と金・天然ガス",
+        "サマルカンドなどシルクロード古都",
+        "アラル海縮小の環境問題"
+      ],
+      "reverseHint": "首都: タシケント ／ シルクロード古都サマルカンド・綿花と二重内陸国",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        25,
+        26,
+        28,
+        29,
+        30
+      ]
+    },
+    {
+      "iso": "TKM",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 28,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "中央アジア",
+      "name": "トルクメニスタン",
+      "shortName": "トルクメニスタン",
+      "kana": "とるくめにすたん",
+      "capital": "アシガバート",
+      "capitalKana": "あしがばーと",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "カラクム砂漠",
+        "カスピ海東岸",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "世界有数の天然ガス埋蔵量",
+        "永世中立国",
+        "伝統のトルクメン絨毯"
+      ],
+      "reverseHint": "首都: アシガバート ／ カラクム砂漠と世界有数の天然ガス埋蔵量",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        25,
+        26,
+        27,
+        41
+      ]
+    },
+    {
+      "iso": "KGZ",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 29,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "中央アジア",
+      "name": "キルギス",
+      "shortName": "キルギス",
+      "kana": "きるぎす",
+      "capital": "ビシュケク",
+      "capitalKana": "びしゅけく",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "天山山脈の山岳国",
+        "イシククル湖",
+        "高山・乾燥気候"
+      ],
+      "featureTags": [
+        "高原での放牧（羊・馬）",
+        "金鉱山と水力発電",
+        "シルクロードの渓谷路"
+      ],
+      "reverseHint": "首都: ビシュケク ／ 天山山脈とイシククル湖の山岳国",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        26,
+        27,
+        30
+      ]
+    },
+    {
+      "iso": "TJK",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 30,
+      "subcourseId": 1,
+      "continentName": "アジア州",
+      "regionName": "中央アジア",
+      "name": "タジキスタン",
+      "shortName": "タジキスタン",
+      "kana": "たじきすたん",
+      "capital": "ドゥシャンベ",
+      "capitalKana": "どぅしゃんべ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "パミール高原（世界の屋根）",
+        "国土の9割以上が山地",
+        "乾燥・高山気候"
+      ],
+      "featureTags": [
+        "豊富な雪解け水による水力発電",
+        "アルミニウム精錬と綿花",
+        "ペルシャ系言語文化"
+      ],
+      "reverseHint": "首都: ドゥシャンベ ／ パミール高原の山岳国・水力発電が盛ん",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        25,
+        27,
+        29
+      ]
+    },
+    {
+      "iso": "GEO",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 31,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "ジョージア",
+      "shortName": "ジョージア",
+      "kana": "じょーじあ",
+      "capital": "トビリシ",
+      "capitalKana": "とびりし",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "大コーカサス山脈",
+        "黒海東岸",
+        "温帯・高山気候"
+      ],
+      "featureTags": [
+        "世界最古級のワイン醸造文化",
+        "東西交易の中継地",
+        "独自のジョージア文字"
+      ],
+      "reverseHint": "首都: トビリシ ／ コーカサス山脈南麓・世界最古級のワイン文化",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "iso": "ARM",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 32,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "アルメニア",
+      "shortName": "アルメニア",
+      "kana": "あるめにあ",
+      "capital": "エレバン",
+      "capitalKana": "えればん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アルメニア高原",
+        "セバン湖",
+        "内陸山岳国"
+      ],
+      "featureTags": [
+        "世界最古級のキリスト教国",
+        "銅・モリブデン鉱業とIT産業",
+        "独自のアルメニア文字"
+      ],
+      "reverseHint": "首都: エレバン ／ コーカサス高原の内陸国・古いキリスト教の歴史",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        31,
+        33,
+        34,
+        41
+      ]
+    },
+    {
+      "iso": "AZE",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 33,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "アゼルバイジャン",
+      "shortName": "アゼルバイジャン",
+      "kana": "あぜるばいじゃん",
+      "capital": "バクー",
+      "capitalKana": "ばくー",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "カスピ海西岸",
+        "コーカサス山脈東端",
+        "乾燥・温帯"
+      ],
+      "featureTags": [
+        "バクー油田の石油・天然ガス",
+        "東西パイプラインの起点",
+        "火の国の異名"
+      ],
+      "reverseHint": "首都: バクー ／ カスピ海沿岸のバクー油田・石油と天然ガス",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        31,
+        32,
+        41
+      ]
+    },
+    {
+      "iso": "TUR",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 34,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "トルコ",
+      "shortName": "トルコ",
+      "kana": "とるこ",
+      "capital": "アンカラ",
+      "capitalKana": "あんから",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アナトリア高原",
+        "ボスポラス海峡",
+        "地中海性気候"
+      ],
+      "featureTags": [
+        "アジアと欧州を結ぶ文明の十字路",
+        "自動車・繊維工業と観光（イスタンブール）",
+        "小麦・ヘーゼルナッツ生産"
+      ],
+      "reverseHint": "首都: アンカラ ／ ボスポラス海峡で東西を結ぶアナトリア半島の国",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        31,
+        32,
+        35,
+        40,
+        41
+      ]
+    },
+    {
+      "iso": "SYR",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 35,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "シリア",
+      "shortName": "シリア",
+      "kana": "しりあ",
+      "capital": "ダマスカス",
+      "capitalKana": "だますかす",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ユーフラテス川",
+        "シリア砂漠",
+        "地中海性・乾燥気候"
+      ],
+      "featureTags": [
+        "世界最古級の都市ダマスカス",
+        "パルミラ遺跡など古代文明の地",
+        "オリーブ・小麦栽培"
+      ],
+      "reverseHint": "首都: ダマスカス ／ ユーフラテス川と古代都市パルミラ遺跡",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        34,
+        36,
+        37,
+        39,
+        40
+      ]
+    },
+    {
+      "iso": "LBN",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 36,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "レバノン",
+      "shortName": "レバノン",
+      "kana": "ればのん",
+      "capital": "ベイルート",
+      "capitalKana": "べいるーと",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "レバノン山脈",
+        "地中海東岸",
+        "地中海性気候"
+      ],
+      "featureTags": [
+        "古代フェニキア海洋交易の故郷",
+        "レバノン杉の紋章",
+        "商業・金融と多宗派共存"
+      ],
+      "reverseHint": "首都: ベイルート ／ 地中海東岸・古代フェニキアとレバノン杉",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        35,
+        37
+      ]
+    },
+    {
+      "iso": "ISR",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 37,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "イスラエル",
+      "shortName": "イスラエル",
+      "kana": "いすらえる",
+      "capital": "エルサレム",
+      "capitalKana": "えるされむ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "地中海沿岸・ネゲブ砂漠",
+        "死海（世界最低標高）",
+        "地中海性・砂漠気候"
+      ],
+      "featureTags": [
+        "先端IT・医療・サイバー技術",
+        "点滴灌漑による砂漠農業",
+        "三宗教の聖地エルサレム"
+      ],
+      "reverseHint": "首都: エルサレム ／ 死海に面し先端ITや砂漠の点滴灌漑農業で有名",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        35,
+        36,
+        38,
+        39
+      ]
+    },
+    {
+      "iso": "PSE",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 38,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "パレスチナ",
+      "shortName": "パレスチナ",
+      "kana": "ぱれすちな",
+      "capital": "ラマッラ",
+      "capitalKana": "らまっら",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ヨルダン川西岸・ガザ地区",
+        "地中海東岸・丘陵地",
+        "地中海性気候"
+      ],
+      "featureTags": [
+        "オリーブ栽培と伝統工芸",
+        "歴史的聖地ベツレヘム・ヘブロン",
+        "中東和平の焦点地域"
+      ],
+      "reverseHint": "首都: ラマッラ ／ ヨルダン川西岸とガザ地区・オリーブ栽培の歴史地",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        37,
+        39
+      ]
+    },
+    {
+      "iso": "JOR",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 39,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "ヨルダン",
+      "shortName": "ヨルダン",
+      "kana": "よるだん",
+      "capital": "アンマン",
+      "capitalKana": "あんまん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "死海・ヨルダン地溝帯",
+        "砂漠と高原",
+        "乾燥気候"
+      ],
+      "featureTags": [
+        "ペトラ遺跡（世界遺産）",
+        "リン鉱石・カリウム資源",
+        "中東の安定した観光拠点"
+      ],
+      "reverseHint": "首都: アンマン ／ 岩窟都市ペトラ遺跡と死海・リン鉱石",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        35,
+        37,
+        38,
+        40,
+        43
+      ]
+    },
+    {
+      "iso": "IRQ",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 40,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "イラク",
+      "shortName": "イラク",
+      "kana": "いらく",
+      "capital": "バグダッド",
+      "capitalKana": "ばぐだっど",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "チグリス・ユーフラテス川",
+        "メソポタミア平原",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "世界四大文明メソポタミア発祥地",
+        "世界有数の原油埋蔵量",
+        "ナツメヤシ（デーツ）生産"
+      ],
+      "reverseHint": "首都: バグダッド ／ チグリス・ユーフラテス川のメソポタミア文明と原油",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        34,
+        35,
+        39,
+        41,
+        42,
+        43
+      ]
+    },
+    {
+      "iso": "IRN",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 41,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "イラン",
+      "shortName": "イラン",
+      "kana": "いらん",
+      "capital": "テヘラン",
+      "capitalKana": "てへらん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "イラン高原",
+        "ザグロス山脈・エルブルズ山脈",
+        "乾燥・ステップ気候"
+      ],
+      "featureTags": [
+        "ペルシャ文明とペルシャ絨毯",
+        "世界屈指の原油・天然ガス埋蔵量",
+        "ピスタチオやサフラン生産"
+      ],
+      "reverseHint": "首都: テヘラン ／ ザグロス山脈・ペルシャ文明と天然ガス・原油",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        19,
+        25,
+        28,
+        32,
+        33,
+        34,
+        40
+      ]
+    },
+    {
+      "iso": "KWT",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 42,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "クウェート",
+      "shortName": "クウェート",
+      "kana": "くうぇーと",
+      "capital": "クウェート",
+      "capitalKana": "くうぇーと",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "ペルシャ湾北西岸",
+        "平坦な砂漠地形",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "世界有数の原油埋蔵量と産油国",
+        "海水淡水化による都市生活",
+        "湾岸の商業・金融拠点"
+      ],
+      "reverseHint": "首都: ペルシャ湾北西岸の産油国 ／ 豊富な原油と海水淡水化",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        40,
+        43
+      ]
+    },
+    {
+      "iso": "SAU",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 43,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "サウジアラビア",
+      "shortName": "サウジアラビア",
+      "kana": "さうじあらびあ",
+      "capital": "リヤド",
+      "capitalKana": "りやど",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アラビア半島大部分",
+        "ルブアルハリ砂漠",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "世界最大級の原油輸出国",
+        "イスラム教二大聖地メッカ・メディナ",
+        "脱石油の産業多角化"
+      ],
+      "reverseHint": "首都: リヤド ／ アラビア半島の産油大国・聖地メッカとメディナ",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        39,
+        40,
+        42,
+        44,
+        45,
+        46,
+        47,
+        48
+      ]
+    },
+    {
+      "iso": "BHR",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 44,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "バーレーン",
+      "shortName": "バーレーン",
+      "kana": "ばーれーん",
+      "capital": "マナーマ",
+      "capitalKana": "まなーま",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ペルシャ湾の島国",
+        "低平な砂漠島",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "湾岸屈指の国際金融ハブ",
+        "歴史的な真珠漁と石油・アルミ精錬",
+        "サウジと海上橋で連絡"
+      ],
+      "reverseHint": "首都: マナーマ ／ ペルシャ湾の島国・国際金融と真珠の歴史",
+      "woodId": 4,
+      "pieceKind": 2,
+      "neighbors": [
+        43,
+        45
+      ]
+    },
+    {
+      "iso": "QAT",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 45,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "カタール",
+      "shortName": "カタール",
+      "kana": "かたーる",
+      "capital": "ドーハ",
+      "capitalKana": "どーは",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ペルシャ湾に突き出す半島",
+        "低平な砂漠",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "世界最大級の液化天然ガス（LNG）輸出国",
+        "国際航空・スポーツ大会ハブ",
+        "極めて高い1人当たりGDP"
+      ],
+      "reverseHint": "首都: ドーハ ／ ペルシャ湾の半島・世界有数のLNG輸出国",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        43,
+        44
+      ]
+    },
+    {
+      "iso": "ARE",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 46,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "アラブ首長国連邦",
+      "shortName": "UAE",
+      "kana": "あらぶしゅちょうこくれんぽう",
+      "capital": "アブダビ",
+      "capitalKana": "あぶだび",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ペルシャ湾南岸・オマーン湾",
+        "砂漠と沿岸平野",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "ドバイの国際航空・金融・観光ハブ",
+        "7つの首長国からなる連邦",
+        "石油資源と最先端都市開発"
+      ],
+      "reverseHint": "首都: アブダビ ／ ドバイを擁する7首長国の連邦・石油と国際ハブ",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        43,
+        47
+      ]
+    },
+    {
+      "iso": "OMN",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 47,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "オマーン",
+      "shortName": "オマーン",
+      "kana": "おまーん",
+      "capital": "マスカット",
+      "capitalKana": "ますかっと",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ホルムズ海峡に面する",
+        "ハジャル山脈",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "古代からの乳香交易と海洋国家",
+        "石油・LNGと港湾物流",
+        "伝統水路ファラジ"
+      ],
+      "reverseHint": "首都: マスカット ／ ホルムズ海峡に臨む海洋交易と乳香の国",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        43,
+        46,
+        48
+      ]
+    },
+    {
+      "iso": "YEM",
+      "boardId": "asia",
+      "boardNum": 1,
+      "code": 48,
+      "subcourseId": 2,
+      "continentName": "アジア州",
+      "regionName": "西アジア",
+      "name": "イエメン",
+      "shortName": "イエメン",
+      "kana": "いえめん",
+      "capital": "サナア",
+      "capitalKana": "さなあ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アラビア半島南西端",
+        "紅海入口バブ・エル・マンデブ海峡",
+        "山岳・砂漠"
+      ],
+      "featureTags": [
+        "モカコーヒー発祥の地",
+        "日干し煉瓦の古都サナア",
+        "ソコトラ島の固有生態系"
+      ],
+      "reverseHint": "首都: サナア ／ アラビア半島南西端・モカコーヒー発祥の地",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        43,
+        47
+      ]
+    },
+    {
+      "iso": "ISL",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 1,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "北ヨーロッパ",
+      "name": "アイスランド",
+      "shortName": "アイスランド",
+      "kana": "あいすらんど",
+      "capital": "レイキャビク",
+      "capitalKana": "れいきゃびく",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "北大西洋の火山と氷河の島",
+        "大西洋中央海嶺",
+        "ツンドラ・西岸海洋性"
+      ],
+      "featureTags": [
+        "地熱発電・水力発電で再生可能電力ほぼ100%",
+        "漁業とオーロラ・温泉観光",
+        "世界最北の首都"
+      ],
+      "reverseHint": "首都: レイキャビク ／ 火山と氷河の島・地熱発電と水力発電",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        6
+      ]
+    },
+    {
+      "iso": "NOR",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 2,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "北ヨーロッパ",
+      "name": "ノルウェー",
+      "shortName": "ノルウェー",
+      "kana": "のるうぇー",
+      "capital": "オスロ",
+      "capitalKana": "おすろ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "フィヨルド海岸",
+        "スカンディナヴィア山脈",
+        "西岸海洋性・冷帯"
+      ],
+      "featureTags": [
+        "北海油田と天然ガス",
+        "水力発電ほぼ100%とEV普及",
+        "サーモン養殖・漁業"
+      ],
+      "reverseHint": "首都: オスロ ／ フィヨルド海岸・北海油田と水力発電・サーモン",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        46
+      ]
+    },
+    {
+      "iso": "SWE",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 3,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "北ヨーロッパ",
+      "name": "スウェーデン",
+      "shortName": "スウェーデン",
+      "kana": "すうぇーでん",
+      "capital": "ストックホルム",
+      "capitalKana": "すとっくほるむ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "スカンディナヴィア半島東部",
+        "氷河湖と針葉樹林",
+        "冷帯気候"
+      ],
+      "featureTags": [
+        "高福祉社会と北欧デザイン",
+        "鉄鉱石・木材・通信機械工業",
+        "ノーベル賞授賞の地"
+      ],
+      "reverseHint": "首都: ストックホルム ／ 針葉樹林と鉄鉱石・高福祉とノーベル賞",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "iso": "FIN",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 4,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "北ヨーロッパ",
+      "name": "フィンランド",
+      "shortName": "フィンランド",
+      "kana": "ふぃんらんど",
+      "capital": "ヘルシンキ",
+      "capitalKana": "へるしんき",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "森と湖の国（数万の氷河湖）",
+        "バルト海沿岸",
+        "冷帯気候"
+      ],
+      "featureTags": [
+        "林業・製紙業とIT・通信技術",
+        "充実した教育制度とサウナ文化",
+        "オーロラ観測のラップランド"
+      ],
+      "reverseHint": "首都: ヘルシンキ ／ 森と湖の国・林業と教育・サウナ文化",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        3,
+        35,
+        46
+      ]
+    },
+    {
+      "iso": "DNK",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 5,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "北ヨーロッパ",
+      "name": "デンマーク",
+      "shortName": "デンマーク",
+      "kana": "でんまーく",
+      "capital": "コペンハーゲン",
+      "capitalKana": "こぺんはーげん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ユトランド半島と諸島",
+        "氷河堆積の平坦地形",
+        "西岸海洋性気候"
+      ],
+      "featureTags": [
+        "酪農・養豚（ベーコン・チーズ）",
+        "風力発電の世界的先進国",
+        "レゴブロックとアンデルセン童話"
+      ],
+      "reverseHint": "首都: コペンハーゲン ／ ユトランド半島・酪農と風力発電先進国",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        3,
+        13
+      ]
+    },
+    {
+      "iso": "GBR",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 6,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "西ヨーロッパ",
+      "name": "イギリス",
+      "shortName": "イギリス",
+      "kana": "いぎりす",
+      "capital": "ロンドン",
+      "capitalKana": "ろんどん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "グレートブリテン島・北アイルランド",
+        "ペニン山脈・テムズ川",
+        "西岸海洋性気候"
+      ],
+      "featureTags": [
+        "産業革命発祥の地",
+        "国際金融センター・ロンドン",
+        "北海油田と自動車・航空機工業"
+      ],
+      "reverseHint": "首都: ロンドン ／ 産業革命発祥の地・国際金融と北海油田",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        2,
+        7,
+        8,
+        9,
+        11
+      ]
+    },
+    {
+      "iso": "IRL",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 7,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "西ヨーロッパ",
+      "name": "アイルランド",
+      "shortName": "アイルランド",
+      "kana": "あいるらんど",
+      "capital": "ダブリン",
+      "capitalKana": "だぶりん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アイルランド島（エメラルドの島）",
+        "緑豊かな牧草地",
+        "西岸海洋性気候"
+      ],
+      "featureTags": [
+        "欧州IT・製薬企業の拠点",
+        "酪農と牧畜",
+        "ケルト文化と文学"
+      ],
+      "reverseHint": "首都: ダブリン ／ エメラルドの島・牧畜と欧州IT企業拠点",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        6
+      ]
+    },
+    {
+      "iso": "NLD",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 8,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "西ヨーロッパ",
+      "name": "オランダ",
+      "shortName": "オランダ",
+      "kana": "おらんだ",
+      "capital": "アムステルダム",
+      "capitalKana": "あむすてるだむ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "国土の約4分の1が海抜0m未満",
+        "干拓地（ポルダー）・ライン川河口",
+        "西岸海洋性気候"
+      ],
+      "featureTags": [
+        "チューリップなど施設園芸・農業輸出大国",
+        "欧州最大の港ロッテルダム",
+        "風車と運河の景観"
+      ],
+      "reverseHint": "首都: アムステルダム ／ 海抜0m以下の干拓地・園芸農業とロッテルダム港",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        6,
+        9,
+        13
+      ]
+    },
+    {
+      "iso": "BEL",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 9,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "西ヨーロッパ",
+      "name": "ベルギー",
+      "shortName": "ベルギー",
+      "kana": "べるぎー",
+      "capital": "ブリュッセル",
+      "capitalKana": "ぶりゅっせる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "フランデレン平野・アルデンヌ高原",
+        "北海沿岸",
+        "西岸海洋性気候"
+      ],
+      "featureTags": [
+        "EU・NATO本部が置かれる欧州の首都",
+        "ダイヤモンド研磨・チョコレート・化学工業",
+        "オランダ語・フランス語の多言語国"
+      ],
+      "reverseHint": "首都: ブリュッセル ／ EU本部が置かれる交通の要衝・チョコと多言語",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        6,
+        8,
+        10,
+        11,
+        13
+      ]
+    },
+    {
+      "iso": "LUX",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 10,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "西ヨーロッパ",
+      "name": "ルクセンブルク",
+      "shortName": "ルクセンブルク",
+      "kana": "るくせんぶるく",
+      "capital": "ルクセンブルク",
+      "capitalKana": "るくせんぶるく",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "アルデンヌ高原南部",
+        "内陸の小国",
+        "西岸海洋性気候"
+      ],
+      "featureTags": [
+        "世界最高水準の1人当たりGDP",
+        "欧州の国際金融センター",
+        "鉄鋼業から金融・ITへ転換"
+      ],
+      "reverseHint": "首都: 仏独ベルギーに囲まれた大公国 ／ 欧州有数の国際金融センター",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        9,
+        11,
+        13
+      ]
+    },
+    {
+      "iso": "FRA",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 11,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "西ヨーロッパ",
+      "name": "フランス",
+      "shortName": "フランス",
+      "kana": "ふらんす",
+      "capital": "パリ",
+      "capitalKana": "ぱり",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "パリ盆地・セーヌ川",
+        "アルプス・ピレネー山脈",
+        "西岸海洋性・地中海性"
+      ],
+      "featureTags": [
+        "EU最大の農業大国（小麦・ワイン・酪農）",
+        "航空機（エアバス）・原子力発電",
+        "芸術・ファッション・世界一の観光国"
+      ],
+      "reverseHint": "首都: パリ ／ EU最大の農業国・航空機工業とワイン・芸術の都",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        6,
+        9,
+        10,
+        12,
+        13,
+        14,
+        18,
+        19,
+        20
+      ]
+    },
+    {
+      "iso": "MCO",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 12,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "西ヨーロッパ",
+      "name": "モナコ",
+      "shortName": "モナコ",
+      "kana": "もなこ",
+      "capital": "モナコ",
+      "capitalKana": "もなこ",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "コート・ダジュール地中海沿岸",
+        "世界で2番目に小さい国",
+        "地中海性気候"
+      ],
+      "featureTags": [
+        "F1モナコGP開催の高級リゾート",
+        "金融・観光立国",
+        "海洋博物館とカジノ"
+      ],
+      "reverseHint": "首都: 地中海沿岸の公国 ／ 世界で2番目に小さい国・F1と高級リゾート",
+      "woodId": 3,
+      "pieceKind": 2,
+      "neighbors": [
+        11
+      ]
+    },
+    {
+      "iso": "DEU",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 13,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "西ヨーロッパ",
+      "name": "ドイツ",
+      "shortName": "ドイツ",
+      "kana": "どいつ",
+      "capital": "ベルリン",
+      "capitalKana": "べるりん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ライン川・北ドイツ平野",
+        "アルプス北麓・シュヴァルツヴァルト",
+        "西岸海洋性気候"
+      ],
+      "featureTags": [
+        "欧州最大の工業大国（自動車・精密機械）",
+        "ルール工業地域と環境・再生可能エネルギー",
+        "EU経済の中心"
+      ],
+      "reverseHint": "首都: ベルリン ／ ライン川・欧州最大の自動車・機械工業大国",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        5,
+        8,
+        9,
+        10,
+        11,
+        14,
+        16,
+        38,
+        39
+      ]
+    },
+    {
+      "iso": "CHE",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 14,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "西ヨーロッパ",
+      "name": "スイス",
+      "shortName": "スイス",
+      "kana": "すいす",
+      "capital": "ベルン",
+      "capitalKana": "べるん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アルプス山脈（マッターホルン等）",
+        "氷河湖・内陸山岳国",
+        "高山・西岸海洋性"
+      ],
+      "featureTags": [
+        "永世中立国・国際機関（ジュネーブ）",
+        "精密機械（時計）・製薬・国際金融",
+        "アルプス酪農と観光"
+      ],
+      "reverseHint": "首都: ベルン ／ アルプス山脈の永世中立国・時計と国際金融・機関",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        11,
+        13,
+        15,
+        16,
+        20
+      ]
+    },
+    {
+      "iso": "LIE",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 15,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "西ヨーロッパ",
+      "name": "リヒテンシュタイン",
+      "shortName": "リヒテンシュタイン",
+      "kana": "りひてんしゅたいん",
+      "capital": "ファドゥーツ",
+      "capitalKana": "ふぁどぅーつ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "スイスとオーストリアの間のアルプス渓谷",
+        "二重内陸国",
+        "高山気候"
+      ],
+      "featureTags": [
+        "精密機械・歯科医療機器など高度工業",
+        "金融業と切手発行",
+        "ライン川上流の公国"
+      ],
+      "reverseHint": "首都: ファドゥーツ ／ スイスとオーストリアに挟まれた二重内陸公国",
+      "woodId": 2,
+      "pieceKind": 2,
+      "neighbors": [
+        14,
+        16
+      ]
+    },
+    {
+      "iso": "AUT",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 16,
+      "subcourseId": 0,
+      "continentName": "ヨーロッパ州",
+      "regionName": "西ヨーロッパ",
+      "name": "オーストリア",
+      "shortName": "オーストリア",
+      "kana": "おーすとりあ",
+      "capital": "ウィーン",
+      "capitalKana": "うぃーん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アルプス山脈東部",
+        "ドナウ川",
+        "温帯・高山気候"
+      ],
+      "featureTags": [
+        "音楽の都ウィーン（クラシック音楽）",
+        "水力発電・観光・機械工業",
+        "ハプスブルク家の歴史遺産"
+      ],
+      "reverseHint": "首都: ウィーン ／ ドナウ川とアルプス・クラシック音楽の都",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        13,
+        14,
+        15,
+        20,
+        24,
+        39,
+        40,
+        41
+      ]
+    },
+    {
+      "iso": "PRT",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 17,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "ポルトガル",
+      "shortName": "ポルトガル",
+      "kana": "ぽるとがる",
+      "capital": "リスボン",
+      "capitalKana": "りすぼん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "イベリア半島西端",
+        "大西洋沿岸・ロカ岬",
+        "地中海性気候"
+      ],
+      "featureTags": [
+        "大航海時代の先駆け",
+        "コルク生産世界一・ワイン・オリーブ",
+        "再生可能エネルギー活用"
+      ],
+      "reverseHint": "首都: リスボン ／ ユーラシア最西端ロカ岬・大航海時代とコルク世界一",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        18
+      ]
+    },
+    {
+      "iso": "ESP",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 18,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "スペイン",
+      "shortName": "スペイン",
+      "kana": "すぺいん",
+      "capital": "マドリード",
+      "capitalKana": "まどりーど",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "イベリア半島・メセタ高原",
+        "ピレネー山脈",
+        "地中海性・ステップ気候"
+      ],
+      "featureTags": [
+        "オリーブ油生産世界一・オレンジ栽培",
+        "自動車製造と世界有数の観光大国",
+        "サグラダ・ファミリアなど建築遺産"
+      ],
+      "reverseHint": "首都: マドリード ／ イベリア半島・オリーブ油世界一と観光大国",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        11,
+        17,
+        19
+      ]
+    },
+    {
+      "iso": "AND",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 19,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "アンドラ",
+      "shortName": "アンドラ",
+      "kana": "あんどら",
+      "capital": "アンドラ・ラ・ベリャ",
+      "capitalKana": "あんどら・ら・べりゃ",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "ピレネー山脈の山岳小国",
+        "フランスとスペインの国境",
+        "高山気候"
+      ],
+      "featureTags": [
+        "スキーリゾートと免税ショッピング観光",
+        "カタルーニャ語が公用語",
+        "欧州最高標高の首都"
+      ],
+      "reverseHint": "首都: ピレネー山脈の公国 ／ 仏西国境のスキーリゾートと免税観光",
+      "woodId": 1,
+      "pieceKind": 2,
+      "neighbors": [
+        11,
+        18
+      ]
+    },
+    {
+      "iso": "ITA",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 20,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "イタリア",
+      "shortName": "イタリア",
+      "kana": "いたりあ",
+      "capital": "ローマ",
+      "capitalKana": "ろーま",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ブーツ形のイタリア半島",
+        "アルプス・アペニン山脈・ポー川",
+        "地中海性気候"
+      ],
+      "featureTags": [
+        "古代ローマ・ルネサンス（世界遺産最多級）",
+        "北部の自動車・ファッションと南部の地中海式農業",
+        "オリーブ・トマト・ワイン"
+      ],
+      "reverseHint": "首都: ローマ ／ ブーツ形の半島・ルネサンス遺産とファッション・農業",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        11,
+        14,
+        16,
+        21,
+        22,
+        23,
+        24,
+        32
+      ]
+    },
+    {
+      "iso": "SMR",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 21,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "サンマリノ",
+      "shortName": "サンマリノ",
+      "kana": "さんまりの",
+      "capital": "サンマリノ",
+      "capitalKana": "さんまりの",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "イタリア中部に囲まれたティターノ山",
+        "内陸の微小国",
+        "地中海性気候"
+      ],
+      "featureTags": [
+        "現存する世界最古の共和国",
+        "中世城塞の観光と切手・コイン",
+        "イタリアと通貨ユーロを共有"
+      ],
+      "reverseHint": "首都: ティターノ山上の小国 ／ 現存する世界最古の共和国",
+      "woodId": 0,
+      "pieceKind": 2,
+      "neighbors": [
+        20
+      ]
+    },
+    {
+      "iso": "VAT",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 22,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "バチカン市国",
+      "shortName": "バチカン",
+      "kana": "ばちかんしこく",
+      "capital": "バチカン",
+      "capitalKana": "ばちかん",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "ローマ市内の丘（世界最小の国）",
+        "面積約0.44平方km",
+        "地中海性気候"
+      ],
+      "featureTags": [
+        "カトリック教会の総本山・ローマ教皇庁",
+        "サン・ピエトロ大聖堂とシスティーナ礼拝堂",
+        "国全体が世界遺産"
+      ],
+      "reverseHint": "首都: 世界最小の独立国 ／ カトリック総本山・サン・ピエトロ大聖堂",
+      "woodId": 1,
+      "pieceKind": 2,
+      "neighbors": [
+        20
+      ]
+    },
+    {
+      "iso": "MLT",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 23,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "マルタ",
+      "shortName": "マルタ",
+      "kana": "まるた",
+      "capital": "バレッタ",
+      "capitalKana": "ばれった",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "地中海中央部の島国",
+        "石灰岩の海岸地形",
+        "地中海性気候"
+      ],
+      "featureTags": [
+        "騎士団の要塞都市バレッタ（世界遺産）",
+        "海運・語学留学・観光業",
+        "地中海交易の要衝"
+      ],
+      "reverseHint": "首都: バレッタ ／ 地中海中央の島国・要塞都市と海運・語学留学",
+      "woodId": 3,
+      "pieceKind": 2,
+      "neighbors": [
+        20
+      ]
+    },
+    {
+      "iso": "SVN",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 24,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "スロベニア",
+      "shortName": "スロベニア",
+      "kana": "すろべにあ",
+      "capital": "リュブリャナ",
+      "capitalKana": "りゅぶりゃな",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ジュリアン・アルプス",
+        "カルスト地形発祥の地",
+        "温帯・高山"
+      ],
+      "featureTags": [
+        "鍾乳洞（ポストイナ）とブレッド湖",
+        "自動車・医薬品など高度工業",
+        "森林率の高い環境先進国"
+      ],
+      "reverseHint": "首都: リュブリャナ ／ カルスト地形発祥の地・アルプスと鍾乳洞",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        16,
+        20,
+        25,
+        41
+      ]
+    },
+    {
+      "iso": "HRV",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 25,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "クロアチア",
+      "shortName": "クロアチア",
+      "kana": "くろあちあ",
+      "capital": "ザグレブ",
+      "capitalKana": "ざぐれぶ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アドリア海ダルマチア海岸",
+        "ディナル・アルプス山脈",
+        "地中海性・温帯"
+      ],
+      "featureTags": [
+        "アドリア海の真珠ドゥブロヴニク",
+        "プリトヴィツェ湖群国立公園",
+        "観光業と造船業"
+      ],
+      "reverseHint": "首都: ザグレブ ／ アドリア海の美しい海岸と城壁都市ドゥブロヴニク",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        24,
+        26,
+        27,
+        41
+      ]
+    },
+    {
+      "iso": "BIH",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 26,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "ボスニア・ヘルツェゴビナ",
+      "shortName": "ボスニア",
+      "kana": "ぼすにあ・へるつぇごびな",
+      "capital": "サラエボ",
+      "capitalKana": "さらえぼ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ディナル・アルプス山岳地帯",
+        "ネレトヴァ川",
+        "温帯・内陸性"
+      ],
+      "featureTags": [
+        "第一次世界大戦の契機サラエボ",
+        "東西文化と多民族の交差点",
+        "モスタルの古橋（世界遺産）"
+      ],
+      "reverseHint": "首都: サラエボ ／ バルカン半島の山岳地帯・東西文化が交わる地",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        25,
+        27,
+        28
+      ]
+    },
+    {
+      "iso": "SRB",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 27,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "セルビア",
+      "shortName": "セルビア",
+      "kana": "せるびあ",
+      "capital": "ベオグラード",
+      "capitalKana": "べおぐらーど",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ドナウ川・サヴァ川合流点",
+        "パンノニア平原南部",
+        "温帯大陸性"
+      ],
+      "featureTags": [
+        "ラズベリー生産世界有数・小麦",
+        "自動車組立・IT産業の成長",
+        "バルカン内陸交通の要衝"
+      ],
+      "reverseHint": "首都: ベオグラード ／ ドナウ川が貫くバルカン内陸の要衝",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        25,
+        26,
+        28,
+        29,
+        31,
+        33,
+        41,
+        42
+      ]
+    },
+    {
+      "iso": "MNE",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 28,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "モンテネグロ",
+      "shortName": "モンテネグロ",
+      "kana": "もんてねぐろ",
+      "capital": "ポドゴリツァ",
+      "capitalKana": "ぽどごりつぁ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アドリア海コトル湾",
+        "黒い山を意味する険しい山地",
+        "地中海性・高山"
+      ],
+      "featureTags": [
+        "フィヨルド状のコトル湾（世界遺産）",
+        "沿岸リゾート観光業",
+        "アルミニウム・電力産業"
+      ],
+      "reverseHint": "首都: ポドゴリツァ ／ 「黒い山」を意味するアドリア海コトル湾の国",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        26,
+        27,
+        29,
+        30
+      ]
+    },
+    {
+      "iso": "XKX",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 29,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "コソボ",
+      "shortName": "コソボ",
+      "kana": "こそぼ",
+      "capital": "プリシュティナ",
+      "capitalKana": "ぷりしゅてぃな",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "バルカン半島内陸の盆地",
+        "シャル山脈",
+        "大陸性気候"
+      ],
+      "featureTags": [
+        "2008年独立宣言の若い国",
+        "亜鉛・鉛・褐炭など鉱物資源",
+        "中世修道院の文化遺産"
+      ],
+      "reverseHint": "首都: プリシュティナ ／ バルカン内陸の盆地・2008年独立宣言",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        27,
+        28,
+        30,
+        31
+      ]
+    },
+    {
+      "iso": "ALB",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 30,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "アルバニア",
+      "shortName": "アルバニア",
+      "kana": "あるばにあ",
+      "capital": "ティラナ",
+      "capitalKana": "てぃらな",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アドリア海・イオニア海沿岸",
+        "険しい山岳地形",
+        "地中海性気候"
+      ],
+      "featureTags": [
+        "水力発電中心の電力供給",
+        "クロム鉱石と沿岸観光の成長",
+        "オリーブ・果樹栽培"
+      ],
+      "reverseHint": "首都: ティラナ ／ アドリア海沿岸の山岳国・水力発電とクロム鉱",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        28,
+        29,
+        31,
+        32
+      ]
+    },
+    {
+      "iso": "MKD",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 31,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "北マケドニア",
+      "shortName": "北マケドニア",
+      "kana": "きたまけどにあ",
+      "capital": "スコピエ",
+      "capitalKana": "すこぴえ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "バルカン半島内陸の山岳国",
+        "オフリド湖",
+        "大陸性・地中海性"
+      ],
+      "featureTags": [
+        "欧州最古級の古代湖オフリド湖",
+        "ワイン・たばこ・野菜栽培",
+        "自動車部品などの製造業"
+      ],
+      "reverseHint": "首都: スコピエ ／ バルカン内陸・欧州最古級のオフリド湖",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        27,
+        29,
+        30,
+        32,
+        33
+      ]
+    },
+    {
+      "iso": "GRC",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 32,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "ギリシャ",
+      "shortName": "ギリシャ",
+      "kana": "ぎりしゃ",
+      "capital": "アテネ",
+      "capitalKana": "あてね",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "バルカン半島南端とエーゲ海諸島",
+        "石灰岩の山地",
+        "地中海性気候"
+      ],
+      "featureTags": [
+        "古代ギリシャ文明とオリンピック発祥",
+        "世界有数の海運業と観光業",
+        "オリーブ・ぶどう栽培"
+      ],
+      "reverseHint": "首都: アテネ ／ エーゲ海諸島・パルテノン神殿と海運・オリーブ",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        20,
+        30,
+        31,
+        33,
+        34
+      ]
+    },
+    {
+      "iso": "BGR",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 33,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "ブルガリア",
+      "shortName": "ブルガリア",
+      "kana": "ぶるがりあ",
+      "capital": "ソフィア",
+      "capitalKana": "そふぃあ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "バルカン山脈・ドナウ川",
+        "黒海西岸",
+        "温帯大陸性"
+      ],
+      "featureTags": [
+        "ヨーグルトの乳酸菌とバラの谷（香料）",
+        "キリル文字の故郷",
+        "ITアウトソーシングと農業"
+      ],
+      "reverseHint": "首都: ソフィア ／ 黒海沿岸・ヨーグルトと「バラの谷」で有名",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        27,
+        31,
+        32,
+        42
+      ]
+    },
+    {
+      "iso": "CYP",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 34,
+      "subcourseId": 1,
+      "continentName": "ヨーロッパ州",
+      "regionName": "南ヨーロッパ",
+      "name": "キプロス",
+      "shortName": "キプロス",
+      "kana": "きぷろす",
+      "capital": "ニコシア",
+      "capitalKana": "にこしあ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "東地中海の島国",
+        "トロードス山脈",
+        "地中海性気候"
+      ],
+      "featureTags": [
+        "古代の銅（カッパー）語源の島",
+        "海運業・金融・ビーチ観光",
+        "ギリシャ系とトルコ系の文化"
+      ],
+      "reverseHint": "首都: ニコシア ／ 東地中海の島国・銅の語源と海運・観光",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        32
+      ]
+    },
+    {
+      "iso": "EST",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 35,
+      "subcourseId": 2,
+      "continentName": "ヨーロッパ州",
+      "regionName": "東ヨーロッパ",
+      "name": "エストニア",
+      "shortName": "エストニア",
+      "kana": "えすとにあ",
+      "capital": "タリン",
+      "capitalKana": "たりん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "バルト海東岸・フィンランド湾",
+        "平坦な森林と湿原",
+        "冷帯気候"
+      ],
+      "featureTags": [
+        "世界最先端の電子政府・IT立国",
+        "中世城壁都市タリン旧市街",
+        "バルト三国最北"
+      ],
+      "reverseHint": "首都: タリン ／ バルト三国最北・世界最先端の電子政府とIT立国",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        36,
+        46
+      ]
+    },
+    {
+      "iso": "LVA",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 36,
+      "subcourseId": 2,
+      "continentName": "ヨーロッパ州",
+      "regionName": "東ヨーロッパ",
+      "name": "ラトビア",
+      "shortName": "ラトビア",
+      "kana": "らとびあ",
+      "capital": "リガ",
+      "capitalKana": "りが",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "バルト海リガ湾",
+        "ダウガヴァ川・広大な森林",
+        "冷帯気候"
+      ],
+      "featureTags": [
+        "バルト三国中央の交易港リガ",
+        "木材加工・IT・製薬産業",
+        "アール・ヌーヴォー建築群"
+      ],
+      "reverseHint": "首都: リガ ／ バルト三国中央・木材産業とハンザ同盟の港町",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        35,
+        37,
+        45,
+        46
+      ]
+    },
+    {
+      "iso": "LTU",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 37,
+      "subcourseId": 2,
+      "continentName": "ヨーロッパ州",
+      "regionName": "東ヨーロッパ",
+      "name": "リトアニア",
+      "shortName": "リトアニア",
+      "kana": "りとあにあ",
+      "capital": "ビリニュス",
+      "capitalKana": "びりにゅす",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "バルト三国最南",
+        "ネムナス川と湖沼地帯",
+        "冷帯気候"
+      ],
+      "featureTags": [
+        "レーザー技術・バイオテクノロジー",
+        "バルト海の琥珀（コハク）産地",
+        "杉原千畝ゆかりのカウナス"
+      ],
+      "reverseHint": "首都: ビリニュス ／ バルト三国最南・琥珀の産地とレーザー技術",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        36,
+        38,
+        45,
+        46
+      ]
+    },
+    {
+      "iso": "POL",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 38,
+      "subcourseId": 2,
+      "continentName": "ヨーロッパ州",
+      "regionName": "東ヨーロッパ",
+      "name": "ポーランド",
+      "shortName": "ポーランド",
+      "kana": "ぽーらんど",
+      "capital": "ワルシャワ",
+      "capitalKana": "わるしゃわ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "北ヨーロッパ平原・ヴィスワ川",
+        "カルパティア山脈北麓",
+        "温帯・冷帯"
+      ],
+      "featureTags": [
+        "中欧最大の工業拠点（自動車・家電）",
+        "石炭とライ麦・じゃがいも生産",
+        "ショパンとアウシュヴィッツ歴史遺産"
+      ],
+      "reverseHint": "首都: ワルシャワ ／ ヴィスワ川と平原・中欧の工業拠点とショパン",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        13,
+        37,
+        39,
+        40,
+        44,
+        45,
+        46
+      ]
+    },
+    {
+      "iso": "CZE",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 39,
+      "subcourseId": 2,
+      "continentName": "ヨーロッパ州",
+      "regionName": "東ヨーロッパ",
+      "name": "チェコ",
+      "shortName": "チェコ",
+      "kana": "ちぇこ",
+      "capital": "プラハ",
+      "capitalKana": "ぷらは",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ボヘミア盆地・ヴルタヴァ川",
+        "内陸国",
+        "温帯大陸性"
+      ],
+      "featureTags": [
+        "自動車・機械工業とボヘミアガラス",
+        "百塔の都プラハ（世界遺産）",
+        "ビール消費量世界トップクラス"
+      ],
+      "reverseHint": "首都: プラハ ／ ボヘミア盆地の内陸国・機械工業とボヘミアガラス",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        13,
+        16,
+        38,
+        40
+      ]
+    },
+    {
+      "iso": "SVK",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 40,
+      "subcourseId": 2,
+      "continentName": "ヨーロッパ州",
+      "regionName": "東ヨーロッパ",
+      "name": "スロバキア",
+      "shortName": "スロバキア",
+      "kana": "すろばきあ",
+      "capital": "ブラチスラバ",
+      "capitalKana": "ぶらちすらば",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "タトラ山脈（カルパティア）",
+        "ドナウ川",
+        "温帯大陸性"
+      ],
+      "featureTags": [
+        "人口当たり自動車生産台数世界トップ級",
+        "中世の城と温泉リゾート",
+        "1993年にチェコと平和分離"
+      ],
+      "reverseHint": "首都: ブラチスラバ ／ タトラ山脈・欧州有数の自動車生産拠点",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        16,
+        38,
+        39,
+        41,
+        44
+      ]
+    },
+    {
+      "iso": "HUN",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 41,
+      "subcourseId": 2,
+      "continentName": "ヨーロッパ州",
+      "regionName": "東ヨーロッパ",
+      "name": "ハンガリー",
+      "shortName": "ハンガリー",
+      "kana": "はんがりー",
+      "capital": "ブダペスト",
+      "capitalKana": "ぶだぺすと",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ハンガリー平原（プスタ）",
+        "ドナウ川・バラトン湖",
+        "温帯大陸性"
+      ],
+      "featureTags": [
+        "ドナウの真珠ブダペストと温泉文化",
+        "小麦・とうもろこし・パプリカ農業",
+        "欧州の自動車・電池工場集積"
+      ],
+      "reverseHint": "首都: ブダペスト ／ ドナウ川と大平原・パプリカと温泉の都",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        16,
+        24,
+        25,
+        27,
+        40,
+        42,
+        44
+      ]
+    },
+    {
+      "iso": "ROU",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 42,
+      "subcourseId": 2,
+      "continentName": "ヨーロッパ州",
+      "regionName": "東ヨーロッパ",
+      "name": "ルーマニア",
+      "shortName": "ルーマニア",
+      "kana": "るーまにあ",
+      "capital": "ブカレスト",
+      "capitalKana": "ぶかれすと",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "カルパティア山脈",
+        "ドナウ川デルタ・黒海沿岸",
+        "温帯大陸性"
+      ],
+      "featureTags": [
+        "欧州有数のIT人材と自動車生産",
+        "トランシルヴァニアの城塞群",
+        "肥沃な平原の穀物農業"
+      ],
+      "reverseHint": "首都: ブカレスト ／ カルパティア山脈とドナウ川デルタ・トランシルヴァニア",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        27,
+        33,
+        41,
+        43,
+        44
+      ]
+    },
+    {
+      "iso": "MDA",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 43,
+      "subcourseId": 2,
+      "continentName": "ヨーロッパ州",
+      "regionName": "東ヨーロッパ",
+      "name": "モルドバ",
+      "shortName": "モルドバ",
+      "kana": "もるどば",
+      "capital": "キシナウ",
+      "capitalKana": "きしなう",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ドニエストル川・プルト川",
+        "肥沃な黒土丘陵の内陸国",
+        "温帯大陸性"
+      ],
+      "featureTags": [
+        "世界最大級の地下ワインセラーとぶどう栽培",
+        "ひまわり油・果樹などの農業",
+        "ルーマニアと深い言語的つながり"
+      ],
+      "reverseHint": "首都: キシナウ ／ 肥沃な黒土の内陸国・ワイン醸造が盛ん",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        42,
+        44
+      ]
+    },
+    {
+      "iso": "UKR",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 44,
+      "subcourseId": 2,
+      "continentName": "ヨーロッパ州",
+      "regionName": "東ヨーロッパ",
+      "name": "ウクライナ",
+      "shortName": "ウクライナ",
+      "kana": "うくらいな",
+      "capital": "キーウ",
+      "capitalKana": "きーう",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "肥沃な黒土（チェルノーゼム）平原",
+        "ドニプロ川・黒海北岸",
+        "温帯・ステップ"
+      ],
+      "featureTags": [
+        "「欧州のパンかご」小麦・ひまわり油大国",
+        "鉄鉱石と重工業",
+        "聖ソフィア大聖堂など古都キーウ"
+      ],
+      "reverseHint": "首都: キーウ ／ 黒土（チェルノーゼム）の穀倉地帯・小麦とひまわり",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        38,
+        40,
+        41,
+        42,
+        43,
+        45,
+        46
+      ]
+    },
+    {
+      "iso": "BLR",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 45,
+      "subcourseId": 2,
+      "continentName": "ヨーロッパ州",
+      "regionName": "東ヨーロッパ",
+      "name": "ベラルーシ",
+      "shortName": "ベラルーシ",
+      "kana": "べらるーし",
+      "capital": "ミンスク",
+      "capitalKana": "みんすく",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "東ヨーロッパ平原の森林と湿原",
+        "内陸国",
+        "冷帯気候"
+      ],
+      "featureTags": [
+        "カリウム肥料の世界的産地",
+        "トラクターなど重機械工業",
+        "ベロヴェーシの森（世界自然遺産）"
+      ],
+      "reverseHint": "首都: ミンスク ／ 森林と湿原の内陸国・カリウム肥料と重機械",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        36,
+        37,
+        38,
+        44,
+        46
+      ]
+    },
+    {
+      "iso": "RUS",
+      "boardId": "europe",
+      "boardNum": 2,
+      "code": 46,
+      "subcourseId": 2,
+      "continentName": "ヨーロッパ州",
+      "regionName": "東ヨーロッパ",
+      "name": "ロシア",
+      "shortName": "ロシア",
+      "kana": "ろしあ",
+      "capital": "モスクワ",
+      "capitalKana": "もすくわ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "世界最大の国土・ウラル山脈",
+        "シベリアのタイガ・ヴォルガ川",
+        "冷帯・寒帯"
+      ],
+      "featureTags": [
+        "天然ガス・原油・レアメタルの資源大国",
+        "世界有数の小麦輸出と宇宙技術",
+        "シベリア鉄道がユーラシアを横断"
+      ],
+      "reverseHint": "首都: モスクワ ／ 世界最大の国土・天然ガスや原油とシベリア鉄道",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        4,
+        35,
+        36,
+        37,
+        38,
+        44,
+        45
+      ]
+    },
+    {
+      "iso": "MAR",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 1,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "北アフリカ",
+      "name": "モロッコ",
+      "shortName": "モロッコ",
+      "kana": "もろっこ",
+      "capital": "ラバト",
+      "capitalKana": "らばと",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アトラス山脈",
+        "ジブラルタル海峡・サハラ北西端",
+        "地中海性・乾燥"
+      ],
+      "featureTags": [
+        "世界最大級のリン鉱石埋蔵量",
+        "たこ・いわし漁業と自動車工場",
+        "マラケシュなど迷宮都市文化"
+      ],
+      "reverseHint": "首都: ラバト ／ アトラス山脈とジブラルタル海峡・リン鉱石と漁業",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        2
+      ]
+    },
+    {
+      "iso": "DZA",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 2,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "北アフリカ",
+      "name": "アルジェリア",
+      "shortName": "アルジェリア",
+      "kana": "あるじぇりあ",
+      "capital": "アルジェ",
+      "capitalKana": "あるじぇ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アフリカ最大の面積",
+        "サハラ砂漠・アトラス山脈",
+        "地中海性・砂漠"
+      ],
+      "featureTags": [
+        "欧州向け天然ガス・原油の大供給国",
+        "タッシリ・ナジェール岩絵遺跡",
+        "地中海沿岸のオリーブ・ぶどう"
+      ],
+      "reverseHint": "首都: アルジェ ／ アフリカ最大の国土・サハラ砂漠と天然ガス・原油",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        3,
+        4,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "iso": "TUN",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 3,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "北アフリカ",
+      "name": "チュニジア",
+      "shortName": "チュニジア",
+      "kana": "ちゅにじあ",
+      "capital": "チュニス",
+      "capitalKana": "ちゅにす",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アフリカ最北端・地中海沿岸",
+        "サハラ砂漠北縁",
+        "地中海性・乾燥"
+      ],
+      "featureTags": [
+        "古代カルタゴ遺跡（世界遺産）",
+        "オリーブ油とナツメヤシ輸出",
+        "欧州向けの観光・繊維工業"
+      ],
+      "reverseHint": "首都: チュニス ／ アフリカ最北端・古代カルタゴ遺跡とオリーブ油",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        4
+      ]
+    },
+    {
+      "iso": "LBY",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 4,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "北アフリカ",
+      "name": "リビア",
+      "shortName": "リビア",
+      "kana": "りびあ",
+      "capital": "トリポリ",
+      "capitalKana": "とりぽり",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "国土の9割以上がサハラ砂漠",
+        "地中海シドラ湾",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "アフリカ最大級の原油埋蔵量",
+        "大人工河川による砂漠の地下水利用",
+        "ローマ遺跡レプティス・マグナ"
+      ],
+      "reverseHint": "首都: トリポリ ／ 地中海とサハラ砂漠・アフリカ有数の原油埋蔵国",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        3,
+        5,
+        6,
+        9,
+        23
+      ]
+    },
+    {
+      "iso": "EGY",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 5,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "北アフリカ",
+      "name": "エジプト",
+      "shortName": "エジプト",
+      "kana": "えじぷと",
+      "capital": "カイロ",
+      "capitalKana": "かいろ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ナイル川とナイルデルタ",
+        "スエズ運河・シナイ半島",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "古代エジプト文明（ピラミッド）",
+        "国際海運の大動脈スエズ運河",
+        "綿花・天然ガスと観光業"
+      ],
+      "reverseHint": "首都: カイロ ／ ナイル川とピラミッド・国際航路スエズ運河",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        6
+      ]
+    },
+    {
+      "iso": "SDN",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 6,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "北アフリカ",
+      "name": "スーダン",
+      "shortName": "スーダン",
+      "kana": "すーだん",
+      "capital": "ハルツーム",
+      "capitalKana": "はるつーむ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "白ナイルと青ナイルの合流点",
+        "ヌビア砂漠・紅海沿岸",
+        "砂漠・ステップ"
+      ],
+      "featureTags": [
+        "世界最大のアラビアゴム産地",
+        "金鉱業とごま・綿花栽培",
+        "メロエのピラミッド群"
+      ],
+      "reverseHint": "首都: ハルツーム ／ 白・青ナイル川合流点・アラビアゴム世界一",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        5,
+        23,
+        24,
+        31,
+        32,
+        33
+      ]
+    },
+    {
+      "iso": "MRT",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 7,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "モーリタニア",
+      "shortName": "モーリタニア",
+      "kana": "もーりたにあ",
+      "capital": "ヌアクショット",
+      "capitalKana": "ぬあくしょっと",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "サハラ砂漠西端・大西洋岸",
+        "バン・ダルガン国立公園",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "鉄鉱石の長大貨物列車輸出",
+        "豊かな大西洋漁場（たこ・いか）",
+        "サハラ交易の古都シンゲッティ"
+      ],
+      "reverseHint": "首都: ヌアクショット ／ サハラ西端の大西洋岸・鉄鉱石とたこ漁業",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        8,
+        10,
+        22
+      ]
+    },
+    {
+      "iso": "MLI",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 8,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "マリ",
+      "shortName": "マリ",
+      "kana": "まり",
+      "capital": "バマコ",
+      "capitalKana": "ばまこ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ニジェール川内陸デルタ",
+        "サハラ砂漠・サヘル地帯",
+        "砂漠・ステップ"
+      ],
+      "featureTags": [
+        "黄金交易の古都トンブクトゥ",
+        "金鉱業と綿花栽培",
+        "泥のモスク（ジェンネ旧市街）"
+      ],
+      "reverseHint": "首都: バマコ ／ ニジェール川とサハラ交易の古都トンブクトゥ",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        7,
+        9,
+        10,
+        13,
+        16,
+        17
+      ]
+    },
+    {
+      "iso": "NER",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 9,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "ニジェール",
+      "shortName": "ニジェール",
+      "kana": "にじぇーる",
+      "capital": "ニアメ",
+      "capitalKana": "にあめ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "サハラ砂漠とサヘル地帯",
+        "ニジェール川流域",
+        "砂漠・ステップ"
+      ],
+      "featureTags": [
+        "世界有数のウラン鉱石産地",
+        "牧畜とミレット（雑穀）栽培",
+        "極めて高い人口増加率"
+      ],
+      "reverseHint": "首都: ニアメ ／ サハラ南縁の内陸国・世界有数のウラン産地",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        4,
+        8,
+        17,
+        20,
+        21,
+        23
+      ]
+    },
+    {
+      "iso": "SEN",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 10,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "セネガル",
+      "shortName": "セネガル",
+      "kana": "せねがる",
+      "capital": "ダカール",
+      "capitalKana": "だかーる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アフリカ大陸最西端ベルデ岬",
+        "セネガル川・サヘル",
+        "サバナ・ステップ"
+      ],
+      "featureTags": [
+        "落花生栽培と大西洋漁業",
+        "ゴレ島の歴史遺産",
+        "西アフリカの外交・文化拠点"
+      ],
+      "reverseHint": "首都: ダカール ／ アフリカ大陸最西端・落花生とゴレ島の歴史",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        7,
+        8,
+        11,
+        12,
+        13,
+        22
+      ]
+    },
+    {
+      "iso": "GMB",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 11,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "ガンビア",
+      "shortName": "ガンビア",
+      "kana": "がんびあ",
+      "capital": "バンジュール",
+      "capitalKana": "ばんじゅーる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ガンビア川沿いの細長い国土",
+        "アフリカ大陸最小国",
+        "サバナ気候"
+      ],
+      "featureTags": [
+        "セネガルに三方を囲まれる",
+        "落花生栽培と大西洋観光",
+        "多様な野鳥の生息地"
+      ],
+      "reverseHint": "首都: バンジュール ／ アフリカ大陸最小国・ガンビア川沿いの細長い国",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        10
+      ]
+    },
+    {
+      "iso": "GNB",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 12,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "ギニアビサウ",
+      "shortName": "ギニアビサウ",
+      "kana": "ぎにあびさう",
+      "capital": "ビサウ",
+      "capitalKana": "びさう",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "大西洋岸の低地とビジャゴ諸島",
+        "マングローブ湿地",
+        "サバナ・熱帯モンスーン"
+      ],
+      "featureTags": [
+        "カシューナッツの世界的産地",
+        "ポルトガル語圏の西アフリカ国",
+        "沿岸漁業と稲作"
+      ],
+      "reverseHint": "首都: ビサウ ／ 大西洋岸の湿地帯・カシューナッツの主要産地",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        10,
+        13
+      ]
+    },
+    {
+      "iso": "GIN",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 13,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "ギニア",
+      "shortName": "ギニア",
+      "kana": "ぎにあ",
+      "capital": "コナクリ",
+      "capitalKana": "こなくり",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "フータ・ジャロン高地（西アフリカの水源）",
+        "ニジェール川源流",
+        "熱帯モンスーン"
+      ],
+      "featureTags": [
+        "世界最大級のボーキサイト埋蔵量",
+        "鉄鉱石・金・ダイヤモンド資源",
+        "熱帯果樹と稲作"
+      ],
+      "reverseHint": "首都: コナクリ ／ 西アフリカ大河の水源・世界最大級のボーキサイト",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        8,
+        10,
+        12,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "iso": "SLE",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 14,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "シエラレオネ",
+      "shortName": "シエラレオネ",
+      "kana": "しえられおね",
+      "capital": "フリータウン",
+      "capitalKana": "ふりーたうん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ライオン山脈（国名の由来）",
+        "大西洋岸の天然良港",
+        "熱帯モンスーン"
+      ],
+      "featureTags": [
+        "ダイヤモンド・チタン鉱（ルチル）",
+        "解放奴隷が築いた港都フリータウン",
+        "稲作とカカオ栽培"
+      ],
+      "reverseHint": "首都: フリータウン ／ 「ライオンの山」が国名由来・ダイヤとチタン鉱",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        13,
+        15
+      ]
+    },
+    {
+      "iso": "LBR",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 15,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "リベリア",
+      "shortName": "リベリア",
+      "kana": "りべりあ",
+      "capital": "モンロビア",
+      "capitalKana": "もんろびあ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "大西洋岸の熱帯雨林",
+        "多雨な沿岸平野",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "アフリカ最古の共和国",
+        "世界有数の便宜置籍船登録国",
+        "天然ゴム・鉄鉱石の輸出"
+      ],
+      "reverseHint": "首都: モンロビア ／ アフリカ最古の共和国・便宜置籍船と天然ゴム",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        13,
+        14,
+        16
+      ]
+    },
+    {
+      "iso": "CIV",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 16,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "コートジボワール",
+      "shortName": "コートジボワール",
+      "kana": "こーとじぼわーる",
+      "capital": "ヤムスクロ",
+      "capitalKana": "やむすくろ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ギニア湾沿岸",
+        "熱帯雨林とサバナ",
+        "熱帯雨林・サバナ"
+      ],
+      "featureTags": [
+        "カカオ豆生産世界第1位",
+        "カシューナッツ・天然ゴム・コーヒー",
+        "経済都市アビジャンは西アフリカの港湾拠点"
+      ],
+      "reverseHint": "首都: ヤムスクロ ／ ギニア湾岸・カカオ豆生産世界第1位",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        8,
+        13,
+        15,
+        17,
+        18
+      ]
+    },
+    {
+      "iso": "BFA",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 17,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "ブルキナファソ",
+      "shortName": "ブルキナファソ",
+      "kana": "ぶるきなふぁそ",
+      "capital": "ワガドゥグー",
+      "capitalKana": "わがどぅぐー",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "サヘル南部の内陸高原",
+        "ヴォルタ川上流",
+        "ステップ・サバナ"
+      ],
+      "featureTags": [
+        "金鉱業と綿花栽培",
+        "アフリカ映画祭（FESPACO）開催地",
+        "「高潔な人々の国」を意味する国名"
+      ],
+      "reverseHint": "首都: ワガドゥグー ／ サヘルの内陸国・綿花と金・アフリカ映画祭",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        8,
+        9,
+        16,
+        18,
+        19,
+        20
+      ]
+    },
+    {
+      "iso": "GHA",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 18,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "ガーナ",
+      "shortName": "ガーナ",
+      "kana": "がーな",
+      "capital": "アクラ",
+      "capitalKana": "あくら",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ギニア湾沿岸・本初子午線通過",
+        "ヴォルタ湖（世界最大級人造湖）",
+        "サバナ・熱帯"
+      ],
+      "featureTags": [
+        "世界第2位のカカオ豆産地",
+        "金（旧ゴールドコースト）と原油",
+        "野口英世ゆかりの地"
+      ],
+      "reverseHint": "首都: アクラ ／ 世界有数のカカオと金・人造湖ヴォルタ湖",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        16,
+        17,
+        19
+      ]
+    },
+    {
+      "iso": "TGO",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 19,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "トーゴ",
+      "shortName": "トーゴ",
+      "kana": "とーご",
+      "capital": "ロメ",
+      "capitalKana": "ろめ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ギニア湾に面する南北に細長い国",
+        "トーゴ山地",
+        "サバナ気候"
+      ],
+      "featureTags": [
+        "リン鉱石の主要産地",
+        "西アフリカ内陸国の玄関口ロメ港",
+        "綿花・コーヒー・カカオ"
+      ],
+      "reverseHint": "首都: ロメ ／ ギニア湾岸の細長い国・リン鉱石とロメ港",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        17,
+        18,
+        20
+      ]
+    },
+    {
+      "iso": "BEN",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 20,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "ベナン",
+      "shortName": "ベナン",
+      "kana": "べなん",
+      "capital": "ポルトノボ",
+      "capitalKana": "ぽるとのぼ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ギニア湾沿岸の縦長地形",
+        "ペンジャリ国立公園",
+        "サバナ気候"
+      ],
+      "featureTags": [
+        "綿花の主要輸出国",
+        "ダホメ王国の歴史と水上集落ガンビエ",
+        "経済中心都市コトヌー"
+      ],
+      "reverseHint": "首都: ポルトノボ ／ ギニア湾岸・綿花栽培と水上集落ガンビエ",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        9,
+        17,
+        19,
+        21
+      ]
+    },
+    {
+      "iso": "NGA",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 21,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "ナイジェリア",
+      "shortName": "ナイジェリア",
+      "kana": "ないじぇりあ",
+      "capital": "アブジャ",
+      "capitalKana": "あぶじゃ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ニジェール川デルタ",
+        "ギニア湾沿岸・北部サヘル",
+        "熱帯・サバナ"
+      ],
+      "featureTags": [
+        "アフリカ最大の人口・経済規模",
+        "アフリカ有数の原油・天然ガス産出国",
+        "映画産業ノリウッドと大都市ラゴス"
+      ],
+      "reverseHint": "首都: アブジャ ／ アフリカ最大の人口と産油大国・ニジェール川デルタ",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        9,
+        20,
+        23,
+        25
+      ]
+    },
+    {
+      "iso": "CPV",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 22,
+      "subcourseId": 0,
+      "continentName": "アフリカ州",
+      "regionName": "西アフリカ",
+      "name": "カーボベルデ",
+      "shortName": "カーボベルデ",
+      "kana": "かーぼべるで",
+      "capital": "プライア",
+      "capitalKana": "ぷらいあ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "大西洋の火山群島（10島）",
+        "セネガル沖約500km",
+        "乾燥気候"
+      ],
+      "featureTags": [
+        "大西洋航路の中継地・観光業",
+        "安定した民主政治と音楽文化",
+        "漁業と風力発電"
+      ],
+      "reverseHint": "首都: プライア ／ セネガル沖の大西洋火山群島・観光と航路中継",
+      "woodId": 3,
+      "pieceKind": 1,
+      "neighbors": [
+        7,
+        10
+      ]
+    },
+    {
+      "iso": "TCD",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 23,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "中部アフリカ",
+      "name": "チャド",
+      "shortName": "チャド",
+      "kana": "ちゃど",
+      "capital": "ンジャメナ",
+      "capitalKana": "んじゃめな",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "チャド湖・サハラ砂漠",
+        "ティベスティ山地",
+        "砂漠・ステップ・サバナ"
+      ],
+      "featureTags": [
+        "チャド湖縮小の環境課題",
+        "原油・金と牧畜・綿花",
+        "アフリカ中央部の内陸国"
+      ],
+      "reverseHint": "首都: ンジャメナ ／ サハラ南縁の内陸国・チャド湖と原油・牧畜",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        6,
+        9,
+        21,
+        24,
+        25
+      ]
+    },
+    {
+      "iso": "CAF",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 24,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "中部アフリカ",
+      "name": "中央アフリカ",
+      "shortName": "中央アフリカ",
+      "kana": "ちゅうおうあふりか",
+      "capital": "バンギ",
+      "capitalKana": "ばんぎ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ウバンギ川流域の内陸高原",
+        "熱帯雨林とサバナ",
+        "サバナ・熱帯雨林"
+      ],
+      "featureTags": [
+        "ダイヤモンド・金・木材資源",
+        "マルミミゾウが生息する国立公園",
+        "コンゴ川水系北縁"
+      ],
+      "reverseHint": "首都: バンギ ／ 大陸中央の内陸高原・ダイヤモンドと熱帯林",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        6,
+        23,
+        25,
+        28,
+        29,
+        31
+      ]
+    },
+    {
+      "iso": "CMR",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 25,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "中部アフリカ",
+      "name": "カメルーン",
+      "shortName": "カメルーン",
+      "kana": "かめるーん",
+      "capital": "ヤウンデ",
+      "capitalKana": "やうんで",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "カメルーン山（活火山）",
+        "「アフリカの縮図」多様な自然",
+        "熱帯雨林〜ステップ"
+      ],
+      "featureTags": [
+        "カカオ・コーヒー・バナナ栽培",
+        "原油・木材とアルミニウム精錬",
+        "英語・フランス語の二公用語"
+      ],
+      "reverseHint": "首都: ヤウンデ ／ 「アフリカの縮図」・活火山とカカオ・原油",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        21,
+        23,
+        24,
+        26,
+        27,
+        28,
+        30
+      ]
+    },
+    {
+      "iso": "GNQ",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 26,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "中部アフリカ",
+      "name": "赤道ギニア",
+      "shortName": "赤道ギニア",
+      "kana": "せきどうぎにあ",
+      "capital": "マラボ",
+      "capitalKana": "まらぼ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ビオコ島と大陸部リオ・ムニ",
+        "ギニア湾沿岸",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "アフリカ唯一のスペイン語公用語国",
+        "海底油田・液化天然ガス",
+        "豊かな熱帯雨林"
+      ],
+      "reverseHint": "首都: マラボ ／ アフリカ唯一のスペイン語圏・ギニア湾の石油資源",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        25,
+        27,
+        30
+      ]
+    },
+    {
+      "iso": "GAB",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 27,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "中部アフリカ",
+      "name": "ガボン",
+      "shortName": "ガボン",
+      "kana": "がぼん",
+      "capital": "リーブルビル",
+      "capitalKana": "りーぶるびる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "赤道直下・国土の約85%が熱帯雨林",
+        "オゴウェ川",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "マンガン鉱・原油・木材の資源国",
+        "ゴリラなど豊かな生態系保護",
+        "大西洋沿岸の資源輸出国"
+      ],
+      "reverseHint": "首都: リーブルビル ／ 赤道直下の熱帯雨林・マンガン鉱と原油",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        25,
+        26,
+        28,
+        30
+      ]
+    },
+    {
+      "iso": "COG",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 28,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "中部アフリカ",
+      "name": "コンゴ共和国",
+      "shortName": "コンゴ共和国",
+      "kana": "こんごきょうわこく",
+      "capital": "ブラザビル",
+      "capitalKana": "ぶらざびる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "コンゴ川右岸・赤道通過",
+        "広大な熱帯雨林と湿地",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "海底油田の原油と木材輸出",
+        "川を挟んでキンシャサと向かい合う首都",
+        "熱帯林の野生動物保護"
+      ],
+      "reverseHint": "首都: ブラザビル ／ コンゴ川右岸・海底原油と広大な熱帯雨林",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        24,
+        25,
+        27,
+        29,
+        41
+      ]
+    },
+    {
+      "iso": "COD",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 29,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "中部アフリカ",
+      "name": "コンゴ民主共和国",
+      "shortName": "コンゴ民主",
+      "kana": "こんごみんしゅきょうわこく",
+      "capital": "キンシャサ",
+      "capitalKana": "きんしゃさ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "コンゴ盆地・コンゴ川",
+        "ヴィルンガ火山群",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "世界最大のコバルト産地（電池素材）",
+        "銅・レアメタル・ダイヤモンドの宝庫",
+        "オカピ・ボノボなど固有野生動物"
+      ],
+      "reverseHint": "首都: キンシャサ ／ コンゴ盆地・世界最大のコバルトとレアメタル産地",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        24,
+        28,
+        31,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42
+      ]
+    },
+    {
+      "iso": "STP",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 30,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "中部アフリカ",
+      "name": "サントメ・プリンシペ",
+      "shortName": "サントメ",
+      "kana": "さんとめ・ぷりんしぺ",
+      "capital": "サントメ",
+      "capitalKana": "さんとめ",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "ギニア湾・赤道直下の火山島",
+        "熱帯雨林の急峻な峰",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "高品質カカオ豆の産地",
+        "ポルトガル語圏のアフリカ最小級の島国",
+        "エコツアーと漁業"
+      ],
+      "reverseHint": "首都: ギニア湾赤道直下の火山島国 ／ 高品質カカオ豆の産地",
+      "woodId": 3,
+      "pieceKind": 1,
+      "neighbors": [
+        25,
+        26,
+        27
+      ]
+    },
+    {
+      "iso": "SSD",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 31,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "東アフリカ",
+      "name": "南スーダン",
+      "shortName": "南スーダン",
+      "kana": "みなみすーだん",
+      "capital": "ジュバ",
+      "capitalKana": "じゅば",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "白ナイル川とスッド大湿原",
+        "内陸のサバナ平原",
+        "サバナ気候"
+      ],
+      "featureTags": [
+        "2011年独立の世界で最も新しい国",
+        "原油資源と牧畜",
+        "広大な湿地帯の生態系"
+      ],
+      "reverseHint": "首都: ジュバ ／ 2011年独立の世界最新の国・白ナイル川と原油",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        6,
+        24,
+        29,
+        33,
+        36,
+        37
+      ]
+    },
+    {
+      "iso": "ERI",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 32,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "東アフリカ",
+      "name": "エリトリア",
+      "shortName": "エリトリア",
+      "kana": "えりとりあ",
+      "capital": "アスマラ",
+      "capitalKana": "あすまら",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "紅海西岸・ダナキル低地",
+        "エリトリア高原",
+        "砂漠・ステップ"
+      ],
+      "featureTags": [
+        "モダニズム建築の首都アスマラ（世界遺産）",
+        "紅海の戦略的港湾マッサワ",
+        "金・銅・亜鉛など鉱物資源"
+      ],
+      "reverseHint": "首都: アスマラ ／ 紅海沿岸・モダニズム建築の世界遺産都市",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        6,
+        33,
+        34
+      ]
+    },
+    {
+      "iso": "ETH",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 33,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "東アフリカ",
+      "name": "エチオピア",
+      "shortName": "エチオピア",
+      "kana": "えちおぴあ",
+      "capital": "アディスアベバ",
+      "capitalKana": "あでぃすあべば",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "エチオピア高原・大地溝帯",
+        "青ナイル川源流タナ湖",
+        "高原温帯・乾燥"
+      ],
+      "featureTags": [
+        "アフリカ連合（AU）本部・独立維持の歴史",
+        "アラビカ種コーヒー発祥の地",
+        "人類化石ルーシー発見の地"
+      ],
+      "reverseHint": "首都: アディスアベバ ／ エチオピア高原・コーヒー発祥地とAU本部",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        6,
+        31,
+        32,
+        34,
+        35,
+        36
+      ]
+    },
+    {
+      "iso": "DJI",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 34,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "東アフリカ",
+      "name": "ジブチ",
+      "shortName": "ジブチ",
+      "kana": "じぶち",
+      "capital": "ジブチ",
+      "capitalKana": "じぶち",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "紅海入口バブ・エル・マンデブ海峡",
+        "アッサル湖（塩湖）",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "紅海・アデン湾の国際海運要衝",
+        "内陸国エチオピアの貿易港",
+        "各国海軍の拠点・海上安全保障"
+      ],
+      "reverseHint": "首都: 紅海入口の戦略要衝 ／ 内陸エチオピアの玄関港と国際海運",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        32,
+        33,
+        35
+      ]
+    },
+    {
+      "iso": "SOM",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 35,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "東アフリカ",
+      "name": "ソマリア",
+      "shortName": "ソマリア",
+      "kana": "そまりあ",
+      "capital": "モガディシュ",
+      "capitalKana": "もがでぃしゅ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "「アフリカの角」・インド洋最長海岸線",
+        "乾燥高原と沿岸平野",
+        "砂漠・ステップ"
+      ],
+      "featureTags": [
+        "らくだ・やぎ等の遊牧と畜産輸出",
+        "乳香・没薬の伝統産地",
+        "インド洋とアデン湾を結ぶ航路"
+      ],
+      "reverseHint": "首都: モガディシュ ／ 「アフリカの角」・アフリカ最長の海岸線と遊牧",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        33,
+        34,
+        36
+      ]
+    },
+    {
+      "iso": "KEN",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 36,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "東アフリカ",
+      "name": "ケニア",
+      "shortName": "ケニア",
+      "kana": "けにあ",
+      "capital": "ナイロビ",
+      "capitalKana": "ないろび",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "大地溝帯・ケニア山・赤道通過",
+        "サバナ大草原・ビクトリア湖",
+        "高原・サバナ"
+      ],
+      "featureTags": [
+        "紅茶・コーヒー・切り花（バラ）輸出",
+        "サファリ観光とモバイル決済先進国",
+        "国連環境計画（UNEP）本部"
+      ],
+      "reverseHint": "首都: ナイロビ ／ 大地溝帯とサファリ観光・紅茶と切り花輸出",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        31,
+        33,
+        35,
+        37,
+        40
+      ]
+    },
+    {
+      "iso": "UGA",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 37,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "東アフリカ",
+      "name": "ウガンダ",
+      "shortName": "ウガンダ",
+      "kana": "うがんだ",
+      "capital": "カンパラ",
+      "capitalKana": "かんぱら",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ビクトリア湖・白ナイル川源流",
+        "赤道直下の高原国",
+        "熱帯高原気候"
+      ],
+      "featureTags": [
+        "「アフリカの真珠」豊かな緑と湖",
+        "コーヒー・紅茶とマウンテンゴリラ保護",
+        "プランテン（調理用バナナ）の食文化"
+      ],
+      "reverseHint": "首都: カンパラ ／ ビクトリア湖のほとり・白ナイル源流とコーヒー",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        29,
+        31,
+        36,
+        38,
+        40
+      ]
+    },
+    {
+      "iso": "RWA",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 38,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "東アフリカ",
+      "name": "ルワンダ",
+      "shortName": "ルワンダ",
+      "kana": "るわんだ",
+      "capital": "キガリ",
+      "capitalKana": "きがり",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "「千の丘の国」東アフリカ高原",
+        "キブ湖・ヴィルンガ山地",
+        "高原気候"
+      ],
+      "featureTags": [
+        "ICT立国・ドローン医療配送の先駆",
+        "レジ袋禁止など環境クリーン都市",
+        "高品質コーヒー・紅茶生産"
+      ],
+      "reverseHint": "首都: キガリ ／ 「千の丘の国」・ICT立国と環境先進都市",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        29,
+        37,
+        39,
+        40
+      ]
+    },
+    {
+      "iso": "BDI",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 39,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "東アフリカ",
+      "name": "ブルンジ",
+      "shortName": "ブルンジ",
+      "kana": "ぶるんじ",
+      "capital": "ギテガ",
+      "capitalKana": "ぎてが",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "タンガニーカ湖畔の高原",
+        "大地溝帯西縁の内陸国",
+        "高原・サバナ"
+      ],
+      "featureTags": [
+        "コーヒー・紅茶中心の高原農業",
+        "ナイル川最南端源流の一つ",
+        "伝統の太鼓文化"
+      ],
+      "reverseHint": "首都: ギテガ ／ タンガニーカ湖畔の高原・コーヒーと伝統の太鼓",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        29,
+        38,
+        40
+      ]
+    },
+    {
+      "iso": "TZA",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 40,
+      "subcourseId": 1,
+      "continentName": "アフリカ州",
+      "regionName": "東アフリカ",
+      "name": "タンザニア",
+      "shortName": "タンザニア",
+      "kana": "たんざにあ",
+      "capital": "ドドマ",
+      "capitalKana": "どどま",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アフリカ最高峰キリマンジャロ",
+        "セレンゲティ平原・ビクトリア湖",
+        "サバナ・高原"
+      ],
+      "featureTags": [
+        "キリマンジャロコーヒーとザンジバルの丁子（クローブ）",
+        "世界遺産サファリと金鉱業",
+        "スワヒリ語文化の中心"
+      ],
+      "reverseHint": "首都: ドドマ ／ アフリカ最高峰キリマンジャロとセレンゲティ平原",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        29,
+        36,
+        37,
+        38,
+        39,
+        42,
+        43,
+        44,
+        52
+      ]
+    },
+    {
+      "iso": "AGO",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 41,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "アンゴラ",
+      "shortName": "アンゴラ",
+      "kana": "あんごら",
+      "capital": "ルアンダ",
+      "capitalKana": "るあんだ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "大西洋沿岸とビエ高原",
+        "ナミブ砂漠北端",
+        "サバナ・乾燥"
+      ],
+      "featureTags": [
+        "アフリカ有数の産油国（海底油田）",
+        "ダイヤモンド資源と港湾物流",
+        "ポルトガル語圏の資源大国"
+      ],
+      "reverseHint": "首都: ルアンダ ／ 大西洋岸の産油国・海底油田とダイヤモンド",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        28,
+        29,
+        42,
+        47
+      ]
+    },
+    {
+      "iso": "ZMB",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 42,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "ザンビア",
+      "shortName": "ザンビア",
+      "kana": "ざんびあ",
+      "capital": "ルサカ",
+      "capitalKana": "るさか",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ザンベジ川・ビクトリアの滝",
+        "カッパーベルト高原",
+        "サバナ気候"
+      ],
+      "featureTags": [
+        "世界有数の銅鉱石産地（カッパーベルト）",
+        "コバルト・エメラルド資源",
+        "水力発電と内陸農業"
+      ],
+      "reverseHint": "首都: ルサカ ／ ビクトリアの滝と世界有数の銅産地カッパーベルト",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        29,
+        40,
+        41,
+        43,
+        44,
+        45,
+        47
+      ]
+    },
+    {
+      "iso": "MWI",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 43,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "マラウイ",
+      "shortName": "マラウイ",
+      "kana": "まらうい",
+      "capital": "リロングウェ",
+      "capitalKana": "りろんぐうぇ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "大地溝帯のマラウイ湖",
+        "南北に細長い内陸高原",
+        "サバナ気候"
+      ],
+      "featureTags": [
+        "たばこ・紅茶・砂糖の輸出",
+        "固有種シクリッドが棲むマラウイ湖",
+        "「アフリカの温かい心」の異名"
+      ],
+      "reverseHint": "首都: リロングウェ ／ 大地溝帯のマラウイ湖・紅茶とたばこ栽培",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        40,
+        42,
+        44
+      ]
+    },
+    {
+      "iso": "MOZ",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 44,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "モザンビーク",
+      "shortName": "モザンビーク",
+      "kana": "もざんびーく",
+      "capital": "マプト",
+      "capitalKana": "まぷと",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "インド洋モザンビーク海峡",
+        "ザンベジ川下流",
+        "サバナ気候"
+      ],
+      "featureTags": [
+        "天然ガス・石炭・アルミニウム精錬",
+        "カシューナッツ・えび漁業",
+        "内陸南部アフリカへの海運回廊"
+      ],
+      "reverseHint": "首都: マプト ／ インド洋沿岸・天然ガスとアルミ精錬・えび漁",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        40,
+        42,
+        43,
+        45,
+        48,
+        50,
+        51,
+        52
+      ]
+    },
+    {
+      "iso": "ZWE",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 45,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "ジンバブエ",
+      "shortName": "ジンバブエ",
+      "kana": "じんばぶえ",
+      "capital": "ハラレ",
+      "capitalKana": "はられ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ビクトリアの滝（ザンベジ川）",
+        "ハイフェルト高原",
+        "サバナ・温帯"
+      ],
+      "featureTags": [
+        "グレート・ジンバブエ石造遺跡",
+        "白金（プラチナ）・リチウム・金資源",
+        "たばこ・とうもろこし農業"
+      ],
+      "reverseHint": "首都: ハラレ ／ ビクトリアの滝とグレート・ジンバブエ遺跡・白金",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        42,
+        44,
+        46,
+        48
+      ]
+    },
+    {
+      "iso": "BWA",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 46,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "ボツワナ",
+      "shortName": "ボツワナ",
+      "kana": "ぼつわな",
+      "capital": "ハボローネ",
+      "capitalKana": "はぼろーね",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "カラハリ砂漠",
+        "オカバンゴ・デルタ（内陸湿原）",
+        "ステップ・砂漠"
+      ],
+      "featureTags": [
+        "世界トップクラスの宝石用ダイヤモンド産地",
+        "安定した政治と経済成長",
+        "野生動物保護とエコ観光"
+      ],
+      "reverseHint": "首都: ハボローネ ／ カラハリ砂漠とオカバンゴ・デルタ・ダイヤ大国",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        45,
+        47,
+        48
+      ]
+    },
+    {
+      "iso": "NAM",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 47,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "ナミビア",
+      "shortName": "ナミビア",
+      "kana": "なみびあ",
+      "capital": "ウィントフック",
+      "capitalKana": "うぃんとふっく",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "世界最古のナミブ砂漠",
+        "大西洋ベンゲラ海流",
+        "砂漠気候"
+      ],
+      "featureTags": [
+        "ウラン・ダイヤモンド・亜鉛の鉱業",
+        "赤い砂丘ソススフレイの観光",
+        "大西洋の豊かな漁業"
+      ],
+      "reverseHint": "首都: ウィントフック ／ 世界最古のナミブ砂漠・ウランとダイヤ",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        41,
+        42,
+        46,
+        48
+      ]
+    },
+    {
+      "iso": "ZAF",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 48,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "南アフリカ共和国",
+      "shortName": "南アフリカ",
+      "kana": "みなみあふりかきょうわこく",
+      "capital": "プレトリア",
+      "capitalKana": "ぷれとりあ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "喜望峰・ドラケンスバーグ山脈",
+        "テーブルマウンテン",
+        "地中海性・ステップ・温帯"
+      ],
+      "featureTags": [
+        "プラチナ・クロム・マンガン・金の鉱業大国",
+        "自動車製造などアフリカ随一の工業",
+        "虹の国・アパルトヘイト撤廃の歴史"
+      ],
+      "reverseHint": "首都: プレトリア ／ 喜望峰・白金や金などレアメタルと工業大国",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        44,
+        45,
+        46,
+        47,
+        49,
+        50
+      ]
+    },
+    {
+      "iso": "LSO",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 49,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "レソト",
+      "shortName": "レソト",
+      "kana": "れそと",
+      "capital": "マセル",
+      "capitalKana": "ませる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "南アフリカに全周を囲まれた国",
+        "全国土が標高1400m以上の天空王国",
+        "高原温帯"
+      ],
+      "featureTags": [
+        "水資源（高地水道計画）と水力発電",
+        "モヘア羊毛と繊維・ダイヤモンド",
+        "アフリカで雪が降る山岳王国"
+      ],
+      "reverseHint": "首都: マセル ／ 南アフリカに完全に囲まれた高標高の天空王国",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        48
+      ]
+    },
+    {
+      "iso": "SWZ",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 50,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "エスワティニ",
+      "shortName": "エスワティニ",
+      "kana": "えすわてぃに",
+      "capital": "ムババーネ",
+      "capitalKana": "むばばーね",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ドラケンスバーグ山脈東麓",
+        "南アフリカとモザンビークの間の小国",
+        "温帯・亜熱帯"
+      ],
+      "featureTags": [
+        "さとうきび（砂糖）と林業・果樹",
+        "旧国名スワジランドの絶対王政",
+        "野生動物保護区と伝統儀式"
+      ],
+      "reverseHint": "首都: ムババーネ ／ 旧スワジランド・砂糖と林業の南部アフリカ王国",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        44,
+        48
+      ]
+    },
+    {
+      "iso": "MDG",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 51,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "マダガスカル",
+      "shortName": "マダガスカル",
+      "kana": "まだがすかる",
+      "capital": "アンタナナリボ",
+      "capitalKana": "あんたななりぼ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "世界で4番目に大きい島",
+        "中央高地とバオバブ並木",
+        "熱帯・サバナ"
+      ],
+      "featureTags": [
+        "バニラ生産世界第1位・クローブ",
+        "キツネザルなど固有種の宝庫",
+        "ニッケル・コバルト鉱業と稲作"
+      ],
+      "reverseHint": "首都: アンタナナリボ ／ バオバブとキツネザルの大島・バニラ世界一",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        44,
+        52,
+        53,
+        54
+      ]
+    },
+    {
+      "iso": "COM",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 52,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "コモロ",
+      "shortName": "コモロ",
+      "kana": "こもろ",
+      "capital": "モロニ",
+      "capitalKana": "もろに",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "モザンビーク海峡の火山群島",
+        "カルタラ活火山",
+        "熱帯気候"
+      ],
+      "featureTags": [
+        "香水原料イランイラン・バニラ・丁子",
+        "「香りの島々」の異名",
+        "アラブとアフリカ文化の融合"
+      ],
+      "reverseHint": "首都: モロニ ／ モザンビーク海峡の火山群島・イランイラン香料とバニラ",
+      "woodId": 3,
+      "pieceKind": 1,
+      "neighbors": [
+        40,
+        44,
+        51
+      ]
+    },
+    {
+      "iso": "SYC",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 53,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "セーシェル",
+      "shortName": "セーシェル",
+      "kana": "せーしぇる",
+      "capital": "ビクトリア",
+      "capitalKana": "びくとりあ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "インド洋の115の島々",
+        "花崗岩とサンゴ礁の島",
+        "熱帯気候"
+      ],
+      "featureTags": [
+        "アフリカ最小の国土・高い生活水準",
+        "高級エコツーリズムとマグロ漁業",
+        "ゾウガメと双子ヤシの固有自然"
+      ],
+      "reverseHint": "首都: ビクトリア ／ インド洋の島国・アフリカ最小国土と高級リゾート",
+      "woodId": 2,
+      "pieceKind": 1,
+      "neighbors": [
+        51,
+        54
+      ]
+    },
+    {
+      "iso": "MUS",
+      "boardId": "africa",
+      "boardNum": 3,
+      "code": 54,
+      "subcourseId": 2,
+      "continentName": "アフリカ州",
+      "regionName": "南部アフリカ",
+      "name": "モーリシャス",
+      "shortName": "モーリシャス",
+      "kana": "もーりしゃす",
+      "capital": "ポートルイス",
+      "capitalKana": "ぽーとるいす",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "マダガスカル東方の火山島",
+        "サンゴ礁に囲まれた海",
+        "熱帯気候"
+      ],
+      "featureTags": [
+        "観光・国際金融・繊維・ICTの優等生",
+        "伝統的なさとうきび栽培",
+        "絶滅鳥ドードーのかつての生息地"
+      ],
+      "reverseHint": "首都: ポートルイス ／ インド洋のサンゴ礁島・観光と金融・さとうきび",
+      "woodId": 1,
+      "pieceKind": 1,
+      "neighbors": [
+        51,
+        53
+      ]
+    },
+    {
+      "iso": "CAN",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 1,
+      "subcourseId": 0,
+      "continentName": "北アメリカ州",
+      "regionName": "北アメリカ",
+      "name": "カナダ",
+      "shortName": "カナダ",
+      "kana": "かなだ",
+      "capital": "オタワ",
+      "capitalKana": "おたわ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "世界第2位の国土・ロッキー山脈",
+        "五大湖・ハドソン湾・プレーリー",
+        "冷帯・寒帯"
+      ],
+      "featureTags": [
+        "小麦・菜種・木材・パルプの大輸出国",
+        "原油（オイルサンド）・ウラン・水力発電",
+        "英語とフランス語の多文化国家"
+      ],
+      "reverseHint": "首都: オタワ ／ 世界第2位の国土・小麦と木材・五大湖とロッキー山脈",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        2
+      ]
+    },
+    {
+      "iso": "USA",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 2,
+      "subcourseId": 0,
+      "continentName": "北アメリカ州",
+      "regionName": "北アメリカ",
+      "name": "アメリカ合衆国",
+      "shortName": "アメリカ",
+      "kana": "あめりかがっしゅうこく",
+      "capital": "ワシントンD.C.",
+      "capitalKana": "わしんとん・でぃーしー",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ロッキー山脈・アパラチア山脈",
+        "ミシシッピ川・グレートプレーンズ",
+        "多様な気候帯"
+      ],
+      "featureTags": [
+        "世界最大の経済・IT（シリコンバレー）",
+        "適地適作の大規模農業（小麦・とうもろこし）",
+        "航空機・金融・シェール石油ガス"
+      ],
+      "reverseHint": "首都: ワシントンD.C. ／ ミシシッピ川とロッキー山脈・世界最大の経済とIT",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        3,
+        11,
+        12
+      ]
+    },
+    {
+      "iso": "MEX",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 3,
+      "subcourseId": 0,
+      "continentName": "北アメリカ州",
+      "regionName": "北アメリカ",
+      "name": "メキシコ",
+      "shortName": "メキシコ",
+      "kana": "めきしこ",
+      "capital": "メキシコシティ",
+      "capitalKana": "めきしこしてぃ",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "メキシコ高原・シエラマドレ山脈",
+        "ユカタン半島・カリフォルニア湾",
+        "乾燥・高原・熱帯"
+      ],
+      "featureTags": [
+        "銀の産出世界一・原油と自動車組立輸出",
+        "アステカ・マヤ文明の遺跡",
+        "とうもろこし原産地・アボカド世界一"
+      ],
+      "reverseHint": "首都: メキシコ高原の大都市 ／ 銀産出世界一・マヤ文明と自動車輸出",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        4,
+        5,
+        12
+      ]
+    },
+    {
+      "iso": "GTM",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 4,
+      "subcourseId": 0,
+      "continentName": "北アメリカ州",
+      "regionName": "中央アメリカ",
+      "name": "グアテマラ",
+      "shortName": "グアテマラ",
+      "kana": "ぐあてまら",
+      "capital": "グアテマラシティ",
+      "capitalKana": "ぐあてまらしてぃ",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "中央アメリカ火山帯",
+        "ペテン低地の熱帯林",
+        "熱帯・高原気候"
+      ],
+      "featureTags": [
+        "マヤ文明のティカル遺跡",
+        "高品質コーヒー・カルダモン・バナナ",
+        "先住民マヤの織物文化"
+      ],
+      "reverseHint": "首都: 中米の火山高原都市 ／ マヤ文明ティカル遺跡と高品質コーヒー",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        3,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "iso": "BLZ",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 5,
+      "subcourseId": 0,
+      "continentName": "北アメリカ州",
+      "regionName": "中央アメリカ",
+      "name": "ベリーズ",
+      "shortName": "ベリーズ",
+      "kana": "べりーず",
+      "capital": "ベルモパン",
+      "capitalKana": "べるもぱん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "カリブ海世界第2位のサンゴ礁",
+        "グレート・ブルーホール",
+        "熱帯気候"
+      ],
+      "featureTags": [
+        "中米唯一の英語公用語国",
+        "海洋エコ観光とマヤ遺跡",
+        "砂糖・かんきつ・水産物"
+      ],
+      "reverseHint": "首都: ベルモパン ／ 中米唯一の英語圏・ブルーホールとサンゴ礁",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        3,
+        4
+      ]
+    },
+    {
+      "iso": "SLV",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 6,
+      "subcourseId": 0,
+      "continentName": "北アメリカ州",
+      "regionName": "中央アメリカ",
+      "name": "エルサルバドル",
+      "shortName": "エルサルバドル",
+      "kana": "えるさるばどる",
+      "capital": "サンサルバドル",
+      "capitalKana": "さんさるばどる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "太平洋のみに面する中米最小国",
+        "火山の国（20以上の火山）",
+        "サバナ気候"
+      ],
+      "featureTags": [
+        "コーヒー・砂糖と繊維加工業",
+        "地熱発電の活用",
+        "火山灰の肥沃な農地"
+      ],
+      "reverseHint": "首都: サンサルバドル ／ 太平洋のみに面する中米最小の火山国",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        7
+      ]
+    },
+    {
+      "iso": "HND",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 7,
+      "subcourseId": 0,
+      "continentName": "北アメリカ州",
+      "regionName": "中央アメリカ",
+      "name": "ホンジュラス",
+      "shortName": "ホンジュラス",
+      "kana": "ほんじゅらす",
+      "capital": "テグシガルパ",
+      "capitalKana": "てぐしがるぱ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "中米中央部の山岳地帯",
+        "カリブ海と太平洋に面する",
+        "熱帯・高原"
+      ],
+      "featureTags": [
+        "バナナ・コーヒー・パーム油輸出",
+        "マヤ文明のコパン遺跡",
+        "繊維組立工業（マキラドーラ）"
+      ],
+      "reverseHint": "首都: テグシガルパ ／ 中米中央部の山岳国・バナナとマヤ遺跡コパン",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        4,
+        6,
+        8
+      ]
+    },
+    {
+      "iso": "NIC",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 8,
+      "subcourseId": 0,
+      "continentName": "北アメリカ州",
+      "regionName": "中央アメリカ",
+      "name": "ニカラグア",
+      "shortName": "ニカラグア",
+      "kana": "にからぐあ",
+      "capital": "マナグア",
+      "capitalKana": "まなぐあ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "中米最大の湖ニカラグア湖",
+        "活火山列と熱帯林",
+        "熱帯気候"
+      ],
+      "featureTags": [
+        "「湖と火山の国」",
+        "コーヒー・牛肉・金・砂糖輸出",
+        "中米最大の面積を持つ国"
+      ],
+      "reverseHint": "首都: マナグア ／ 「湖と火山の国」・中米最大のニカラグア湖",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        7,
+        9
+      ]
+    },
+    {
+      "iso": "CRI",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 9,
+      "subcourseId": 0,
+      "continentName": "北アメリカ州",
+      "regionName": "中央アメリカ",
+      "name": "コスタリカ",
+      "shortName": "コスタリカ",
+      "kana": "こすたりか",
+      "capital": "サンホセ",
+      "capitalKana": "さんほせ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "中央山脈の雲霧林と火山",
+        "カリブ海と太平洋の生物回廊",
+        "熱帯・高原"
+      ],
+      "featureTags": [
+        "常備軍を持たない平和国家",
+        "再生可能エネルギーほぼ100%・エコ観光",
+        "医療機器・コーヒー・パイナップル輸出"
+      ],
+      "reverseHint": "首都: サンホセ ／ 常備軍を持たない環境先進国・エコ観光とコーヒー",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        8,
+        10
+      ]
+    },
+    {
+      "iso": "PAN",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 10,
+      "subcourseId": 0,
+      "continentName": "北アメリカ州",
+      "regionName": "中央アメリカ",
+      "name": "パナマ",
+      "shortName": "パナマ",
+      "kana": "ぱなま",
+      "capital": "パナマシティ",
+      "capitalKana": "ぱなましてぃ",
+      "capitalDiffers": false,
+      "terrainTags": [
+        "南北アメリカを結ぶパナマ地峡",
+        "太平洋とカリブ海を隔てる",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "国際海運の要衝パナマ運河",
+        "世界最大の便宜置籍船登録国",
+        "中南米の国際金融・物流ハブ"
+      ],
+      "reverseHint": "首都: 地峡の国際物流都市 ／ 太平洋と大西洋を結ぶパナマ運河",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        9
+      ]
+    },
+    {
+      "iso": "BHS",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 11,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "バハマ",
+      "shortName": "バハマ",
+      "kana": "ばはま",
+      "capital": "ナッソー",
+      "capitalKana": "なっそー",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "フロリダ南東の700以上のサンゴ島",
+        "透明度の高い浅瀬",
+        "熱帯サバナ"
+      ],
+      "featureTags": [
+        "コロンブス初到達の地（サン・サルバドル）",
+        "クルーズ観光と国際金融業",
+        "英語圏のカリブ島嶼国"
+      ],
+      "reverseHint": "首都: ナッソー ／ 700以上のサンゴ島・コロンブス初到達と観光金融",
+      "woodId": 0,
+      "pieceKind": 1,
+      "neighbors": [
+        2,
+        12,
+        14
+      ]
+    },
+    {
+      "iso": "CUB",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 12,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "キューバ",
+      "shortName": "キューバ",
+      "kana": "きゅーば",
+      "capital": "ハバナ",
+      "capitalKana": "はばな",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "カリブ海最大の島",
+        "シエラマエストラ山脈",
+        "サバナ気候"
+      ],
+      "featureTags": [
+        "さとうきび・葉巻たばこ・ニッケル",
+        "医療・バイオ技術と音楽文化",
+        "クラシックカーが走る古都ハバナ"
+      ],
+      "reverseHint": "首都: ハバナ ／ カリブ海最大の島・さとうきびと葉巻・ニッケル",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        3,
+        11,
+        13,
+        14
+      ]
+    },
+    {
+      "iso": "JAM",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 13,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "ジャマイカ",
+      "shortName": "ジャマイカ",
+      "kana": "じゃまいか",
+      "capital": "キングストン",
+      "capitalKana": "きんぐすとん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ブルーマウンテン山脈",
+        "カリブ海大アンティル諸島",
+        "熱帯気候"
+      ],
+      "featureTags": [
+        "高級ブルーマウンテンコーヒー",
+        "ボーキサイト鉱業とリゾート観光",
+        "レゲエ音楽と陸上短距離の強豪"
+      ],
+      "reverseHint": "首都: キングストン ／ ブルーマウンテンコーヒーとレゲエ・ボーキサイト",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        12,
+        14
+      ]
+    },
+    {
+      "iso": "HTI",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 14,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "ハイチ",
+      "shortName": "ハイチ",
+      "kana": "はいち",
+      "capital": "ポルトープランス",
+      "capitalKana": "ぽるとーぷらんす",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "イスパニョーラ島西部",
+        "険しい山岳地形",
+        "熱帯気候"
+      ],
+      "featureTags": [
+        "中南米初の独立国（1804年）",
+        "フランス語・クレオール語文化",
+        "縫製品・マンゴー・コーヒー"
+      ],
+      "reverseHint": "首都: ポルトープランス ／ イスパニョーラ島西部・中南米最初の独立国",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        11,
+        12,
+        13,
+        15
+      ]
+    },
+    {
+      "iso": "DOM",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 15,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "ドミニカ共和国",
+      "shortName": "ドミニカ共和国",
+      "kana": "どみにかきょうわこく",
+      "capital": "サントドミンゴ",
+      "capitalKana": "さんとどみんご",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "イスパニョーラ島東部",
+        "カリブ最高峰ドゥアルテ山",
+        "熱帯気候"
+      ],
+      "featureTags": [
+        "カリブ有数のリゾート観光と野球大国",
+        "金・ニッケル・カカオ・医療機器",
+        "新大陸最古の欧州都市サントドミンゴ"
+      ],
+      "reverseHint": "首都: サントドミンゴ ／ イスパニョーラ島東部・観光と野球大国",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        14,
+        17
+      ]
+    },
+    {
+      "iso": "TTO",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 16,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "トリニダード・トバゴ",
+      "shortName": "トリニダード",
+      "kana": "とりにだーど・とばご",
+      "capital": "ポートオブスペイン",
+      "capitalKana": "ぽーとおぶすぺいん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ベネズエラ沖の2大島",
+        "ピッチ湖（天然アスファルト）",
+        "熱帯気候"
+      ],
+      "featureTags": [
+        "石油・LNG・石油化学工業（カリブ随一）",
+        "スチールパン音楽とカーニバル発祥",
+        "多民族のカリブ工業国"
+      ],
+      "reverseHint": "首都: ポートオブスペイン ／ 天然ガス工業とスチールパン発祥の二島国",
+      "woodId": 3,
+      "pieceKind": 1,
+      "neighbors": [
+        22,
+        23
+      ]
+    },
+    {
+      "iso": "KNA",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 17,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "セントクリストファー・ネイビス",
+      "shortName": "セントクリストファー",
+      "kana": "せんとくりすとふぁー・ねいびす",
+      "capital": "バセテール",
+      "capitalKana": "ばせてーる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "小アンティル諸島の2火山島",
+        "リアムイガ火山",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "南北アメリカで面積・人口最小の独立国",
+        "歴史的要塞ブリムストーン・ヒル",
+        "観光業と電子部品組立"
+      ],
+      "reverseHint": "首都: バセテール ／ 南北アメリカ最小の独立国・2つの火山島",
+      "woodId": 3,
+      "pieceKind": 2,
+      "neighbors": [
+        15,
+        18
+      ]
+    },
+    {
+      "iso": "ATG",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 18,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "アンティグア・バーブーダ",
+      "shortName": "アンティグア",
+      "kana": "あんてぃぐあ・ばーぶーだ",
+      "capital": "セントジョンズ",
+      "capitalKana": "せんとじょんず",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "東カリブのサンゴ礁と火山島",
+        "365のビーチを持つ海岸",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "ヨットハーバーと高級ビーチ観光",
+        "ネルソン提督の造船所（世界遺産）",
+        "海運・金融サービス"
+      ],
+      "reverseHint": "首都: セントジョンズ ／ 東カリブの島国・365のビーチと歴史的造船所",
+      "woodId": 4,
+      "pieceKind": 2,
+      "neighbors": [
+        17,
+        19
+      ]
+    },
+    {
+      "iso": "DMA",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 19,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "ドミニカ国",
+      "shortName": "ドミニカ国",
+      "kana": "どみにかこく",
+      "capital": "ロゾー",
+      "capitalKana": "ろぞー",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "「カリブの自然の島」急峻な火山",
+        "ボイリング湖（熱水湖）",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "豊かな熱帯雨林とエコツーリズム",
+        "地熱エネルギー開発とバナナ・石けん",
+        "先住民カリブ族の伝統が残る"
+      ],
+      "reverseHint": "首都: ロゾー ／ 「自然の島」・熱水湖と熱帯雨林の小アンティル島国",
+      "woodId": 1,
+      "pieceKind": 2,
+      "neighbors": [
+        18,
+        20
+      ]
+    },
+    {
+      "iso": "LCA",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 20,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "セントルシア",
+      "shortName": "セントルシア",
+      "kana": "せんとるしあ",
+      "capital": "カストリーズ",
+      "capitalKana": "かすとりーず",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "双子の火山峰ピトン山（世界遺産）",
+        "東カリブ火山島",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "ピトン山の絶景リゾート観光",
+        "バナナ栽培と海運",
+        "ノーベル賞受賞者を2名輩出"
+      ],
+      "reverseHint": "首都: カストリーズ ／ 世界遺産の双子火山ピトン山を誇るカリブ島国",
+      "woodId": 0,
+      "pieceKind": 2,
+      "neighbors": [
+        19,
+        21,
+        23
+      ]
+    },
+    {
+      "iso": "VCT",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 21,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "セントビンセントおよびグレナディーン諸島",
+      "shortName": "セントビンセント",
+      "kana": "せんとびんせんとおよびぐれなでぃーんしょとう",
+      "capital": "キングスタウン",
+      "capitalKana": "きんぐすたうん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "スフリエール火山と30余の島々",
+        "東カリブ諸島",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "クズウコン（アロールート）澱粉の世界産地",
+        "ヨット観光とバナナ栽培",
+        "映画ロケ地となった美しい群島"
+      ],
+      "reverseHint": "首都: キングスタウン ／ 火山島と30余の群島・ヨット観光とバナナ",
+      "woodId": 4,
+      "pieceKind": 2,
+      "neighbors": [
+        20,
+        22,
+        23
+      ]
+    },
+    {
+      "iso": "GRD",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 22,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "グレナダ",
+      "shortName": "グレナダ",
+      "kana": "ぐれなだ",
+      "capital": "セントジョージズ",
+      "capitalKana": "せんとじょーじず",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "小アンティル諸島南端の火山島",
+        "カルデラ湖と黒砂浜",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "「スパイスの島」ナツメグ世界有数の産地",
+        "カカオ・チョコレートと観光業",
+        "海底彫刻公園"
+      ],
+      "reverseHint": "首都: セントジョージズ ／ 「スパイスの島」・ナツメグ産地として有名",
+      "woodId": 0,
+      "pieceKind": 2,
+      "neighbors": [
+        16,
+        21
+      ]
+    },
+    {
+      "iso": "BRB",
+      "boardId": "north_america",
+      "boardNum": 4,
+      "code": 23,
+      "subcourseId": 1,
+      "continentName": "北アメリカ州",
+      "regionName": "カリブ海",
+      "name": "バルバドス",
+      "shortName": "バルバドス",
+      "kana": "ばるばどす",
+      "capital": "ブリッジタウン",
+      "capitalKana": "ぶりっじたうん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "小アンティル諸島最東端のサンゴ島",
+        "平坦な石灰岩地形",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "ラム酒発祥の地・さとうきびの歴史",
+        "国際金融と高級観光・高い識字率",
+        "旧市街ブリッジタウン（世界遺産）"
+      ],
+      "reverseHint": "首都: ブリッジタウン ／ カリブ最東端のサンゴ島・ラム酒と金融観光",
+      "woodId": 2,
+      "pieceKind": 2,
+      "neighbors": [
+        16,
+        20,
+        21
+      ]
+    },
+    {
+      "iso": "COL",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "code": 1,
+      "subcourseId": 0,
+      "continentName": "南アメリカ州",
+      "regionName": "南アメリカ",
+      "name": "コロンビア",
+      "shortName": "コロンビア",
+      "kana": "ころんびあ",
+      "capital": "ボゴタ",
+      "capitalKana": "ぼごた",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アンデス山脈北部（3列）",
+        "太平洋とカリブ海の両岸に面する",
+        "熱帯・高山"
+      ],
+      "featureTags": [
+        "世界有数のコーヒー・切り花産地",
+        "世界最大のエメラルド産地",
+        "原油・石炭資源"
+      ],
+      "reverseHint": "首都: ボゴタ ／ 太平洋とカリブ海に面しコーヒーとエメラルドが有名",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "iso": "VEN",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "code": 2,
+      "subcourseId": 0,
+      "continentName": "南アメリカ州",
+      "regionName": "南アメリカ",
+      "name": "ベネズエラ",
+      "shortName": "ベネズエラ",
+      "kana": "べねずえら",
+      "capital": "カラカス",
+      "capitalKana": "からかす",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ギアナ高地・エンジェルフォール",
+        "オリノコ川・マラカイボ湖",
+        "熱帯・サバナ"
+      ],
+      "featureTags": [
+        "世界最大級の原油確認埋蔵量",
+        "世界最大落差の滝エンジェルフォール",
+        "テーブルマウンテン（テプイ）"
+      ],
+      "reverseHint": "首都: カラカス ／ ギアナ高地エンジェルフォールと世界最大級の原油",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        3,
+        7
+      ]
+    },
+    {
+      "iso": "GUY",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "code": 3,
+      "subcourseId": 0,
+      "continentName": "南アメリカ州",
+      "regionName": "南アメリカ",
+      "name": "ガイアナ",
+      "shortName": "ガイアナ",
+      "kana": "がいあな",
+      "capital": "ジョージタウン",
+      "capitalKana": "じょーじたうん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ギアナ高地と熱帯雨林",
+        "カイエチュールの滝",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "南米唯一の英語公用語国",
+        "海底油田開発による急速な経済成長",
+        "金・ボーキサイト・砂糖・米"
+      ],
+      "reverseHint": "首都: ジョージタウン ／ 南米唯一の英語圏・ギアナ高地と海底油田",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        4,
+        7
+      ]
+    },
+    {
+      "iso": "SUR",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "code": 4,
+      "subcourseId": 0,
+      "continentName": "南アメリカ州",
+      "regionName": "南アメリカ",
+      "name": "スリナム",
+      "shortName": "スリナム",
+      "kana": "すりなむ",
+      "capital": "パラマリボ",
+      "capitalKana": "ぱらまりぼ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "国土の9割以上が熱帯雨林",
+        "ギアナ高地・大西洋岸",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "南米唯一のオランダ語公用語国",
+        "金・ボーキサイト・原油資源",
+        "木造歴史都市パラマリボ（世界遺産）"
+      ],
+      "reverseHint": "首都: パラマリボ ／ 南米唯一のオランダ語圏・国土の9割が熱帯雨林",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        3,
+        7
+      ]
+    },
+    {
+      "iso": "ECU",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "code": 5,
+      "subcourseId": 0,
+      "continentName": "南アメリカ州",
+      "regionName": "南アメリカ",
+      "name": "エクアドル",
+      "shortName": "エクアドル",
+      "kana": "えくあどる",
+      "capital": "キト",
+      "capitalKana": "きと",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "赤道直下（国名の由来）・アンデス山脈",
+        "ガラパゴス諸島",
+        "高山・熱帯"
+      ],
+      "featureTags": [
+        "世界最大のバナナ輸出国・えび養殖",
+        "原油・カカオ・バラ切り花",
+        "ダーウィン進化論のガラパゴス諸島"
+      ],
+      "reverseHint": "首都: キト ／ 赤道が国名由来・バナナ輸出世界一とガラパゴス諸島",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        6
+      ]
+    },
+    {
+      "iso": "PER",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "code": 6,
+      "subcourseId": 0,
+      "continentName": "南アメリカ州",
+      "regionName": "南アメリカ",
+      "name": "ペルー",
+      "shortName": "ペルー",
+      "kana": "ぺるー",
+      "capital": "リマ",
+      "capitalKana": "りま",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アンデス山脈・アマゾン川源流",
+        "チチカカ湖・ペルー海流",
+        "砂漠・高山・熱帯"
+      ],
+      "featureTags": [
+        "インカ帝国マチュピチュ・ナスカの地上絵",
+        "世界有数の銅・銀・亜鉛産地",
+        "アンチョビなど世界有数の漁業とじゃがいも原産地"
+      ],
+      "reverseHint": "首都: リマ ／ アンデス山脈・マチュピチュ遺跡と銅・銀・漁業大国",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        5,
+        7,
+        8,
+        11
+      ]
+    },
+    {
+      "iso": "BRA",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "code": 7,
+      "subcourseId": 0,
+      "continentName": "南アメリカ州",
+      "regionName": "南アメリカ",
+      "name": "ブラジル",
+      "shortName": "ブラジル",
+      "kana": "ぶらじる",
+      "capital": "ブラジリア",
+      "capitalKana": "ぶらじりあ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アマゾン川・熱帯雨林（セルバ）",
+        "ブラジル高原・イグアスの滝",
+        "熱帯・サバナ・温帯"
+      ],
+      "featureTags": [
+        "コーヒー・大豆・さとうきび・牛肉世界一級",
+        "鉄鉱石・バイオエタノール・航空機工業",
+        "南米最大の国土とポルトガル語圏"
+      ],
+      "reverseHint": "首都: ブラジリア ／ アマゾン川・コーヒーや大豆・鉄鉱石の南米大国",
+      "woodId": 3,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        8,
+        9,
+        10,
+        12
+      ]
+    },
+    {
+      "iso": "BOL",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "code": 8,
+      "subcourseId": 0,
+      "continentName": "南アメリカ州",
+      "regionName": "南アメリカ",
+      "name": "ボリビア",
+      "shortName": "ボリビア",
+      "kana": "ぼりびあ",
+      "capital": "スクレ",
+      "capitalKana": "すくれ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "アンデス高原（アルティプラーノ）",
+        "ウユニ塩湖・チチカカ湖",
+        "高山・熱帯"
+      ],
+      "featureTags": [
+        "世界最大級のリチウム埋蔵量（ウユニ塩湖）",
+        "天然ガス・銀・すず・亜鉛鉱業",
+        "行政首都ラパスは世界最高標高圏"
+      ],
+      "reverseHint": "首都: スクレ ／ ウユニ塩湖とリチウム資源・アンデス高地の内陸国",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        6,
+        7,
+        9,
+        11,
+        12
+      ]
+    },
+    {
+      "iso": "PRY",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "code": 9,
+      "subcourseId": 0,
+      "continentName": "南アメリカ州",
+      "regionName": "南アメリカ",
+      "name": "パラグアイ",
+      "shortName": "パラグアイ",
+      "kana": "ぱらぐあい",
+      "capital": "アスンシオン",
+      "capitalKana": "あすんしおん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "パラグアイ川・パラナ川",
+        "グランチャコ平原の内陸国",
+        "亜熱帯・サバナ"
+      ],
+      "featureTags": [
+        "世界最大級イタイプ・ダムの水力電力輸出",
+        "大豆・牛肉・ごまの農業輸出",
+        "スペイン語とグアラニー語の二公用語"
+      ],
+      "reverseHint": "首都: アスンシオン ／ イタイプ・ダムの水力発電と大豆・牛肉の内陸国",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        7,
+        8,
+        12
+      ]
+    },
+    {
+      "iso": "URY",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "code": 10,
+      "subcourseId": 0,
+      "continentName": "南アメリカ州",
+      "regionName": "南アメリカ",
+      "name": "ウルグアイ",
+      "shortName": "ウルグアイ",
+      "kana": "うるぐあい",
+      "capital": "モンテビデオ",
+      "capitalKana": "もんてびでお",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ラプラタ川河口・大西洋岸",
+        "穏やかな草原（パンパ連続）",
+        "温帯気候"
+      ],
+      "featureTags": [
+        "牧畜（牛肉・羊毛）・大豆・パルプ",
+        "風力中心の再生可能エネルギー先進国",
+        "南米有数の安定した民主社会"
+      ],
+      "reverseHint": "首都: モンテビデオ ／ ラプラタ川河口の草原国・牧畜と風力発電",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        7,
+        12
+      ]
+    },
+    {
+      "iso": "CHL",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "code": 11,
+      "subcourseId": 0,
+      "continentName": "南アメリカ州",
+      "regionName": "南アメリカ",
+      "name": "チリ",
+      "shortName": "チリ",
+      "kana": "ちり",
+      "capital": "サンティアゴ",
+      "capitalKana": "さんてぃあご",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "南北約4300kmの細長い国土",
+        "アンデス山脈・アタカマ砂漠・フィヨルド",
+        "砂漠〜地中海性〜西岸海洋性"
+      ],
+      "featureTags": [
+        "銅の産出世界第1位・リチウム大国",
+        "さけ養殖・ワイン・ぶどう（季節逆転輸出）",
+        "イースター島のモアイ像"
+      ],
+      "reverseHint": "首都: サンティアゴ ／ 南北に極めて細長い国・銅産出世界一とさけ・ワイン",
+      "woodId": 1,
+      "pieceKind": 0,
+      "neighbors": [
+        6,
+        8,
+        12
+      ]
+    },
+    {
+      "iso": "ARG",
+      "boardId": "south_america",
+      "boardNum": 5,
+      "code": 12,
+      "subcourseId": 0,
+      "continentName": "南アメリカ州",
+      "regionName": "南アメリカ",
+      "name": "アルゼンチン",
+      "shortName": "アルゼンチン",
+      "kana": "あるぜんちん",
+      "capital": "ブエノスアイレス",
+      "capitalKana": "ぶえのすあいれす",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "パンパ大草原・パタゴニア",
+        "アンデス最高峰アコンカグア・ラプラタ川",
+        "温帯・乾燥"
+      ],
+      "featureTags": [
+        "牛肉・小麦・大豆・とうもろこしの大農業国",
+        "リチウムとシェールガス資源",
+        "タンゴ発祥の地と南米のパリ"
+      ],
+      "reverseHint": "首都: ブエノスアイレス ／ パンパ大草原の小麦・牛肉とパタゴニア",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "iso": "AUS",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 1,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "オーストラリア",
+      "shortName": "オーストラリア",
+      "kana": "おーすとらりあ",
+      "capital": "キャンベラ",
+      "capitalKana": "きゃんべら",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "グレートディバイディング山脈",
+        "グレートバリアリーフ・ウルル",
+        "砂漠・ステップ・温帯"
+      ],
+      "featureTags": [
+        "鉄鉱石・石炭・LNG・リチウムの資源大国",
+        "広大な牧羊・肉牛・小麦農業",
+        "カンガルーやコアラなど固有動物"
+      ],
+      "reverseHint": "首都: キャンベラ ／ 鉄鉱石や石炭の資源大国・グレートバリアリーフ",
+      "woodId": 0,
+      "pieceKind": 0,
+      "neighbors": [
+        2,
+        3,
+        10,
+        11
+      ]
+    },
+    {
+      "iso": "NZL",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 2,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "ニュージーランド",
+      "shortName": "ニュージーランド",
+      "kana": "にゅーじーらんど",
+      "capital": "ウェリントン",
+      "capitalKana": "うぇりんとん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "北島（火山）と南島（南アルプス）",
+        "フィヨルドと氷河湖",
+        "西岸海洋性気候"
+      ],
+      "featureTags": [
+        "酪農（乳製品）・牧羊・キウイフルーツ",
+        "水力・地熱中心の再生可能電力",
+        "先住民マオリの文化"
+      ],
+      "reverseHint": "首都: ウェリントン ／ 南アルプスと火山・酪農とキウイ・マオリ文化",
+      "woodId": 4,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        12,
+        14
+      ]
+    },
+    {
+      "iso": "PNG",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 3,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "パプアニューギニア",
+      "shortName": "パプアニューギニア",
+      "kana": "ぱぷあにゅーぎにあ",
+      "capital": "ポートモレスビー",
+      "capitalKana": "ぽーともれすびー",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ニューギニア島東半部",
+        "中央山脈と熱帯雨林",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "800以上の言語が共存する多様性",
+        "液化天然ガス（LNG）・金・銅資源",
+        "コーヒー・パーム油・熱帯林"
+      ],
+      "reverseHint": "首都: ポートモレスビー ／ ニューギニア島東部・800以上の言語とLNG",
+      "woodId": 2,
+      "pieceKind": 0,
+      "neighbors": [
+        1,
+        4,
+        5,
+        10
+      ]
+    },
+    {
+      "iso": "PLW",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 4,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "パラオ",
+      "shortName": "パラオ",
+      "kana": "ぱらお",
+      "capital": "マルキョク",
+      "capitalKana": "まるきょく",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ミクロネシア西端のサンゴ礁群島",
+        "ロックアイランド群（世界遺産）",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "ダイビング・海洋保護の観光立国",
+        "親日国で日本語由来の語彙も残る",
+        "マグロ漁業とサンゴ礁保全"
+      ],
+      "reverseHint": "首都: マルキョク ／ ロックアイランド群のサンゴ礁・ダイビング観光",
+      "woodId": 1,
+      "pieceKind": 1,
+      "neighbors": [
+        3,
+        5
+      ]
+    },
+    {
+      "iso": "FSM",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 5,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "ミクロネシア連邦",
+      "shortName": "ミクロネシア",
+      "kana": "みくろねしあれんぽう",
+      "capital": "パリキール",
+      "capitalKana": "ぱりきーる",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "カロリン諸島600以上の島々",
+        "広大な排他的経済水域（EEZ）",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "カツオ・マグロ漁業の入漁料",
+        "ナン・マドール石造遺跡（世界遺産）",
+        "4つの州からなる連邦国家"
+      ],
+      "reverseHint": "首都: パリキール ／ 600以上の小島からなる連邦・マグロ漁場と石造遺跡",
+      "woodId": 3,
+      "pieceKind": 1,
+      "neighbors": [
+        3,
+        4,
+        6,
+        7
+      ]
+    },
+    {
+      "iso": "MHL",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 6,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "マーシャル諸島",
+      "shortName": "マーシャル諸島",
+      "kana": "まーしゃるしょとう",
+      "capital": "マジュロ",
+      "capitalKana": "まじゅろ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "29の環礁と5つのサンゴ島",
+        "平均標高約2mの低平な国土",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "海面上昇の危機に直面する環礁国",
+        "便宜置籍船の世界有数の登録国",
+        "カツオ・マグロ漁業とコプラ"
+      ],
+      "reverseHint": "首都: マジュロ ／ 29の環礁からなる国・海面上昇と便宜置籍船",
+      "woodId": 0,
+      "pieceKind": 1,
+      "neighbors": [
+        5,
+        7,
+        8
+      ]
+    },
+    {
+      "iso": "NRU",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 7,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "ナウル",
+      "shortName": "ナウル",
+      "kana": "なうる",
+      "capital": "ヤレン",
+      "capitalKana": "やれん",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "赤道直下の隆起サンゴ礁の単一島",
+        "世界最小の島国・共和国",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "かつてのリン鉱石採掘で知られる",
+        "周囲約19kmの小さな島",
+        "漁業ライセンスと資源転換"
+      ],
+      "reverseHint": "首都: ヤレン ／ 世界最小の島国・かつてのリン鉱石採掘で知られる",
+      "woodId": 4,
+      "pieceKind": 1,
+      "neighbors": [
+        5,
+        6,
+        8,
+        10
+      ]
+    },
+    {
+      "iso": "KIR",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 8,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "キリバス",
+      "shortName": "キリバス",
+      "kana": "きりばす",
+      "capital": "タラワ",
+      "capitalKana": "たらわ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "日付変更線をまたぐ広大な環礁群",
+        "赤道直下の低平な島々",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "世界で最も早く新年を迎える国",
+        "広大なEEZでのマグロ漁業",
+        "海面上昇対策が国家課題"
+      ],
+      "reverseHint": "首都: タラワ ／ 世界で最も早く新年を迎える環礁国・海面上昇課題",
+      "woodId": 2,
+      "pieceKind": 1,
+      "neighbors": [
+        6,
+        7,
+        9
+      ]
+    },
+    {
+      "iso": "TUV",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 9,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "ツバル",
+      "shortName": "ツバル",
+      "kana": "つばる",
+      "capital": "フナフティ",
+      "capitalKana": "ふなふてぃ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "9つの環礁（最高標高約5m）",
+        "ポリネシアの低平な島国",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "地球温暖化による海面上昇の象徴",
+        "国別ドメイン「.tv」のライセンス収入",
+        "漁業と伝統的な共同体社会"
+      ],
+      "reverseHint": "首都: フナフティ ／ 温暖化による海面上昇の象徴・「.tv」ドメイン",
+      "woodId": 0,
+      "pieceKind": 1,
+      "neighbors": [
+        8,
+        12,
+        13
+      ]
+    },
+    {
+      "iso": "SLB",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 10,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "ソロモン諸島",
+      "shortName": "ソロモン諸島",
+      "kana": "そろもんしょとう",
+      "capital": "ホニアラ",
+      "capitalKana": "ほにあら",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ガダルカナル島などメラネシア群島",
+        "熱帯雨林と火山島",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "木材・魚介類（カツオ）・パーム油",
+        "東レンネル（世界自然遺産）",
+        "多様な島嶼文化"
+      ],
+      "reverseHint": "首都: ホニアラ ／ メラネシアの火山群島・木材とカツオ漁業",
+      "woodId": 1,
+      "pieceKind": 1,
+      "neighbors": [
+        1,
+        3,
+        7,
+        11
+      ]
+    },
+    {
+      "iso": "VUT",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 11,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "バヌアツ",
+      "shortName": "バヌアツ",
+      "kana": "ばぬあつ",
+      "capital": "ポートビラ",
+      "capitalKana": "ぽーとびら",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "Y字型に連なる80以上の火山島",
+        "ヤスール活火山",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "バンジージャンプの起源「ナゴール」",
+        "コプラ・牛肉・カバと観光業",
+        "100以上の言語が話される多言語国"
+      ],
+      "reverseHint": "首都: ポートビラ ／ 80以上の火山島・バンジージャンプ起源の儀式",
+      "woodId": 4,
+      "pieceKind": 1,
+      "neighbors": [
+        1,
+        10,
+        12
+      ]
+    },
+    {
+      "iso": "FJI",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 12,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "フィジー",
+      "shortName": "フィジー",
+      "kana": "ふぃじー",
+      "capital": "スバ",
+      "capitalKana": "すば",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ビティレブ島など300以上の島々",
+        "日付変更線付近・サンゴ礁",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "南太平洋の航空・経済・教育の中心",
+        "リゾート観光・砂糖・ミネラルウォーター",
+        "ラグビー（7人制）の世界強豪"
+      ],
+      "reverseHint": "首都: スバ ／ 南太平洋のハブ・リゾート観光とラグビーの強豪",
+      "woodId": 3,
+      "pieceKind": 1,
+      "neighbors": [
+        2,
+        9,
+        11,
+        13,
+        14
+      ]
+    },
+    {
+      "iso": "WSM",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 13,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "サモア",
+      "shortName": "サモア",
+      "kana": "さもあ",
+      "capital": "アピア",
+      "capitalKana": "あぴあ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ポリネシア西部の2大火山島",
+        "熱帯雨林と滝・サンゴ礁",
+        "熱帯雨林気候"
+      ],
+      "featureTags": [
+        "ポリネシア伝統文化「ファア・サモア」",
+        "ココナッツ製品・漁業・観光業",
+        "ラグビーが国民的スポーツ"
+      ],
+      "reverseHint": "首都: アピア ／ ポリネシア西部の火山島・伝統文化とココナッツ",
+      "woodId": 2,
+      "pieceKind": 1,
+      "neighbors": [
+        9,
+        12,
+        14
+      ]
+    },
+    {
+      "iso": "TON",
+      "boardId": "oceania",
+      "boardNum": 6,
+      "code": 14,
+      "subcourseId": 0,
+      "continentName": "オセアニア州",
+      "regionName": "オセアニア",
+      "name": "トンガ",
+      "shortName": "トンガ",
+      "kana": "とんが",
+      "capital": "ヌクアロファ",
+      "capitalKana": "ぬくあろふぁ",
+      "capitalDiffers": true,
+      "terrainTags": [
+        "ポリネシアの約170の島々",
+        "トンガ海溝沿いの火山帯",
+        "熱帯海洋性"
+      ],
+      "featureTags": [
+        "南太平洋唯一の王国（植民地化されず）",
+        "かぼちゃ輸出・漁業・観光業",
+        "ラグビー強豪と友好的な「フレンドリー諸島」"
+      ],
+      "reverseHint": "首都: ヌクアロファ ／ 南太平洋唯一の王国・かぼちゃ輸出とラグビー",
+      "woodId": 1,
+      "pieceKind": 1,
+      "neighbors": [
+        2,
+        12,
+        13
+      ]
+    }
+  ]
+}

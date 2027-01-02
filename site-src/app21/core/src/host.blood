@@ -1,0 +1,447 @@
+namespace app21.host
+
+// 共通ホスト基盤（site-src/_shared/blood3d-host/・FFI 契約 v1）の WebGL2 呼び出しを抽象化するサービス（全17メソッド）
+pub service Gl {
+    fn program(vs: [u8], fs: [u8]) -> u32
+    fn use_prog(prog: u32)
+    fn floats(prog: u32, name: [u8], data: [f32])
+    fn bind(unit: u32, tex: u32)
+    fn mesh(verts: [f32], indices: [u32]) -> u32
+    fn draw(mesh_id: u32, inst_count: u32)
+    fn draw_range(mesh_id: u32, first: u32, count: u32)
+    fn image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32
+    fn table(tex: u32, w: u32, h: u32, data: [f32]) -> u32
+    fn target(w: u32, h: u32, kind: u32, samples: u32) -> u32
+    fn bake_target(w: u32, h: u32, kind: u32) -> u32
+    fn bake_mips(target_id: u32)
+    fn free(kind: u32, id: u32)
+    fn into(target_id: u32, w: u32, h: u32, clear_flags: u32)
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32)
+    fn state(flags: u32)
+    fn full()
+}
+
+// 音響イベント・48kHz ステレオ PCM 転送を抽象化するサービス
+pub service AudioHost {
+    fn pcm(id: u32, samples: [f32])
+    fn sfx(id: u32, gain: f32, pan: f32, pitch: f32)
+    fn layer(id: u32, gain: f32)
+}
+
+// UI・状態通知を抽象化するサービス
+pub service UiHost {
+    fn status(code: u32, v0: i32, v1: i32, v2: i32)
+}
+
+// --- 呼び出し記録付きテスト用モックの状態型・検査サービス ---
+
+@derive(Copy)
+pub struct GlRecord {
+    pub program_calls: u32
+    pub use_calls: u32
+    pub floats_calls: u32
+    pub bind_calls: u32
+    pub mesh_calls: u32
+    pub draw_calls: u32
+    pub draw_range_calls: u32
+    pub image_calls: u32
+    pub table_calls: u32
+    pub target_calls: u32
+    pub bake_target_calls: u32
+    pub bake_mips_calls: u32
+    pub free_calls: u32
+    pub into_calls: u32
+    pub resolve_calls: u32
+    pub state_calls: u32
+    pub full_calls: u32
+    pub last_resolve_flags: u32
+    pub last_mesh_verts: u32
+    pub last_mesh_indices: u32
+    pub next_id: u32
+}
+
+@derive(Copy)
+pub struct AudioRecord {
+    pub pcm_calls: u32
+    pub sfx_calls: u32
+    pub layer_calls: u32
+    pub last_pcm_id: u32
+    pub last_pcm_len: u32
+    pub last_sfx_id: u32
+    pub last_sfx_gain: f32
+    pub last_sfx_pan: f32
+    pub last_sfx_pitch: f32
+    pub last_layer_id: u32
+    pub last_layer_gain: f32
+}
+
+@derive(Copy)
+pub struct UiRecord {
+    pub status_calls: u32
+    pub last_code: u32
+    pub last_v0: i32
+    pub last_v1: i32
+    pub last_v2: i32
+}
+
+pub fn gl_record_empty() -> GlRecord {
+    GlRecord {
+        program_calls: 0,
+        use_calls: 0,
+        floats_calls: 0,
+        bind_calls: 0,
+        mesh_calls: 0,
+        draw_calls: 0,
+        draw_range_calls: 0,
+        image_calls: 0,
+        table_calls: 0,
+        target_calls: 0,
+        bake_target_calls: 0,
+        bake_mips_calls: 0,
+        free_calls: 0,
+        into_calls: 0,
+        resolve_calls: 0,
+        state_calls: 0,
+        full_calls: 0,
+        last_resolve_flags: 0,
+        last_mesh_verts: 0,
+        last_mesh_indices: 0,
+        next_id: 1,
+    }
+}
+
+pub fn audio_record_empty() -> AudioRecord {
+    AudioRecord {
+        pcm_calls: 0,
+        sfx_calls: 0,
+        layer_calls: 0,
+        last_pcm_id: 0,
+        last_pcm_len: 0,
+        last_sfx_id: 0,
+        last_sfx_gain: 0.0,
+        last_sfx_pan: 0.0,
+        last_sfx_pitch: 0.0,
+        last_layer_id: 0,
+        last_layer_gain: 0.0,
+    }
+}
+
+pub fn ui_record_empty() -> UiRecord {
+    UiRecord {
+        status_calls: 0,
+        last_code: 0,
+        last_v0: 0,
+        last_v1: 0,
+        last_v2: 0,
+    }
+}
+
+// 記録付きモックの履歴を参照・リセットするプローブサービス
+pub service GlProbe {
+    fn snapshot() -> GlRecord
+    fn reset()
+}
+
+pub service AudioProbe {
+    fn snapshot() -> AudioRecord
+    fn reset()
+}
+
+pub service UiProbe {
+    fn snapshot() -> UiRecord
+    fn reset()
+}
+
+// --- 呼び出し記録付きテスト用モックレイヤー ---
+
+pub layer Gl.Recorder: Gl, GlProbe {
+    let state: std.sync.Shared<std.sync.Mutex<GlRecord>> =
+        std.sync.Shared.new_mutex<GlRecord>(gl_record_empty())
+
+    fn program(vs: [u8], fs: [u8]) -> u32 {
+        let _ = vs.len() + fs.len()
+        std.sync.Shared.with_mutex<GlRecord, u32>(state, |mut r: GlRecord| -> u32 {
+            r.program_calls += 1
+            let id = r.next_id
+            r.next_id += 1
+            id
+        })
+    }
+    fn use_prog(prog: u32) {
+        let _ = prog
+        std.sync.Shared.with_mutex<GlRecord, ()>(state, |mut r: GlRecord| {
+            r.use_calls += 1
+        })
+    }
+    fn floats(prog: u32, name: [u8], data: [f32]) {
+        let _ = prog
+        let _ = name.len() + data.len()
+        std.sync.Shared.with_mutex<GlRecord, ()>(state, |mut r: GlRecord| {
+            r.floats_calls += 1
+        })
+    }
+    fn bind(unit: u32, tex: u32) {
+        let _ = unit + tex
+        std.sync.Shared.with_mutex<GlRecord, ()>(state, |mut r: GlRecord| {
+            r.bind_calls += 1
+        })
+    }
+    fn mesh(verts: [f32], indices: [u32]) -> u32 {
+        let vl = verts.len().to_u32()
+        let il = indices.len().to_u32()
+        std.sync.Shared.with_mutex<GlRecord, u32>(state, |mut r: GlRecord| -> u32 {
+            r.mesh_calls += 1
+            r.last_mesh_verts = vl
+            r.last_mesh_indices = il
+            let id = r.next_id
+            r.next_id += 1
+            id
+        })
+    }
+    fn draw(mesh_id: u32, inst_count: u32) {
+        let _ = mesh_id + inst_count
+        std.sync.Shared.with_mutex<GlRecord, ()>(state, |mut r: GlRecord| {
+            r.draw_calls += 1
+        })
+    }
+    fn draw_range(mesh_id: u32, first: u32, count: u32) {
+        let _ = mesh_id + first + count
+        std.sync.Shared.with_mutex<GlRecord, ()>(state, |mut r: GlRecord| {
+            r.draw_range_calls += 1
+        })
+    }
+    fn image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32 {
+        let _ = tex + w + h + fmt
+        let _ = pixels.len()
+        std.sync.Shared.with_mutex<GlRecord, u32>(state, |mut r: GlRecord| -> u32 {
+            r.image_calls += 1
+            let id = r.next_id
+            r.next_id += 1
+            id
+        })
+    }
+    fn table(tex: u32, w: u32, h: u32, data: [f32]) -> u32 {
+        let _ = tex + w + h
+        let _ = data.len()
+        std.sync.Shared.with_mutex<GlRecord, u32>(state, |mut r: GlRecord| -> u32 {
+            r.table_calls += 1
+            let id = r.next_id
+            r.next_id += 1
+            id
+        })
+    }
+    fn target(w: u32, h: u32, kind: u32, samples: u32) -> u32 {
+        let _ = w + h + kind + samples
+        std.sync.Shared.with_mutex<GlRecord, u32>(state, |mut r: GlRecord| -> u32 {
+            r.target_calls += 1
+            let id = r.next_id
+            r.next_id += 1
+            id
+        })
+    }
+    fn bake_target(w: u32, h: u32, kind: u32) -> u32 {
+        let _ = w + h + kind
+        std.sync.Shared.with_mutex<GlRecord, u32>(state, |mut r: GlRecord| -> u32 {
+            r.bake_target_calls += 1
+            let id = r.next_id
+            r.next_id += 1
+            id
+        })
+    }
+    fn bake_mips(target_id: u32) {
+        let _ = target_id
+        std.sync.Shared.with_mutex<GlRecord, ()>(state, |mut r: GlRecord| {
+            r.bake_mips_calls += 1
+        })
+    }
+    fn free(kind: u32, id: u32) {
+        let _ = kind + id
+        std.sync.Shared.with_mutex<GlRecord, ()>(state, |mut r: GlRecord| {
+            r.free_calls += 1
+        })
+    }
+    fn into(target_id: u32, w: u32, h: u32, clear_flags: u32) {
+        let _ = target_id + w + h + clear_flags
+        std.sync.Shared.with_mutex<GlRecord, ()>(state, |mut r: GlRecord| {
+            r.into_calls += 1
+        })
+    }
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32) {
+        let _ = src_target + dst_target + w + h
+        std.sync.Shared.with_mutex<GlRecord, ()>(state, |mut r: GlRecord| {
+            r.resolve_calls += 1
+            r.last_resolve_flags = flags
+        })
+    }
+    fn state(flags: u32) {
+        let _ = flags
+        std.sync.Shared.with_mutex<GlRecord, ()>(state, |mut r: GlRecord| {
+            r.state_calls += 1
+        })
+    }
+    fn full() {
+        std.sync.Shared.with_mutex<GlRecord, ()>(state, |mut r: GlRecord| {
+            r.full_calls += 1
+        })
+    }
+    fn snapshot() -> GlRecord {
+        std.sync.Shared.with_mutex<GlRecord, GlRecord>(state, |mut r: GlRecord| -> GlRecord {
+            r
+        })
+    }
+    fn reset() {
+        std.sync.Shared.with_mutex<GlRecord, ()>(state, |mut r: GlRecord| {
+            r = gl_record_empty()
+        })
+    }
+}
+
+pub layer AudioHost.Recorder: AudioHost, AudioProbe {
+    let state: std.sync.Shared<std.sync.Mutex<AudioRecord>> =
+        std.sync.Shared.new_mutex<AudioRecord>(audio_record_empty())
+
+    fn pcm(id: u32, samples: [f32]) {
+        let slen = samples.len().to_u32()
+        std.sync.Shared.with_mutex<AudioRecord, ()>(state, |mut r: AudioRecord| {
+            r.pcm_calls += 1
+            r.last_pcm_id = id
+            r.last_pcm_len = slen
+        })
+    }
+    fn sfx(id: u32, gain: f32, pan: f32, pitch: f32) {
+        std.sync.Shared.with_mutex<AudioRecord, ()>(state, |mut r: AudioRecord| {
+            r.sfx_calls += 1
+            r.last_sfx_id = id
+            r.last_sfx_gain = gain
+            r.last_sfx_pan = pan
+            r.last_sfx_pitch = pitch
+        })
+    }
+    fn layer(id: u32, gain: f32) {
+        std.sync.Shared.with_mutex<AudioRecord, ()>(state, |mut r: AudioRecord| {
+            r.layer_calls += 1
+            r.last_layer_id = id
+            r.last_layer_gain = gain
+        })
+    }
+    fn snapshot() -> AudioRecord {
+        std.sync.Shared.with_mutex<AudioRecord, AudioRecord>(state, |mut r: AudioRecord| -> AudioRecord {
+            r
+        })
+    }
+    fn reset() {
+        std.sync.Shared.with_mutex<AudioRecord, ()>(state, |mut r: AudioRecord| {
+            r = audio_record_empty()
+        })
+    }
+}
+
+pub layer UiHost.Recorder: UiHost, UiProbe {
+    let state: std.sync.Shared<std.sync.Mutex<UiRecord>> =
+        std.sync.Shared.new_mutex<UiRecord>(ui_record_empty())
+
+    fn status(code: u32, v0: i32, v1: i32, v2: i32) {
+        std.sync.Shared.with_mutex<UiRecord, ()>(state, |mut r: UiRecord| {
+            r.status_calls += 1
+            r.last_code = code
+            r.last_v0 = v0
+            r.last_v1 = v1
+            r.last_v2 = v2
+        })
+    }
+    fn snapshot() -> UiRecord {
+        std.sync.Shared.with_mutex<UiRecord, UiRecord>(state, |mut r: UiRecord| -> UiRecord {
+            r
+        })
+    }
+    fn reset() {
+        std.sync.Shared.with_mutex<UiRecord, ()>(state, |mut r: UiRecord| {
+            r = ui_record_empty()
+        })
+    }
+}
+
+// --- 軽量な無状態モックレイヤー（高速スモークテスト向け） ---
+
+pub layer Gl.Mock: Gl {
+    fn program(vs: [u8], fs: [u8]) -> u32 {
+        let _ = vs.len() + fs.len()
+        1
+    }
+    fn use_prog(prog: u32) {
+        let _ = prog
+    }
+    fn floats(prog: u32, name: [u8], data: [f32]) {
+        let _ = prog
+        let _ = name.len() + data.len()
+    }
+    fn bind(unit: u32, tex: u32) {
+        let _ = unit + tex
+    }
+    fn mesh(verts: [f32], indices: [u32]) -> u32 {
+        let _ = verts.len() + indices.len()
+        1
+    }
+    fn draw(mesh_id: u32, inst_count: u32) {
+        let _ = mesh_id + inst_count
+    }
+    fn draw_range(mesh_id: u32, first: u32, count: u32) {
+        let _ = mesh_id + first + count
+    }
+    fn image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32 {
+        let _ = tex + w + h + fmt
+        let _ = pixels.len()
+        1
+    }
+    fn table(tex: u32, w: u32, h: u32, data: [f32]) -> u32 {
+        let _ = tex + w + h
+        let _ = data.len()
+        1
+    }
+    fn target(w: u32, h: u32, kind: u32, samples: u32) -> u32 {
+        let _ = w + h + kind + samples
+        1
+    }
+    fn bake_target(w: u32, h: u32, kind: u32) -> u32 {
+        let _ = w + h + kind
+        1
+    }
+    fn bake_mips(target_id: u32) {
+        let _ = target_id
+    }
+    fn free(kind: u32, id: u32) {
+        let _ = kind + id
+    }
+    fn into(target_id: u32, w: u32, h: u32, clear_flags: u32) {
+        let _ = target_id + w + h + clear_flags
+    }
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32) {
+        let _ = src_target + dst_target + w + h + flags
+    }
+    fn state(flags: u32) {
+        let _ = flags
+    }
+    fn full() {}
+}
+
+pub layer AudioHost.Mock: AudioHost {
+    fn pcm(id: u32, samples: [f32]) {
+        let _ = id
+        let _ = samples.len()
+    }
+    fn sfx(id: u32, gain: f32, pan: f32, pitch: f32) {
+        let _ = id
+        let _ = gain + pan + pitch
+    }
+    fn layer(id: u32, gain: f32) {
+        let _ = id
+        let _ = gain
+    }
+}
+
+pub layer UiHost.Mock: UiHost {
+    fn status(code: u32, v0: i32, v1: i32, v2: i32) {
+        let _ = code
+        let _ = v0 + v1 + v2
+    }
+}

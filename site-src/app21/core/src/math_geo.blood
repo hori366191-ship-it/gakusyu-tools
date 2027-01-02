@@ -1,0 +1,1037 @@
+namespace app21.math_geo
+
+// 共通ホスト webgl-bridge.js の頂点レイアウト（14 floats = 56 bytes/vertex）
+// pos(3) + normal(3) + uv(2) + color_or_grad(3) + (roughness, relief_or_metal, mat_id)(3)
+pub const VERTEX_FLOATS: u64 = 14
+
+// シェーダーと共有するマテリアル ID 規約
+// 負の ID は piece_kind == 1 の浅瀬サンゴ礁ラグーン台座専用（既存の 0/1/2 木材分岐と干渉させない）
+pub const MAT_REEF_SIDE: f32 = -2.0
+pub const MAT_REEF_TOP: f32 = -1.0
+pub const MAT_WOOD_PIECE: f32 = 0.0
+pub const MAT_WOOD_BEVEL: f32 = 1.0
+pub const MAT_WOOD_SIDE: f32 = 2.0
+pub const MAT_CAVITY_FLOOR: f32 = 3.0
+pub const MAT_CAVITY_RIB: f32 = 4.0
+pub const MAT_OCEAN: f32 = 5.0
+pub const MAT_WALNUT_FRAME: f32 = 6.0
+pub const MAT_BRASS: f32 = 7.0
+pub const MAT_SHOAL: f32 = 8.0
+pub const MAT_TRAY_WOOD: f32 = 9.0
+pub const MAT_GUIDE_LAND: f32 = 10.0
+
+// 日本列島ワールド座標範囲（+X=東, -X=西, -Z=北[上], +Z=南[下], +Y=上）
+// 実トポロジー盤面 [-9.9..7.7331] x [-8.35..8.45] と外周余白を安全包含
+pub const WORLD_MIN_X: f32 = -10.5
+pub const WORLD_MAX_X: f32 = 8.6
+pub const WORLD_MIN_Z: f32 = -9.2
+pub const WORLD_MAX_Z: f32 = 9.4
+
+// 固定急俯瞰・アスペクト適応固定倍率カメラ定数（真上から手前 +Z へ 19° 傾斜＝俯角 71°、望遠寄り FOV 26°）
+// 北海道（ΔX = 5.50w, ΔZ = 4.31w）が PC・スマホ縦ともに有効領域内へ余裕をもって収まる実効縦可視幅 eff_span_z = max(7.2, 6.2 / aspect)
+pub const CAM_TILT_DEG: f32 = 19.0
+pub const CAM_FOV_Y_DEG: f32 = 26.0
+pub const CAM_VISIBLE_SPAN_Z: f32 = 7.2
+pub const CAM_MIN_SPAN_X: f32 = 6.2
+pub const CAM_NEAR_Z: f32 = 0.5
+pub const CAM_FAR_Z: f32 = 60.0
+
+// 事前計算済みの厳密な三角定数（19° 傾斜・26° FOV・基準縦表示幅 7.2）
+// tan(13°) = 0.23086819, cos(19°) = 0.94551858, sin(19°) = 0.32556815
+// 既定 1280x900 基準: dist = (7.2 * 0.5) / tan(13°) = 15.593314
+pub const CAM_HALF_TAN: f32 = 0.23086819
+pub const CAM_COS_TILT: f32 = 0.94551858
+pub const CAM_SIN_TILT: f32 = 0.32556815
+pub const CAM_DIST: f32 = 15.593314
+pub const CAM_HEIGHT: f32 = 14.743767
+pub const CAM_Z_OFFSET: f32 = 5.076687
+pub const CAM_FOV_Y_RAD: f32 = 0.4537856
+
+// 2D ベクトル（XZ 盤面座標または画面座標）
+@derive(Copy)
+pub struct Vec2 {
+    pub x: f32
+    pub z: f32
+}
+
+// 3D ベクトル
+@derive(Copy)
+pub struct Vec3 {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+}
+
+// 列優先 4x4 行列（WebGL uniform へそのまま転送可能）
+@derive(Copy)
+pub struct Mat4 {
+    pub m: [f32; 16]
+}
+
+// 頂点マテリアル属性（14-float 頂点の後半 6 floats に対応）
+// 木製ピースでは metal_or_relief に頂点標高 relief_h ∈ [0.0, 1.0] を格納し、
+// シェーダー側でフラット / 地形レリーフ表示を切り替えられるようにする
+@derive(Copy)
+pub struct MaterialStyle {
+    pub r: f32
+    pub g: f32
+    pub b: f32
+    pub roughness: f32
+    pub metal_or_relief: f32
+    pub mat_id: f32
+}
+
+// 固定角・固定倍率カメラ
+@derive(Copy)
+pub struct FixedCamera {
+    pub pan_x: f32
+    pub pan_z: f32
+    pub height: f32
+    pub z_offset: f32
+    pub fov_y_rad: f32
+    pub near_z: f32
+    pub far_z: f32
+}
+
+// 動的メッシュビルダー（14 floats/vertex + u32 インデックス配列）
+pub struct MeshBuilder {
+    pub verts: Vec<f32>
+    pub indices: Vec<u32>
+}
+
+// 面取り押し出しメッシュ生成パラメータ
+pub struct ExtrudeConfig {
+    pub top_y: f32
+    pub bottom_y: f32
+    pub bevel_size: f32
+    pub relief_scale: f32
+    pub uv_scale: f32
+    pub top_style: MaterialStyle
+    pub bevel_style: MaterialStyle
+    pub side_style: MaterialStyle
+}
+
+// 盤面凹みキャビティ＆県境リブ生成パラメータ
+pub struct CavityConfig {
+    pub rim_y: f32
+    pub floor_y: f32
+    pub rib_top_y: f32
+    pub rib_width: f32
+    pub uv_scale: f32
+    pub floor_style: MaterialStyle
+    pub wall_style: MaterialStyle
+    pub rib_style: MaterialStyle
+}
+
+// --- 基本ベクトル演算 ---
+
+pub fn v2(x: f32, z: f32) -> Vec2 {
+    Vec2 { x: x, z: z }
+}
+
+pub fn v3(x: f32, y: f32, z: f32) -> Vec3 {
+    Vec3 { x: x, y: y, z: z }
+}
+
+pub fn v3_zero() -> Vec3 {
+    Vec3 { x: 0.0, y: 0.0, z: 0.0 }
+}
+
+pub fn add(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }
+}
+
+pub fn sub(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }
+}
+
+pub fn scale(v: Vec3, s: f32) -> Vec3 {
+    Vec3 { x: v.x * s, y: v.y * s, z: v.z * s }
+}
+
+pub fn dot(a: Vec3, b: Vec3) -> f32 {
+    a.x * b.x + a.y * b.y + a.z * b.z
+}
+
+pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 {
+        x: a.y * b.z - a.z * b.y,
+        y: a.z * b.x - a.x * b.z,
+        z: a.x * b.y - a.y * b.x,
+    }
+}
+
+pub fn len_sq(v: Vec3) -> f32 {
+    v.x * v.x + v.y * v.y + v.z * v.z
+}
+
+pub fn len(v: Vec3) -> f32 {
+    std.f32.sqrt(len_sq(v))
+}
+
+pub fn norm_safe(v: Vec3, fallback: Vec3) -> Vec3 {
+    let l2 = len_sq(v)
+    if !std.f32.is_finite(l2) || l2 <= 1.0e-12 {
+        let fl2 = len_sq(fallback)
+        if !std.f32.is_finite(fl2) || fl2 <= 1.0e-12 {
+            return v3(0.0, 1.0, 0.0)
+        }
+        return scale(fallback, 1.0 / std.f32.sqrt(fl2))
+    }
+    scale(v, 1.0 / std.f32.sqrt(l2))
+}
+
+pub fn dist_xz(ax: f32, az: f32, bx: f32, bz: f32) -> f32 {
+    let dx = ax - bx
+    let dz = az - bz
+    let d2 = dx * dx + dz * dz
+    if !std.f32.is_finite(d2) || d2 <= 0.0 {
+        return 0.0
+    }
+    std.f32.sqrt(d2)
+}
+
+// --- 4x4 行列演算（列優先） ---
+
+pub fn identity() -> Mat4 {
+    Mat4 {
+        m: [
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ],
+    }
+}
+
+pub fn mul(a: Mat4, b: Mat4) -> Mat4 {
+    let out: [f32; 16] = [0.0; 16]
+    for col in 0..4 {
+        for row in 0..4 {
+            let sum = a.m[0 * 4 + row] * b.m[col * 4 + 0]
+                + a.m[1 * 4 + row] * b.m[col * 4 + 1]
+                + a.m[2 * 4 + row] * b.m[col * 4 + 2]
+                + a.m[3 * 4 + row] * b.m[col * 4 + 3]
+            out[col * 4 + row] = sum
+        }
+    }
+    Mat4 { m: out }
+}
+
+pub fn look_at(eye: Vec3, target: Vec3, up: Vec3) -> Mat4 {
+    let f = norm_safe(sub(target, eye), v3(0.0, 0.0, -1.0))
+    let up_n = norm_safe(up, v3(0.0, 1.0, 0.0))
+    let s_raw = cross(f, up_n)
+    let s = if len_sq(s_raw) <= 1.0e-10 {
+        norm_safe(cross(f, v3(1.0, 0.0, 0.0)), v3(1.0, 0.0, 0.0))
+    } else {
+        norm_safe(s_raw, v3(1.0, 0.0, 0.0))
+    }
+    let u = cross(s, f)
+    Mat4 {
+        m: [
+            s.x, u.x, -f.x, 0.0,
+            s.y, u.y, -f.y, 0.0,
+            s.z, u.z, -f.z, 0.0,
+            -dot(s, eye), -dot(u, eye), dot(f, eye), 1.0,
+        ],
+    }
+}
+
+pub fn perspective(fovy_rad: f32, aspect: f32, near: f32, far: f32) -> Mat4 {
+    let safe_fovy = std.f32.clamp(fovy_rad, 0.05, 3.0)
+    let safe_aspect = if !std.f32.is_finite(aspect) || aspect <= 1.0e-4 { 1.0 } else { aspect }
+    let safe_near = if !std.f32.is_finite(near) || near <= 1.0e-4 { 0.05 } else { near }
+    let safe_far = if !std.f32.is_finite(far) || far <= safe_near + 1.0e-3 {
+        safe_near + 100.0
+    } else {
+        far
+    }
+    let t = std.f32.tan(safe_fovy * 0.5)
+    let f = if std.f32.abs(t) <= 1.0e-6 { 1.0 } else { 1.0 / t }
+    let nf = 1.0 / (safe_near - safe_far)
+    Mat4 {
+        m: [
+            f / safe_aspect, 0.0, 0.0, 0.0,
+            0.0, f, 0.0, 0.0,
+            0.0, 0.0, (safe_far + safe_near) * nf, -1.0,
+            0.0, 0.0, 2.0 * safe_far * safe_near * nf, 0.0,
+        ],
+    }
+}
+
+// 正射影行列（シャドウマップ投影用・ゼロ除算ガード付き）
+pub fn ortho(left: f32, right: f32, bottom: f32, top: f32, near: f32, far: f32) -> Mat4 {
+    let rl = if std.f32.abs(right - left) <= 1.0e-5 { 1.0 } else { right - left }
+    let tb = if std.f32.abs(top - bottom) <= 1.0e-5 { 1.0 } else { top - bottom }
+    let fn_d = if std.f32.abs(far - near) <= 1.0e-5 { 1.0 } else { far - near }
+    Mat4 {
+        m: [
+            2.0 / rl, 0.0, 0.0, 0.0,
+            0.0, 2.0 / tb, 0.0, 0.0,
+            0.0, 0.0, -2.0 / fn_d, 0.0,
+            -(right + left) / rl, -(top + bottom) / tb, -(far + near) / fn_d, 1.0,
+        ],
+    }
+}
+
+// 平行移動＋非一様スケール行列（ピース配置・手元トレイ配置用）
+pub fn translate_scale(tx: f32, ty: f32, tz: f32, sx: f32, sy: f32, sz: f32) -> Mat4 {
+    Mat4 {
+        m: [
+            sx, 0.0, 0.0, 0.0,
+            0.0, sy, 0.0, 0.0,
+            0.0, 0.0, sz, 0.0,
+            tx, ty, tz, 1.0,
+        ],
+    }
+}
+
+pub fn invert_4x4(mat: Mat4) -> Mat4 {
+    let a = mat.m
+    let b00 = a[0] * a[5] - a[1] * a[4]
+    let b01 = a[0] * a[6] - a[2] * a[4]
+    let b02 = a[0] * a[7] - a[3] * a[4]
+    let b03 = a[1] * a[6] - a[2] * a[5]
+    let b04 = a[1] * a[7] - a[3] * a[5]
+    let b05 = a[2] * a[7] - a[3] * a[6]
+    let b06 = a[8] * a[13] - a[9] * a[12]
+    let b07 = a[8] * a[14] - a[10] * a[12]
+    let b08 = a[8] * a[15] - a[11] * a[12]
+    let b09 = a[9] * a[14] - a[10] * a[13]
+    let b10 = a[9] * a[15] - a[11] * a[13]
+    let b11 = a[10] * a[15] - a[11] * a[14]
+
+    let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06
+    if !std.f32.is_finite(det) || std.f32.abs(det) <= 1.0e-12 {
+        return identity()
+    }
+    let inv = 1.0 / det
+    Mat4 {
+        m: [
+            (a[5] * b11 - a[6] * b10 + a[7] * b09) * inv,
+            (a[2] * b10 - a[1] * b11 - a[3] * b09) * inv,
+            (a[13] * b05 - a[14] * b04 + a[15] * b03) * inv,
+            (a[10] * b04 - a[9] * b05 - a[11] * b03) * inv,
+            (a[6] * b08 - a[4] * b11 - a[7] * b07) * inv,
+            (a[0] * b11 - a[2] * b08 + a[3] * b07) * inv,
+            (a[14] * b02 - a[12] * b05 - a[15] * b01) * inv,
+            (a[8] * b05 - a[10] * b02 + a[11] * b01) * inv,
+            (a[4] * b10 - a[5] * b08 + a[7] * b06) * inv,
+            (a[1] * b08 - a[0] * b10 - a[3] * b06) * inv,
+            (a[12] * b04 - a[13] * b02 + a[15] * b00) * inv,
+            (a[9] * b02 - a[8] * b04 - a[11] * b00) * inv,
+            (a[5] * b07 - a[4] * b09 - a[6] * b06) * inv,
+            (a[0] * b09 - a[1] * b07 + a[2] * b06) * inv,
+            (a[13] * b01 - a[12] * b03 - a[14] * b00) * inv,
+            (a[8] * b03 - a[9] * b01 + a[10] * b00) * inv,
+        ],
+    }
+}
+
+// 同次座標変換（w で除算、ゼロ除算ガード付き）
+pub fn project_point(mat: Mat4, p: Vec3) -> Vec3 {
+    let m = mat.m
+    let cx = m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12]
+    let cy = m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13]
+    let cz = m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14]
+    let cw = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15]
+    if !std.f32.is_finite(cw) || std.f32.abs(cw) <= 1.0e-7 {
+        return v3(0.0, 0.0, 0.0)
+    }
+    let inv_w = 1.0 / cw
+    v3(cx * inv_w, cy * inv_w, cz * inv_w)
+}
+
+// --- 固定急俯瞰・アスペクト適応固定倍率カメラ API ---
+
+// アスペクト比に応じた実効縦可視幅 eff_span_z = max(7.2, 6.2 / aspect) を算出する
+pub fn fixed_camera_span_z_for_view(vw: f32, vh: f32) -> f32 {
+    let safe_w = if !std.f32.is_finite(vw) || vw < 1.0 { 1.0 } else { vw }
+    let safe_h = if !std.f32.is_finite(vh) || vh < 1.0 { 1.0 } else { vh }
+    let aspect = safe_w / safe_h
+    std.f32.max(CAM_VISIBLE_SPAN_Z, CAM_MIN_SPAN_X / aspect)
+}
+
+// アスペクト比に応じた固定カメラ距離 dist = (eff_span_z * 0.5) / tan(13°) を算出する
+pub fn fixed_camera_dist_for_view(vw: f32, vh: f32) -> f32 {
+    let eff_span_z = fixed_camera_span_z_for_view(vw, vh)
+    (eff_span_z * 0.5) / CAM_HALF_TAN
+}
+
+pub fn fixed_camera_new(pan_x: f32, pan_z: f32) -> FixedCamera {
+    let sx = if std.f32.is_finite(pan_x) { pan_x } else { 0.0 }
+    let sz = if std.f32.is_finite(pan_z) { pan_z } else { 0.0 }
+    FixedCamera {
+        pan_x: sx,
+        pan_z: sz,
+        height: CAM_HEIGHT,
+        z_offset: CAM_Z_OFFSET,
+        fov_y_rad: CAM_FOV_Y_RAD,
+        near_z: CAM_NEAR_Z,
+        far_z: CAM_FAR_Z,
+    }
+}
+
+pub fn fixed_camera_for_view(pan_x: f32, pan_z: f32, vw: f32, vh: f32) -> FixedCamera {
+    let sx = if std.f32.is_finite(pan_x) { pan_x } else { 0.0 }
+    let sz = if std.f32.is_finite(pan_z) { pan_z } else { 0.0 }
+    let dist = fixed_camera_dist_for_view(vw, vh)
+    FixedCamera {
+        pan_x: sx,
+        pan_z: sz,
+        height: dist * CAM_COS_TILT,
+        z_offset: dist * CAM_SIN_TILT,
+        fov_y_rad: CAM_FOV_Y_RAD,
+        near_z: CAM_NEAR_Z,
+        far_z: CAM_FAR_Z,
+    }
+}
+
+pub fn fixed_camera_update_view(mut cam: FixedCamera, vw: f32, vh: f32) {
+    let dist = fixed_camera_dist_for_view(vw, vh)
+    cam.height = dist * CAM_COS_TILT
+    cam.z_offset = dist * CAM_SIN_TILT
+}
+
+pub fn fixed_camera_target(cam: FixedCamera) -> Vec3 {
+    v3(cam.pan_x, 0.0, cam.pan_z)
+}
+
+pub fn fixed_camera_eye(cam: FixedCamera) -> Vec3 {
+    v3(cam.pan_x, cam.height, cam.pan_z + cam.z_offset)
+}
+
+// 視線方向単位ベクトル（パン座標や画面サイズに依存せず常に一定）
+pub fn fixed_camera_forward(cam: FixedCamera) -> Vec3 {
+    norm_safe(
+        sub(fixed_camera_target(cam), fixed_camera_eye(cam)),
+        v3(0.0, -0.9455186, -0.3255682),
+    )
+}
+
+pub fn fixed_camera_view(cam: FixedCamera) -> Mat4 {
+    look_at(
+        fixed_camera_eye(cam),
+        fixed_camera_target(cam),
+        v3(0.0, 1.0, 0.0),
+    )
+}
+
+pub fn fixed_camera_proj(cam: FixedCamera, vw: f32, vh: f32) -> Mat4 {
+    let safe_w = if !std.f32.is_finite(vw) || vw < 1.0 { 1.0 } else { vw }
+    let safe_h = if !std.f32.is_finite(vh) || vh < 1.0 { 1.0 } else { vh }
+    let aspect = safe_w / safe_h
+    perspective(cam.fov_y_rad, aspect, cam.near_z, cam.far_z)
+}
+
+pub fn fixed_camera_vp(cam: FixedCamera, vw: f32, vh: f32) -> Mat4 {
+    mul(fixed_camera_proj(cam, vw, vh), fixed_camera_view(cam))
+}
+
+// ワールド 3D 点をピクセル座標 (px, py) と NDC Z へ投影する
+// 戻り値: x = px ∈ [0..vw], y = py ∈ [0..vh]（上端=0, 下端=vh）, z = ndc_z
+pub fn world_to_screen(cam: FixedCamera, world_p: Vec3, vw: f32, vh: f32) -> Vec3 {
+    let safe_w = if !std.f32.is_finite(vw) || vw < 1.0 { 1.0 } else { vw }
+    let safe_h = if !std.f32.is_finite(vh) || vh < 1.0 { 1.0 } else { vh }
+    let vp = fixed_camera_vp(cam, safe_w, safe_h)
+    let ndc = project_point(vp, world_p)
+    let px = (ndc.x * 0.5 + 0.5) * safe_w
+    let py = (0.5 - ndc.y * 0.5) * safe_h
+    v3(px, py, ndc.z)
+}
+
+// ピクセル座標 (px, py) から任意高さ平面 y = plane_y への厳密なレイ交点 (x, z) を求める
+pub fn screen_to_plane_xz(
+    cam: FixedCamera,
+    px: f32,
+    py: f32,
+    vw: f32,
+    vh: f32,
+    plane_y: f32,
+) -> Vec2 {
+    let safe_w = if !std.f32.is_finite(vw) || vw < 1.0 { 1.0 } else { vw }
+    let safe_h = if !std.f32.is_finite(vh) || vh < 1.0 { 1.0 } else { vh }
+    let safe_px = if std.f32.is_finite(px) { px } else { safe_w * 0.5 }
+    let safe_py = if std.f32.is_finite(py) { py } else { safe_h * 0.5 }
+    let safe_plane_y = if std.f32.is_finite(plane_y) { plane_y } else { 0.0 }
+
+    let ndc_x = (safe_px / safe_w) * 2.0 - 1.0
+    let ndc_y = 1.0 - (safe_py / safe_h) * 2.0
+
+    let vp = fixed_camera_vp(cam, safe_w, safe_h)
+    let inv_vp = invert_4x4(vp)
+    let p_near = project_point(inv_vp, v3(ndc_x, ndc_y, -1.0))
+    let p_far = project_point(inv_vp, v3(ndc_x, ndc_y, 1.0))
+    let dir = sub(p_far, p_near)
+
+    if !std.f32.is_finite(dir.y) || std.f32.abs(dir.y) <= 1.0e-6 {
+        return v2(cam.pan_x, cam.pan_z)
+    }
+    let t = (safe_plane_y - p_near.y) / dir.y
+    if !std.f32.is_finite(t) {
+        return v2(cam.pan_x, cam.pan_z)
+    }
+    let hx = p_near.x + dir.x * t
+    let hz = p_near.z + dir.z * t
+    if !std.f32.is_finite(hx) || !std.f32.is_finite(hz) {
+        return v2(cam.pan_x, cam.pan_z)
+    }
+    v2(hx, hz)
+}
+
+// 画面中央付近の平面 y = plane_y における 1 ピクセルあたりワールド距離を返す
+pub fn world_units_per_px(cam: FixedCamera, vw: f32, vh: f32, plane_y: f32) -> f32 {
+    let safe_w = if !std.f32.is_finite(vw) || vw < 1.0 { 1.0 } else { vw }
+    let safe_h = if !std.f32.is_finite(vh) || vh < 1.0 { 1.0 } else { vh }
+    let cx = safe_w * 0.5
+    let cy = safe_h * 0.5
+    let p0 = screen_to_plane_xz(cam, cx, cy, safe_w, safe_h, plane_y)
+    let p1 = screen_to_plane_xz(cam, cx + 10.0, cy, safe_w, safe_h, plane_y)
+    let d = dist_xz(p0.x, p0.z, p1.x, p1.z) * 0.1
+    if !std.f32.is_finite(d) || d <= 1.0e-6 {
+        return 0.005
+    }
+    d
+}
+
+// --- 2D ポリゴン幾何判定（XZ 平面） ---
+
+// XZ 平面上の閉ポリゴンの符号付き面積（2 倍値：>0 か <0 で巻き方向を判定）
+pub fn signed_area2_xz(poly_x: [f32], poly_z: [f32]) -> f32 {
+    let n = poly_x.len()
+    if n < 3 || poly_z.len() != n {
+        return 0.0
+    }
+    let acc: f32 = 0.0
+    for i in 0..n {
+        let j = (i + 1) % n
+        acc += poly_x[i] * poly_z[j] - poly_x[j] * poly_z[i]
+    }
+    acc
+}
+
+// XZ 平面上の 2D 閉ポリゴンに対する点内包判定（Ray-casting 法）
+pub fn point_in_polygon_xz(px: f32, pz: f32, poly_x: [f32], poly_z: [f32]) -> bool {
+    let n = poly_x.len()
+    if n < 3 || poly_z.len() != n {
+        return false
+    }
+    if !std.f32.is_finite(px) || !std.f32.is_finite(pz) {
+        return false
+    }
+    let inside = false
+    let j = n - 1
+    for i in 0..n {
+        let xi = poly_x[i]
+        let zi = poly_z[i]
+        let xj = poly_x[j]
+        let zj = poly_z[j]
+        let straddles = (zi > pz) != (zj > pz)
+        if straddles {
+            let denom = zj - zi
+            if std.f32.abs(denom) > 1.0e-9 {
+                let x_int = (xj - xi) * (pz - zi) / denom + xi
+                if px < x_int {
+                    inside = !inside
+                }
+            }
+        }
+        j = i
+    }
+    inside
+}
+
+// --- MaterialStyle / MeshBuilder 基盤 ---
+
+pub fn style_new(
+    r: f32,
+    g: f32,
+    b: f32,
+    roughness: f32,
+    metal_or_relief: f32,
+    mat_id: f32,
+) -> MaterialStyle {
+    MaterialStyle {
+        r: r,
+        g: g,
+        b: b,
+        roughness: roughness,
+        metal_or_relief: metal_or_relief,
+        mat_id: mat_id,
+    }
+}
+
+pub fn mesh_new() -> MeshBuilder {
+    MeshBuilder {
+        verts: Vec.new<f32>(),
+        indices: Vec.new<u32>(),
+    }
+}
+
+pub fn mesh_with_capacity(vert_cap: u64, idx_cap: u64) -> MeshBuilder {
+    MeshBuilder {
+        verts: Vec.with_capacity<f32>(vert_cap * VERTEX_FLOATS),
+        indices: Vec.with_capacity<u32>(idx_cap),
+    }
+}
+
+pub fn mesh_vertex_count(mb: MeshBuilder) -> u32 {
+    (mb.verts.len() / VERTEX_FLOATS).to_u32()
+}
+
+pub fn mesh_triangle_count(mb: MeshBuilder) -> u32 {
+    (mb.indices.len() / 3).to_u32()
+}
+
+pub fn push_vertex(
+    mut mb: MeshBuilder,
+    pos: Vec3,
+    norm: Vec3,
+    u: f32,
+    v: f32,
+    style: MaterialStyle,
+) -> u32 {
+    let idx = (mb.verts.len() / VERTEX_FLOATS).to_u32()
+    let px = if std.f32.is_finite(pos.x) { pos.x } else { 0.0 }
+    let py = if std.f32.is_finite(pos.y) { pos.y } else { 0.0 }
+    let pz = if std.f32.is_finite(pos.z) { pos.z } else { 0.0 }
+    let n = norm_safe(norm, v3(0.0, 1.0, 0.0))
+    let su = if std.f32.is_finite(u) { u } else { 0.0 }
+    let sv = if std.f32.is_finite(v) { v } else { 0.0 }
+    mb.verts.push(px)
+    mb.verts.push(py)
+    mb.verts.push(pz)
+    mb.verts.push(n.x)
+    mb.verts.push(n.y)
+    mb.verts.push(n.z)
+    mb.verts.push(su)
+    mb.verts.push(sv)
+    mb.verts.push(style.r)
+    mb.verts.push(style.g)
+    mb.verts.push(style.b)
+    mb.verts.push(std.f32.clamp(style.roughness, 0.0, 1.0))
+    mb.verts.push(std.f32.clamp(style.metal_or_relief, 0.0, 1.0))
+    mb.verts.push(style.mat_id)
+    idx
+}
+
+pub fn push_tri(mut mb: MeshBuilder, a: u32, b: u32, c: u32) {
+    mb.indices.push(a)
+    mb.indices.push(b)
+    mb.indices.push(c)
+}
+
+pub fn push_quad(mut mb: MeshBuilder, a: u32, b: u32, c: u32, d: u32) {
+    mb.indices.push(a)
+    mb.indices.push(b)
+    mb.indices.push(c)
+    mb.indices.push(a)
+    mb.indices.push(c)
+    mb.indices.push(d)
+}
+
+// --- 面取り押し出し木製ピース＆キャビティメッシュビルダー ---
+
+// 外周リングの符号付き面積から外向き法線の符号を決定する
+priv fn ring_outward_sign(verts_x: [f32], verts_z: [f32], ring_indices: [u32]) -> f32 {
+    let rn = ring_indices.len()
+    let vn = verts_x.len()
+    if rn < 3 || vn == 0 || verts_z.len() != vn {
+        return 1.0
+    }
+    let acc: f32 = 0.0
+    for i in 0..rn {
+        let i0 = ring_indices[i].to_u64()
+        let i1 = ring_indices[(i + 1) % rn].to_u64()
+        if i0 < vn && i1 < vn {
+            acc += verts_x[i0] * verts_z[i1] - verts_x[i1] * verts_z[i0]
+        }
+    }
+    // XZ 平面で (+X 右, +Z 手前) に対し、acc > 0 なら辺 (dx, dz) の右法線 (dz, -dx) が外向きではなく
+    // (-dz, dx) 側になるため、符号付き面積の符号で厳密に外向きを判定する
+    // テスト例: 正方形 (0,0)->(1,0)->(1,1)->(0,1) は acc = +2 > 0。
+    // 辺 (0,0)->(1,0) は dx=1, dz=0、外向きは (0, -1) = (dz, -dx) なので sign = +1.0。
+    // 逆巻き (0,0)->(0,1)->(1,1)->(1,0) は acc = -2 < 0。
+    // 辺 (0,0)->(0,1) は dx=0, dz=1、外向きは (-1, 0) = (-dz, dx) なので sign = -1.0。
+    if acc >= 0.0 { 1.0 } else { -1.0 }
+}
+
+// 1. 任意の 2D 閉ポリゴン＋耳切り三角形＋外周リングから
+//    上面（フラット / 地形レリーフ対応）＋ 45° 面取りベベル帯 ＋ 厚み側面ウォールを一括生成する
+pub fn append_extruded_piece(
+    mut mb: MeshBuilder,
+    verts_x: [f32],
+    verts_z: [f32],
+    verts_relief: [f32],
+    tri_indices: [u32],
+    ring_indices: [u32],
+    cfg: ExtrudeConfig,
+) {
+    let vn = verts_x.len()
+    if vn < 3 || verts_z.len() != vn || verts_relief.len() != vn {
+        return
+    }
+    let uv_s = if std.f32.is_finite(cfg.uv_scale) && cfg.uv_scale > 1.0e-5 {
+        cfg.uv_scale
+    } else {
+        1.0
+    }
+    let relief_s = if std.f32.is_finite(cfg.relief_scale) && cfg.relief_scale > 0.0 {
+        cfg.relief_scale
+    } else {
+        0.0
+    }
+
+    // 上面頂点の法線を事前集計（relief_scale == 0 なら厳密 (0, +1, 0)、> 0 なら面積加重勾配法線）
+    let nx_acc = Vec.filled<f32>(vn, 0.0)
+    let ny_acc = Vec.filled<f32>(vn, 0.0)
+    let nz_acc = Vec.filled<f32>(vn, 0.0)
+    let tri_count = tri_indices.len() / 3
+
+    if relief_s > 1.0e-6 {
+        for ti in 0..tri_count {
+            let ia = tri_indices[ti * 3].to_u64()
+            let ib = tri_indices[ti * 3 + 1].to_u64()
+            let ic = tri_indices[ti * 3 + 2].to_u64()
+            if ia >= vn || ib >= vn || ic >= vn {
+                continue
+            }
+            let ha = std.f32.clamp(verts_relief[ia], 0.0, 1.0) * relief_s
+            let hb = std.f32.clamp(verts_relief[ib], 0.0, 1.0) * relief_s
+            let hc = std.f32.clamp(verts_relief[ic], 0.0, 1.0) * relief_s
+            let pa = v3(verts_x[ia], cfg.top_y + ha, verts_z[ia])
+            let pb = v3(verts_x[ib], cfg.top_y + hb, verts_z[ib])
+            let pc = v3(verts_x[ic], cfg.top_y + hc, verts_z[ic])
+            let e1 = sub(pb, pa)
+            let e2 = sub(pc, pa)
+            let fn_raw = cross(e1, e2)
+            // 上面法線は常に +Y 側を向くよう符号を統一する
+            let fn_up = if fn_raw.y < 0.0 { scale(fn_raw, -1.0) } else { fn_raw }
+            if len_sq(fn_up) > 1.0e-12 {
+                nx_acc[ia] = nx_acc[ia] + fn_up.x
+                ny_acc[ia] = ny_acc[ia] + fn_up.y
+                nz_acc[ia] = nz_acc[ia] + fn_up.z
+                nx_acc[ib] = nx_acc[ib] + fn_up.x
+                ny_acc[ib] = ny_acc[ib] + fn_up.y
+                nz_acc[ib] = nz_acc[ib] + fn_up.z
+                nx_acc[ic] = nx_acc[ic] + fn_up.x
+                ny_acc[ic] = ny_acc[ic] + fn_up.y
+                nz_acc[ic] = nz_acc[ic] + fn_up.z
+            }
+        }
+    }
+
+    // --- 1) 上面メッシュ ---
+    let base_top = mesh_vertex_count(mb)
+    for i in 0..vn {
+        let rh = std.f32.clamp(verts_relief[i], 0.0, 1.0)
+        let py = cfg.top_y + rh * relief_s
+        let nrm = if relief_s > 1.0e-6 {
+            let cand = norm_safe(v3(nx_acc[i], ny_acc[i], nz_acc[i]), v3(0.0, 1.0, 0.0))
+            if cand.y < 0.05 { v3(0.0, 1.0, 0.0) } else { cand }
+        } else {
+            v3(0.0, 1.0, 0.0)
+        }
+        let st = style_new(
+            cfg.top_style.r,
+            cfg.top_style.g,
+            cfg.top_style.b,
+            cfg.top_style.roughness,
+            rh,
+            cfg.top_style.mat_id,
+        )
+        let _ = push_vertex(
+            mut mb,
+            v3(verts_x[i], py, verts_z[i]),
+            nrm,
+            verts_x[i] * uv_s,
+            verts_z[i] * uv_s,
+            st,
+        )
+    }
+
+    for ti in 0..tri_count {
+        let ia = tri_indices[ti * 3].to_u64()
+        let ib = tri_indices[ti * 3 + 1].to_u64()
+        let ic = tri_indices[ti * 3 + 2].to_u64()
+        if ia >= vn || ib >= vn || ic >= vn {
+            continue
+        }
+        let ax = verts_x[ia]
+        let az = verts_z[ia]
+        let bx = verts_x[ib]
+        let bz = verts_z[ib]
+        let cx = verts_x[ic]
+        let cz = verts_z[ic]
+        // 退化三角形ガード
+        let cross_y = (bz - az) * (cx - ax) - (bx - ax) * (cz - az)
+        if !std.f32.is_finite(cross_y) || std.f32.abs(cross_y) <= 1.0e-10 {
+            continue
+        }
+        let va = base_top + ia.to_u32()
+        let vb = base_top + ib.to_u32()
+        let vc = base_top + ic.to_u32()
+        // 右手系で法線が +Y（上向き）になる CCW 順 (e1 x e2).y > 0 に揃える
+        if cross_y > 0.0 {
+            push_tri(mut mb, va, vb, vc)
+        } else {
+            push_tri(mut mb, va, vc, vb)
+        }
+    }
+
+    // --- 2) 外周 45° 面取りベベル帯 ＋ 3) 厚み側面ウォール ---
+    let rn = ring_indices.len()
+    if rn < 3 {
+        return
+    }
+    let out_sign = ring_outward_sign(verts_x, verts_z, ring_indices)
+    let raw_bevel = if std.f32.is_finite(cfg.bevel_size) && cfg.bevel_size > 0.0 {
+        cfg.bevel_size
+    } else {
+        0.015
+    }
+    let max_bevel_h = std.f32.max((cfg.top_y - cfg.bottom_y) * 0.45, 0.002)
+    let bevel_h = std.f32.min(raw_bevel, max_bevel_h)
+
+    let arc_u: f32 = 0.0
+    for i in 0..rn {
+        let i0 = ring_indices[i].to_u64()
+        let i1 = ring_indices[(i + 1) % rn].to_u64()
+        if i0 >= vn || i1 >= vn {
+            continue
+        }
+        let x0 = verts_x[i0]
+        let z0 = verts_z[i0]
+        let x1 = verts_x[i1]
+        let z1 = verts_z[i1]
+        let dx = x1 - x0
+        let dz = z1 - z0
+        let elen2 = dx * dx + dz * dz
+        // ゼロ長辺ガード（NaN・退化法線を完全遮断）
+        if !std.f32.is_finite(elen2) || elen2 <= 1.0e-10 {
+            continue
+        }
+        let elen = std.f32.sqrt(elen2)
+        let inv_e = 1.0 / elen
+        let ox = (dz * inv_e) * out_sign
+        let oz = (-dx * inv_e) * out_sign
+
+        let rh0 = std.f32.clamp(verts_relief[i0], 0.0, 1.0)
+        let rh1 = std.f32.clamp(verts_relief[i1], 0.0, 1.0)
+        let top0 = cfg.top_y + rh0 * relief_s
+        let top1 = cfg.top_y + rh1 * relief_s
+        let mid_y0 = std.f32.max(top0 - bevel_h, cfg.bottom_y)
+        let mid_y1 = std.f32.max(top1 - bevel_h, cfg.bottom_y)
+        let b_out = std.f32.min(bevel_h * 0.35, elen * 0.2)
+
+        // 45° 面取り法線（水平方向と +Y の厳密 45° 合成）
+        let n_bevel = norm_safe(v3(ox, 1.0, oz), v3(0.0, 1.0, 0.0))
+        let n_side = norm_safe(v3(ox, 0.0, oz), v3(1.0, 0.0, 0.0))
+        let u0 = arc_u * uv_s
+        let u1 = (arc_u + elen) * uv_s
+
+        // 2) 面取りクワッド（外向き表面の CCW 順を out_sign に合わせて保証）
+        let b0 = push_vertex(mut mb, v3(x0, top0, z0), n_bevel, u0, 1.0, cfg.bevel_style)
+        let b1 = push_vertex(mut mb, v3(x1, top1, z1), n_bevel, u1, 1.0, cfg.bevel_style)
+        let b2 = push_vertex(
+            mut mb,
+            v3(x1 + ox * b_out, mid_y1, z1 + oz * b_out),
+            n_bevel,
+            u1,
+            0.65,
+            cfg.bevel_style,
+        )
+        let b3 = push_vertex(
+            mut mb,
+            v3(x0 + ox * b_out, mid_y0, z0 + oz * b_out),
+            n_bevel,
+            u0,
+            0.65,
+            cfg.bevel_style,
+        )
+        if out_sign > 0.0 {
+            push_quad(mut mb, b0, b1, b2, b3)
+        } else {
+            push_quad(mut mb, b0, b3, b2, b1)
+        }
+
+        // 3) 垂直側面ウォールクワッド
+        let w0 = push_vertex(
+            mut mb,
+            v3(x0 + ox * b_out, mid_y0, z0 + oz * b_out),
+            n_side,
+            u0,
+            0.65,
+            cfg.side_style,
+        )
+        let w1 = push_vertex(
+            mut mb,
+            v3(x1 + ox * b_out, mid_y1, z1 + oz * b_out),
+            n_side,
+            u1,
+            0.65,
+            cfg.side_style,
+        )
+        let w2 = push_vertex(
+            mut mb,
+            v3(x1 + ox * b_out, cfg.bottom_y, z1 + oz * b_out),
+            n_side,
+            u1,
+            0.0,
+            cfg.side_style,
+        )
+        let w3 = push_vertex(
+            mut mb,
+            v3(x0 + ox * b_out, cfg.bottom_y, z0 + oz * b_out),
+            n_side,
+            u0,
+            0.0,
+            cfg.side_style,
+        )
+        if out_sign > 0.0 {
+            push_quad(mut mb, w0, w1, w2, w3)
+        } else {
+            push_quad(mut mb, w0, w3, w2, w1)
+        }
+
+        arc_u += elen
+    }
+}
+
+// 4. 盤面側の未配置凹みキャビティ（底面＋内壁）＆レーザー彫刻風県境リブ生成補助
+pub fn append_cavity_and_ribs(
+    mut mb: MeshBuilder,
+    verts_x: [f32],
+    verts_z: [f32],
+    tri_indices: [u32],
+    ring_indices: [u32],
+    cfg: CavityConfig,
+) {
+    let vn = verts_x.len()
+    if vn < 3 || verts_z.len() != vn {
+        return
+    }
+    let uv_s = if std.f32.is_finite(cfg.uv_scale) && cfg.uv_scale > 1.0e-5 {
+        cfg.uv_scale
+    } else {
+        1.0
+    }
+
+    // キャビティ底面（上向き法線 +Y）
+    let base_floor = mesh_vertex_count(mb)
+    for i in 0..vn {
+        let _ = push_vertex(
+            mut mb,
+            v3(verts_x[i], cfg.floor_y, verts_z[i]),
+            v3(0.0, 1.0, 0.0),
+            verts_x[i] * uv_s,
+            verts_z[i] * uv_s,
+            cfg.floor_style,
+        )
+    }
+    let tri_count = tri_indices.len() / 3
+    for ti in 0..tri_count {
+        let ia = tri_indices[ti * 3].to_u64()
+        let ib = tri_indices[ti * 3 + 1].to_u64()
+        let ic = tri_indices[ti * 3 + 2].to_u64()
+        if ia >= vn || ib >= vn || ic >= vn {
+            continue
+        }
+        let cross_y = (verts_z[ib] - verts_z[ia]) * (verts_x[ic] - verts_x[ia])
+            - (verts_x[ib] - verts_x[ia]) * (verts_z[ic] - verts_z[ia])
+        if !std.f32.is_finite(cross_y) || std.f32.abs(cross_y) <= 1.0e-10 {
+            continue
+        }
+        let va = base_floor + ia.to_u32()
+        let vb = base_floor + ib.to_u32()
+        let vc = base_floor + ic.to_u32()
+        if cross_y > 0.0 {
+            push_tri(mut mb, va, vb, vc)
+        } else {
+            push_tri(mut mb, va, vc, vb)
+        }
+    }
+
+    // キャビティ内壁（内向き法線）＋細い県境リブ上面ストリップ
+    let rn = ring_indices.len()
+    if rn < 3 {
+        return
+    }
+    let out_sign = ring_outward_sign(verts_x, verts_z, ring_indices)
+    let half_rib = std.f32.clamp(cfg.rib_width * 0.5, 0.002, 0.06)
+
+    for i in 0..rn {
+        let i0 = ring_indices[i].to_u64()
+        let i1 = ring_indices[(i + 1) % rn].to_u64()
+        if i0 >= vn || i1 >= vn {
+            continue
+        }
+        let x0 = verts_x[i0]
+        let z0 = verts_z[i0]
+        let x1 = verts_x[i1]
+        let z1 = verts_z[i1]
+        let dx = x1 - x0
+        let dz = z1 - z0
+        let elen2 = dx * dx + dz * dz
+        if !std.f32.is_finite(elen2) || elen2 <= 1.0e-10 {
+            continue
+        }
+        let elen = std.f32.sqrt(elen2)
+        let inv_e = 1.0 / elen
+        let ox = (dz * inv_e) * out_sign
+        let oz = (-dx * inv_e) * out_sign
+        // 内向き法線
+        let n_in = norm_safe(v3(-ox, 0.0, -oz), v3(0.0, 0.0, 1.0))
+
+        // 内壁クワッド
+        let c0 = push_vertex(mut mb, v3(x0, cfg.rim_y, z0), n_in, 0.0, 1.0, cfg.wall_style)
+        let c1 = push_vertex(mut mb, v3(x1, cfg.rim_y, z1), n_in, elen * uv_s, 1.0, cfg.wall_style)
+        let c2 = push_vertex(mut mb, v3(x1, cfg.floor_y, z1), n_in, elen * uv_s, 0.0, cfg.wall_style)
+        let c3 = push_vertex(mut mb, v3(x0, cfg.floor_y, z0), n_in, 0.0, 0.0, cfg.wall_style)
+        if out_sign > 0.0 {
+            push_quad(mut mb, c0, c3, c2, c1)
+        } else {
+            push_quad(mut mb, c0, c1, c2, c3)
+        }
+
+        // 県境リブ帯（上向き法線 +Y）
+        let r0 = push_vertex(
+            mut mb,
+            v3(x0 - ox * half_rib, cfg.rib_top_y, z0 - oz * half_rib),
+            v3(0.0, 1.0, 0.0),
+            0.0,
+            0.0,
+            cfg.rib_style,
+        )
+        let r1 = push_vertex(
+            mut mb,
+            v3(x1 - ox * half_rib, cfg.rib_top_y, z1 - oz * half_rib),
+            v3(0.0, 1.0, 0.0),
+            elen * uv_s,
+            0.0,
+            cfg.rib_style,
+        )
+        let r2 = push_vertex(
+            mut mb,
+            v3(x1 + ox * half_rib, cfg.rib_top_y, z1 + oz * half_rib),
+            v3(0.0, 1.0, 0.0),
+            elen * uv_s,
+            1.0,
+            cfg.rib_style,
+        )
+        let r3 = push_vertex(
+            mut mb,
+            v3(x0 + ox * half_rib, cfg.rib_top_y, z0 + oz * half_rib),
+            v3(0.0, 1.0, 0.0),
+            0.0,
+            1.0,
+            cfg.rib_style,
+        )
+        if out_sign > 0.0 {
+            push_quad(mut mb, r0, r1, r2, r3)
+        } else {
+            push_quad(mut mb, r0, r3, r2, r1)
+        }
+    }
+}

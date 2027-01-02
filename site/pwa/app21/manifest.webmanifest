@@ -1,0 +1,25 @@
+{
+  "id": "../../app21/",
+  "name": "木製立体 日本・世界地図パズル＆図鑑カルテ",
+  "short_name": "地図パズル",
+  "start_url": "../../app21/",
+  "scope": "../../app21/",
+  "display": "standalone",
+  "lang": "ja",
+  "theme_color": "#17324a",
+  "background_color": "#13293d",
+  "icons": [
+    {
+      "src": "../icons/app21-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/app21-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

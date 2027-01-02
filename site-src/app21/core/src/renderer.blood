@@ -1,0 +1,1088 @@
+namespace app21.renderer
+
+// 段階ベイクの総ステップ数
+// 0:シェーダー / 1:環境LUT＆木目・地形GPUベイク+補助Tex / 2:海岸線JFA 2D SDF GPUベイク / 3:盤面＆手元トレイMesh / 4:全47県Mesh+FBO
+pub const BAKE_STEPS: u32 = 5
+
+// 海岸線 2D ユークリッド SDF GPU ベイク定数（正方形領域 X:[-11.5, +9.5], Z:[-10.5, +10.5], 1024x1024 RGBA8）
+pub const COAST_SDF_RES: u32 = 1024
+pub const COAST_SDF_MIN_X: f32 = -11.5
+pub const COAST_SDF_MIN_Z: f32 = -10.5
+pub const COAST_SDF_SPAN: f32 = 21.0
+
+// 盤面スタイル定数（2 種統一：デフォルト = 無垢寄木）
+pub const STYLE_MARQUETRY_CHART: u32 = 0
+pub const STYLE_RELIEF_TERRAIN: u32 = 1
+
+// bench_mask ビット定義（アブレーション計測用）
+pub const BENCH_NO_SHADOW: u32 = 1
+pub const BENCH_NO_POST: u32 = 2
+pub const BENCH_NO_TRAY: u32 = 4
+pub const BENCH_NO_RELIEF: u32 = 8
+
+// 固定斜めキーライト方向（左上〜北西からの温かな自然窓光）
+pub const LIGHT_DIR_X: f32 = -0.48
+pub const LIGHT_DIR_Y: f32 = 0.80
+pub const LIGHT_DIR_Z: f32 = -0.36
+
+// レンダラー完全 Copy 状態（Gl サービスのみに依存・フレーム内ゼロアロケーション）
+@derive(Copy)
+pub struct RendererState {
+    pub ren_w: u32
+    pub ren_h: u32
+    pub out_w: u32
+    pub out_h: u32
+    pub mobile_mode: bool
+    pub quality_tier: u32
+    pub board_style: u32
+    pub bench_mask: u32
+    pub bench_msaa: i32
+
+    // 用途別分割シェーダープログラムハンドル
+    pub prog_env_lut: u32
+    pub prog_wood_tex: u32
+    pub prog_relief_tex: u32
+    pub prog_coast_mask: u32
+    pub prog_sdf_seed: u32
+    pub prog_sdf_jfa: u32
+    pub prog_sdf_final: u32
+    pub prog_shadow: u32
+    pub prog_board: u32
+    pub prog_piece: u32
+    pub prog_bloom_down: u32
+    pub prog_composite: u32
+
+    // 事前ベイク済みテクスチャ／ベイク FBO ハンドル
+    pub t_env_lut: u32
+    pub t_wood: u32
+    pub t_relief: u32
+    pub t_coast_sdf: u32
+    pub tex_micro: u32
+    pub tex_heightmap: u32
+
+    // 品質ティア連動レンダーターゲット FBO 群
+    pub fbo_shadow: u32
+    pub fbo_msaa: u32
+    pub fbo_resolved: u32
+    pub fbo_bloom: u32
+    pub shadow_res_alloc: u32
+
+    // 静的メッシュハンドル＋最大 64 ピースレンジ＋現在アクティブボードメタ情報
+    pub m_board: u32
+    pub m_tray: u32
+    pub m_pieces: u32
+    pub piece_ranges: app21.scene_meshes.PiecesMeshRanges
+    pub active_board_num: u32
+    pub active_num_pieces: u32
+    pub board_meta: app21.map_types.BoardMeta
+
+    // ベイク状態・静止時シャドウ再利用キャッシュ・診断カウンタ
+    pub baked_mask: u32
+    pub shadow_drawn: bool
+    pub shadow_dirty: bool
+    pub shadow_center_x: f32
+    pub shadow_center_z: f32
+    pub shadow_last_style: u32
+    pub shadow_last_placed_lo: u32
+    pub shadow_last_placed_hi: u32
+    pub shadow_last_focus: u32
+    pub shadow_draws: u32
+    pub light_vp: app21.math_geo.Mat4
+    pub frame_count: u32
+    pub last_resolve_flags: u32
+    pub last_shadow_mesh_draws: u32
+    pub last_shadow_piece_draws: u32
+}
+
+pub fn renderer_new() -> RendererState {
+    RendererState {
+        ren_w: 1280,
+        ren_h: 900,
+        out_w: 1280,
+        out_h: 900,
+        mobile_mode: false,
+        quality_tier: 2,
+        board_style: STYLE_MARQUETRY_CHART,
+        bench_mask: 0,
+        bench_msaa: -1,
+        prog_env_lut: 0,
+        prog_wood_tex: 0,
+        prog_relief_tex: 0,
+        prog_coast_mask: 0,
+        prog_sdf_seed: 0,
+        prog_sdf_jfa: 0,
+        prog_sdf_final: 0,
+        prog_shadow: 0,
+        prog_board: 0,
+        prog_piece: 0,
+        prog_bloom_down: 0,
+        prog_composite: 0,
+        t_env_lut: 0,
+        t_wood: 0,
+        t_relief: 0,
+        t_coast_sdf: 0,
+        tex_micro: 0,
+        tex_heightmap: 0,
+        fbo_shadow: 0,
+        fbo_msaa: 0,
+        fbo_resolved: 0,
+        fbo_bloom: 0,
+        shadow_res_alloc: 0,
+        m_board: 0,
+        m_tray: 0,
+        m_pieces: 0,
+        piece_ranges: app21.scene_meshes.PiecesMeshRanges {
+            first: [0; 64],
+            count: [0; 64],
+        },
+        active_board_num: 0,
+        active_num_pieces: app21.map_types.NUM_PREFS,
+        board_meta: app21.map_types.japan_board_meta(),
+        baked_mask: 0,
+        shadow_drawn: false,
+        shadow_dirty: true,
+        shadow_center_x: 0.0,
+        shadow_center_z: 0.0,
+        shadow_last_style: 99,
+        shadow_last_placed_lo: 0,
+        shadow_last_placed_hi: 0,
+        shadow_last_focus: 0,
+        shadow_draws: 0,
+        light_vp: app21.math_geo.identity(),
+        frame_count: 0,
+        last_resolve_flags: 0,
+        last_shadow_mesh_draws: 0,
+        last_shadow_piece_draws: 0,
+    }
+}
+
+// WebGL2 コンテキストロスト復帰用の全ハンドルリセット（解像度・品質・スタイル設定は保持）
+pub fn renderer_reset(mut r: RendererState) {
+    r.prog_env_lut = 0
+    r.prog_wood_tex = 0
+    r.prog_relief_tex = 0
+    r.prog_coast_mask = 0
+    r.prog_sdf_seed = 0
+    r.prog_sdf_jfa = 0
+    r.prog_sdf_final = 0
+    r.prog_shadow = 0
+    r.prog_board = 0
+    r.prog_piece = 0
+    r.prog_bloom_down = 0
+    r.prog_composite = 0
+    r.t_env_lut = 0
+    r.t_wood = 0
+    r.t_relief = 0
+    r.t_coast_sdf = 0
+    r.tex_micro = 0
+    r.tex_heightmap = 0
+    r.fbo_shadow = 0
+    r.fbo_msaa = 0
+    r.fbo_resolved = 0
+    r.fbo_bloom = 0
+    r.shadow_res_alloc = 0
+    r.m_board = 0
+    r.m_tray = 0
+    r.m_pieces = 0
+    r.baked_mask = 0
+    r.shadow_drawn = false
+    r.shadow_dirty = true
+    r.shadow_draws = 0
+}
+
+pub fn msaa_enabled(r: RendererState) -> bool {
+    r.quality_tier >= 1 && r.bench_msaa != 0
+}
+
+pub fn shadow_res_for(r: RendererState) -> u32 {
+    if r.quality_tier == 0 {
+        return 512
+    }
+    if r.mobile_mode || r.quality_tier == 1 {
+        return 1024
+    }
+    2048
+}
+
+priv fn msaa_samples_for(r: RendererState) -> u32 {
+    if r.bench_msaa == 0 || r.quality_tier == 0 {
+        return 1
+    }
+    if r.bench_msaa >= 2 {
+        return r.bench_msaa.to_u32()
+    }
+    if r.mobile_mode { 2 } else { 4 }
+}
+
+priv fn clamp_tier(t: u32) -> u32 {
+    if t > 2 { 2 } else { t }
+}
+
+priv fn free_view_targets(mut r: RendererState) needs { app21.host.Gl } {
+    if r.fbo_msaa != 0 {
+        app21.host.Gl.free(0, r.fbo_msaa)
+        r.fbo_msaa = 0
+    }
+    if r.fbo_resolved != 0 {
+        app21.host.Gl.free(0, r.fbo_resolved)
+        r.fbo_resolved = 0
+    }
+    if r.fbo_bloom != 0 {
+        app21.host.Gl.free(0, r.fbo_bloom)
+        r.fbo_bloom = 0
+    }
+}
+
+priv fn ensure_shadow_target(mut r: RendererState) needs { app21.host.Gl } {
+    let want = shadow_res_for(r)
+    if r.fbo_shadow != 0 && r.shadow_res_alloc == want {
+        return
+    }
+    if r.fbo_shadow != 0 {
+        app21.host.Gl.free(0, r.fbo_shadow)
+        r.fbo_shadow = 0
+    }
+    r.fbo_shadow = app21.host.Gl.target(want, want, 0, 0)
+    r.shadow_res_alloc = want
+    r.shadow_dirty = true
+    r.shadow_drawn = false
+}
+
+pub fn rebuild_view_targets(mut r: RendererState) needs { app21.host.Gl } {
+    if (r.baked_mask & 16) == 0 {
+        return
+    }
+    free_view_targets(mut r)
+    let rw = if r.ren_w < 1 { 1 } else { r.ren_w }
+    let rh = if r.ren_h < 1 { 1 } else { r.ren_h }
+
+    // 解決先カラー＋深度 FBO (kind=2)
+    r.fbo_resolved = app21.host.Gl.target(rw, rh, 2, 0)
+
+    // Tier 1/2 かつ MSAA 有効時は MSAA FBO (kind=1) を確保、Tier 0 は直接 fbo_resolved へ描画し Resolve ゼロ
+    if msaa_enabled(r) {
+        let samples = msaa_samples_for(r)
+        r.fbo_msaa = app21.host.Gl.target(rw, rh, 1, samples)
+    }
+
+    // Tier 2 のみ 1/4 解像度ハイライトブルーム FBO (kind=3) を確保
+    if r.quality_tier >= 2 {
+        let bw = if rw / 4 < 1 { 1 } else { rw / 4 }
+        let bh = if rh / 4 < 1 { 1 } else { rh / 4 }
+        r.fbo_bloom = app21.host.Gl.target(bw, bh, 3, 0)
+    }
+
+    ensure_shadow_target(mut r)
+}
+
+pub fn apply_view_config(
+    mut r: RendererState,
+    rw: u32,
+    rh: u32,
+    ow: u32,
+    oh: u32,
+    tier: u32,
+) needs { app21.host.Gl } {
+    let nrw = if rw < 1 { 1 } else { rw }
+    let nrh = if rh < 1 { 1 } else { rh }
+    let now = if ow < 1 { nrw } else { ow }
+    let noh = if oh < 1 { nrh } else { oh }
+    let nt = clamp_tier(tier)
+    let changed = (nrw != r.ren_w) || (nrh != r.ren_h) || (nt != r.quality_tier)
+    r.ren_w = nrw
+    r.ren_h = nrh
+    r.out_w = now
+    r.out_h = noh
+    r.quality_tier = nt
+    if changed {
+        rebuild_view_targets(mut r)
+    }
+}
+
+pub fn set_quality_mobile(mut r: RendererState, mobile: u32) needs { app21.host.Gl } {
+    let next = mobile != 0
+    if next != r.mobile_mode {
+        r.mobile_mode = next
+        rebuild_view_targets(mut r)
+    }
+}
+
+pub fn set_quality_tier(mut r: RendererState, tier: u32) needs { app21.host.Gl } {
+    let nt = clamp_tier(tier)
+    if nt != r.quality_tier {
+        r.quality_tier = nt
+        rebuild_view_targets(mut r)
+    }
+}
+
+pub fn set_board_style(mut r: RendererState, style_id: u32) {
+    let ns = if style_id >= 1 { STYLE_RELIEF_TERRAIN } else { STYLE_MARQUETRY_CHART }
+    if ns != r.board_style {
+        r.board_style = ns
+        r.shadow_dirty = true
+    }
+}
+
+pub fn set_bench_msaa(mut r: RendererState, samples: i32) needs { app21.host.Gl } {
+    if samples != r.bench_msaa {
+        r.bench_msaa = samples
+        rebuild_view_targets(mut r)
+    }
+}
+
+pub fn is_bake_ready(r: RendererState) -> bool {
+    (r.baked_mask & 31) == 31
+}
+
+// 地形レリーフテクスチャ (1024x1024 RGBA8 CLAMP + ミップ) のベイク／再ベイク
+priv fn bake_relief_texture(mut r: RendererState, board_box: u64) needs { app21.host.Gl } {
+    if r.t_relief == 0 {
+        r.t_relief = app21.host.Gl.bake_target(1024, 1024, 1)
+    }
+    let use_hm = board_box != 0 && r.board_meta.has_heightmap
+    if use_hm {
+        let hm_rgba = app21.board_store.build_heightmap_rgba(board_box)
+        if hm_rgba.len() == 262144 {
+            r.tex_heightmap = app21.host.Gl.image(r.tex_heightmap, 256, 256, 1, hm_rgba)
+        }
+    }
+    let hm_active = use_hm && r.tex_heightmap != 0
+    let span_x = std.f32.max(r.board_meta.board_max_x - r.board_meta.board_min_x, 1.0)
+    let span_z = std.f32.max(r.board_meta.board_max_z - r.board_meta.board_min_z, 1.0)
+
+    app21.host.Gl.bind(0, if hm_active { r.tex_heightmap } else { 0 })
+    app21.host.Gl.into(r.t_relief, 1024, 1024, 1)
+    app21.host.Gl.state(0)
+    app21.host.Gl.use_prog(r.prog_relief_tex)
+    set_f1(r.prog_relief_tex, "uUseHeightmap", if hm_active { 1.0 } else { 0.0 })
+    set_f1(r.prog_relief_tex, "uTexHeightmap", 0.0)
+    set_f4(r.prog_relief_tex, "uBoardRect", r.board_meta.board_min_x, r.board_meta.board_min_z, span_x, span_z)
+    app21.host.Gl.full()
+    app21.host.Gl.bind(0, 0)
+    app21.host.Gl.bake_mips(r.t_relief)
+}
+
+// 海岸線 2D ユークリッド SDF GPU ベイク（Jump Flooding Algorithm + JFA+1, 1024x1024 RGBA8）
+priv fn bake_coast_sdf(mut r: RendererState, board_box: u64) needs { app21.host.Gl } {
+    let res = COAST_SDF_RES
+    let res_f = res.to_f32()
+    let sdf_min_x = r.board_meta.sdf_min_x
+    let sdf_min_z = r.board_meta.sdf_min_z
+    let sdf_span = std.f32.max(r.board_meta.sdf_span, 1.0)
+    let land_mb = app21.scene_meshes.build_land_mask_mesh_for_board(board_box)
+    let m_land = app21.host.Gl.mesh(land_mb.verts, land_mb.indices)
+    let fbo_a = app21.host.Gl.bake_target(res, res, 1)
+    let fbo_b = app21.host.Gl.bake_target(res, res, 1)
+    if r.t_coast_sdf == 0 {
+        r.t_coast_sdf = app21.host.Gl.bake_target(res, res, 1)
+    }
+
+    // Step A1: 陸地マスクを fbo_b へ正射影ラスタライズ
+    app21.host.Gl.bind(0, 0)
+    app21.host.Gl.into(fbo_b, res, res, 1)
+    app21.host.Gl.state(0)
+    app21.host.Gl.use_prog(r.prog_coast_mask)
+    set_f4(r.prog_coast_mask, "uSdfBounds", sdf_min_x, sdf_min_z, sdf_span, sdf_span)
+    app21.host.Gl.draw(m_land, 1)
+
+    // Step A2: 陸地境界ピクセルを初期シードとして fbo_a へ書き出し
+    app21.host.Gl.bind(0, 10000 + fbo_b)
+    app21.host.Gl.into(fbo_a, res, res, 0)
+    app21.host.Gl.state(0)
+    app21.host.Gl.use_prog(r.prog_sdf_seed)
+    set_f1(r.prog_sdf_seed, "uTexMask", 0.0)
+    set_f1(r.prog_sdf_seed, "uRes", res_f)
+    app21.host.Gl.full()
+
+    // Step B: JFA ピンポン 12 パス（512..1 + JFA+1 の 2, 1）
+    let jfa_steps: [u32; 12] = [512, 256, 128, 64, 32, 16, 8, 4, 2, 1, 2, 1]
+    app21.host.Gl.use_prog(r.prog_sdf_jfa)
+    set_f1(r.prog_sdf_jfa, "uTexJfa", 0.0)
+    set_f1(r.prog_sdf_jfa, "uRes", res_f)
+    for pi in 0..12 {
+        let src = if (pi & 1) == 0 { fbo_a } else { fbo_b }
+        let dst = if (pi & 1) == 0 { fbo_b } else { fbo_a }
+        app21.host.Gl.bind(0, 10000 + src)
+        app21.host.Gl.into(dst, res, res, 0)
+        app21.host.Gl.state(0)
+        set_f1(r.prog_sdf_jfa, "uStep", jfa_steps[pi].to_f32())
+        app21.host.Gl.full()
+    }
+
+    // Step C: 5x5 ガウシアン平滑化 SDF＋外向き 2D 勾配を最終テクスチャ r.t_coast_sdf へベイク
+    app21.host.Gl.bind(0, 10000 + fbo_a)
+    app21.host.Gl.into(r.t_coast_sdf, res, res, 0)
+    app21.host.Gl.state(0)
+    app21.host.Gl.use_prog(r.prog_sdf_final)
+    set_f1(r.prog_sdf_final, "uTexJfa", 0.0)
+    set_f1(r.prog_sdf_final, "uRes", res_f)
+    set_f1(r.prog_sdf_final, "uWorldSpan", sdf_span)
+    app21.host.Gl.full()
+
+    // ミップ生成＆ピンポン用一時 FBO 2 枚・一時陸地メッシュを即座に解放
+    app21.host.Gl.bind(0, 0)
+    app21.host.Gl.bake_mips(r.t_coast_sdf)
+    app21.host.Gl.free(0, fbo_a)
+    app21.host.Gl.free(0, fbo_b)
+    app21.host.Gl.free(2, m_land)
+}
+
+// 段階 GPU 事前ベイク（0..BAKE_STEPS-1・現在アクティブボード対応）
+pub fn bake_step_for_board(mut r: RendererState, step: u32, board_box: u64) -> u32 needs { app21.host.Gl } {
+    if step == 0 {
+        if (r.baked_mask & 1) != 0 {
+            return 1
+        }
+        r.prog_env_lut = app21.host.Gl.program(app21.shaders.VS_POST, app21.shaders.FS_ENV_LUT)
+        r.prog_wood_tex = app21.host.Gl.program(app21.shaders.VS_POST, app21.shaders.FS_WOOD_TEX)
+        r.prog_relief_tex = app21.host.Gl.program(app21.shaders.VS_POST, app21.shaders.FS_RELIEF_TEX)
+        r.prog_coast_mask = app21.host.Gl.program(app21.shaders.VS_COAST_MASK, app21.shaders.FS_COAST_MASK)
+        r.prog_sdf_seed = app21.host.Gl.program(app21.shaders.VS_POST, app21.shaders.FS_SDF_SEED)
+        r.prog_sdf_jfa = app21.host.Gl.program(app21.shaders.VS_POST, app21.shaders.FS_SDF_JFA)
+        r.prog_sdf_final = app21.host.Gl.program(app21.shaders.VS_POST, app21.shaders.FS_SDF_FINAL)
+        r.prog_shadow = app21.host.Gl.program(app21.shaders.VS_SHADOW, app21.shaders.FS_SHADOW)
+        r.prog_board = app21.host.Gl.program(app21.shaders.VS_BOARD, app21.shaders.FS_BOARD)
+        r.prog_piece = app21.host.Gl.program(app21.shaders.VS_PIECE, app21.shaders.FS_PIECE)
+        r.prog_bloom_down = app21.host.Gl.program(app21.shaders.VS_POST, app21.shaders.FS_BLOOM_DOWN)
+        r.prog_composite = app21.host.Gl.program(app21.shaders.VS_POST, app21.shaders.FS_COMPOSITE)
+        r.baked_mask = r.baked_mask | 1
+        return 1
+    }
+
+    if step == 1 {
+        if (r.baked_mask & 2) != 0 {
+            return 1
+        }
+        // 1) スタジオ環境光 LUT GPU ベイク (128x256, kind=0)
+        r.t_env_lut = app21.host.Gl.bake_target(128, 256, 0)
+        app21.host.Gl.into(r.t_env_lut, 128, 256, 1)
+        app21.host.Gl.state(0)
+        app21.host.Gl.use_prog(r.prog_env_lut)
+        app21.host.Gl.full()
+
+        // 2) シームレス手続き木目マスター GPU ベイク (512x512 RGBA8 REPEAT, kind=2) + ミップ生成
+        r.t_wood = app21.host.Gl.bake_target(512, 512, 2)
+        app21.host.Gl.into(r.t_wood, 512, 512, 1)
+        app21.host.Gl.state(0)
+        app21.host.Gl.use_prog(r.prog_wood_tex)
+        app21.host.Gl.full()
+        app21.host.Gl.bake_mips(r.t_wood)
+
+        // 2b) 連続木彫地形レリーフ ハイト＆法線マップ GPU ベイク (1024x1024 RGBA8 CLAMP, kind=1) + ミップ生成
+        bake_relief_texture(mut r, board_box)
+
+        // 3) 軽量 CPU マイクロディテール (64x64 RGBA8)
+        r.tex_micro = app21.textures.upload_micro_detail_tex()
+
+        r.baked_mask = r.baked_mask | 2
+        return 1
+    }
+
+    if step == 2 {
+        if (r.baked_mask & 4) != 0 {
+            return 1
+        }
+        bake_coast_sdf(mut r, board_box)
+        r.baked_mask = r.baked_mask | 4
+        return 1
+    }
+
+    if step == 3 {
+        if (r.baked_mask & 8) != 0 {
+            return 1
+        }
+        let board_mb = app21.scene_meshes.build_board_mesh_for_board(board_box)
+        r.m_board = app21.host.Gl.mesh(board_mb.verts, board_mb.indices)
+        let tray_mb = app21.scene_meshes.build_tray_mesh()
+        r.m_tray = app21.host.Gl.mesh(tray_mb.verts, tray_mb.indices)
+        r.baked_mask = r.baked_mask | 8
+        return 1
+    }
+
+    if step == 4 {
+        if (r.baked_mask & 16) != 0 {
+            return 1
+        }
+        let pieces_data = app21.scene_meshes.build_all_pieces_mesh_for_board(board_box)
+        r.m_pieces = app21.host.Gl.mesh(pieces_data.mesh.verts, pieces_data.mesh.indices)
+        r.piece_ranges = pieces_data.ranges
+        r.baked_mask = r.baked_mask | 16
+        rebuild_view_targets(mut r)
+        return 1
+    }
+
+    1
+}
+
+// 後方互換ベイクエントリ（日本内蔵ボード）
+pub fn bake_step(mut r: RendererState, step: u32) -> u32 needs { app21.host.Gl } {
+    bake_step_for_board(mut r, step, 0)
+}
+
+// 動的ボード切替・日本復帰時の GPU メッシュ・JFA 海岸線 SDF・地形レリーフ再構築
+pub fn rebuild_board_gpu_resources(
+    mut r: RendererState,
+    meta: app21.map_types.BoardMeta,
+    board_box: u64,
+) needs { app21.host.Gl } {
+    r.board_meta = meta
+    r.active_board_num = meta.board_num
+    r.active_num_pieces = meta.num_pieces
+    r.shadow_dirty = true
+    r.shadow_drawn = false
+
+    if !is_bake_ready(r) {
+        return
+    }
+
+    // 既存ボード＆ピース VBO/VAO を解放して新ボードのジオメトリを構築
+    if r.m_board != 0 {
+        app21.host.Gl.free(2, r.m_board)
+        r.m_board = 0
+    }
+    if r.m_pieces != 0 {
+        app21.host.Gl.free(2, r.m_pieces)
+        r.m_pieces = 0
+    }
+
+    let board_mb = app21.scene_meshes.build_board_mesh_for_board(board_box)
+    r.m_board = app21.host.Gl.mesh(board_mb.verts, board_mb.indices)
+
+    let pieces_data = app21.scene_meshes.build_all_pieces_mesh_for_board(board_box)
+    r.m_pieces = app21.host.Gl.mesh(pieces_data.mesh.verts, pieces_data.mesh.indices)
+    r.piece_ranges = pieces_data.ranges
+
+    // JFA 海岸線 SDF と地形レリーフマップを新ボードに合わせて再ベイク
+    bake_coast_sdf(mut r, board_box)
+    bake_relief_texture(mut r, board_box)
+}
+
+// uniform 設定用ヘルパー（固定長スタック配列でゼロアロケーション）
+priv fn set_f1(prog: u32, name: [u8], v: f32) needs { app21.host.Gl } {
+    let arr: [f32; 1] = [v]
+    app21.host.Gl.floats(prog, name, arr)
+}
+
+priv fn set_f2(prog: u32, name: [u8], a: f32, b: f32) needs { app21.host.Gl } {
+    let arr: [f32; 2] = [a, b]
+    app21.host.Gl.floats(prog, name, arr)
+}
+
+priv fn set_f3(prog: u32, name: [u8], a: f32, b: f32, c: f32) needs { app21.host.Gl } {
+    let arr: [f32; 3] = [a, b, c]
+    app21.host.Gl.floats(prog, name, arr)
+}
+
+priv fn set_f4(prog: u32, name: [u8], a: f32, b: f32, c: f32, d: f32) needs { app21.host.Gl } {
+    let arr: [f32; 4] = [a, b, c, d]
+    app21.host.Gl.floats(prog, name, arr)
+}
+
+priv fn set_m4(prog: u32, name: [u8], mat: app21.math_geo.Mat4) needs { app21.host.Gl } {
+    app21.host.Gl.floats(prog, name, mat.m)
+}
+
+// 手元 3 スロットトレイの現在フレームにおけるワールド配置中心と寸法をカメラから厳密算出する
+// （physics.blood の TRAY_LEFT/RIGHT/TOP/BOTTOM_NORM と 100% 一致）
+@derive(Copy)
+pub struct TrayFrame {
+    pub cx: f32
+    pub cy: f32
+    pub cz: f32
+    pub width: f32
+    pub depth: f32
+}
+
+// 現在フレームで 3D 手元トレイを描画すべきかどうかを判定する（描画・投影アンカーの単一正本）
+pub fn is_tray_visible(r: RendererState, puzzle: app21.puzzle.PuzzleState) -> bool {
+    (r.bench_mask & BENCH_NO_TRAY) == 0
+        && puzzle.course_id != app21.map_types.COURSE_ENCYCLOPEDIA
+        && !app21.puzzle.is_completed(puzzle)
+}
+
+pub fn compute_tray_frame(ph: app21.physics.PhysicsState) -> TrayFrame {
+    let vw = ph.vw
+    let vh = ph.vh
+    let wl = app21.math_geo.screen_to_plane_xz(
+        ph.cam,
+        app21.physics.TRAY_LEFT_NORM * vw,
+        app21.physics.TRAY_CENTER_Y_NORM * vh,
+        vw,
+        vh,
+        app21.physics.TRAY_WORLD_Y,
+    )
+    let wr = app21.math_geo.screen_to_plane_xz(
+        ph.cam,
+        app21.physics.TRAY_RIGHT_NORM * vw,
+        app21.physics.TRAY_CENTER_Y_NORM * vh,
+        vw,
+        vh,
+        app21.physics.TRAY_WORLD_Y,
+    )
+    let wt = app21.math_geo.screen_to_plane_xz(
+        ph.cam,
+        0.5 * vw,
+        app21.physics.TRAY_TOP_NORM * vh,
+        vw,
+        vh,
+        app21.physics.TRAY_WORLD_Y,
+    )
+    let wb = app21.math_geo.screen_to_plane_xz(
+        ph.cam,
+        0.5 * vw,
+        app21.physics.TRAY_BOTTOM_NORM * vh,
+        vw,
+        vh,
+        app21.physics.TRAY_WORLD_Y,
+    )
+    let tw = std.f32.max(std.f32.abs(wr.x - wl.x), 0.8)
+    let td = std.f32.max(std.f32.abs(wb.z - wt.z), 0.32)
+    TrayFrame {
+        cx: (wl.x + wr.x) * 0.5,
+        cy: app21.physics.TRAY_WORLD_Y - 0.015,
+        cz: (wt.z + wb.z) * 0.5,
+        width: tw,
+        depth: td,
+    }
+}
+
+// トレイ内ピースがスロット真鍮内枠に美しく収まる実効スケールを計算する
+// （世界の極小国ピースも見やすく表示できるよう上限 3.50 / 最小寸法クランプ 0.10 とし physics.blood と完全同期）
+priv fn tray_fit_scale(pref: app21.map_types.PrefSummary, tf: TrayFrame) -> f32 {
+    let pw = std.f32.max(pref.max_x - pref.min_x, 0.10)
+    let pd = std.f32.max(pref.max_z - pref.min_z, 0.10)
+    let slot_w = tf.width * 0.240
+    let slot_d = tf.depth * 0.52
+    let fit = std.f32.min(slot_w / pw, slot_d / pd)
+    std.f32.clamp(fit, 0.035, 3.50)
+}
+
+// 1 ピースの現在ワールド変換行列と描画状態フラグを計算する
+@derive(Copy)
+struct PieceDrawPose {
+    visible: bool
+    model: app21.math_geo.Mat4
+    mode_flag: f32
+    focus_glow: f32
+    flash: f32
+}
+
+priv fn eval_piece_pose(
+    pref_idx: u64,
+    puzzle: app21.puzzle.PuzzleState,
+    ph: app21.physics.PhysicsState,
+    table: [app21.map_types.PrefSummary; 64],
+    tf: TrayFrame,
+    tray_visible: bool,
+) -> PieceDrawPose {
+    let state = puzzle.pref_state[pref_idx]
+    if state == app21.puzzle.STATE_UNPLACED {
+        return PieceDrawPose {
+            visible: false,
+            model: app21.math_geo.identity(),
+            mode_flag: 0.0,
+            focus_glow: 0.0,
+            flash: 0.0,
+        }
+    }
+
+    let pref = table[pref_idx]
+    let pm = ph.pieces[pref_idx]
+    let code = (pref_idx + 1).to_u32()
+
+    // 盤面配置済み／背景固定ピース
+    if state == app21.puzzle.STATE_PLACED || state == app21.puzzle.STATE_LOCKED_BG {
+        let is_bg = state == app21.puzzle.STATE_LOCKED_BG
+        let is_focus = (ph.focus_pref == code)
+        let focus_y: f32 = if is_focus { ph.focus_lift * 0.085 } else { 0.0 }
+        let px = if pm.mode == app21.physics.PIECE_REST { pref.center_x } else { pm.x }
+        let pz = if pm.mode == app21.physics.PIECE_REST { pref.center_z } else { pm.z }
+        let py = (if pm.mode == app21.physics.PIECE_REST { app21.physics.PLACED_Y } else { pm.y }) + focus_y
+        let sc = if pm.mode == app21.physics.PIECE_REST { 1.0 } else { pm.scale }
+        return PieceDrawPose {
+            visible: true,
+            model: app21.math_geo.translate_scale(px, py, pz, sc, 1.0, sc),
+            mode_flag: if is_bg { 1.0 } else if is_focus { 2.0 } else { 0.0 },
+            focus_glow: if is_focus { ph.focus_lift } else { 0.0 },
+            flash: pm.flash,
+        }
+    }
+
+    // 手元トレイ内（またはドラッグ中／返却バネ中）のピース
+    let slot_idx: i32 = -1
+    for s in 0..3 {
+        if puzzle.tray_slots[s] == code.to_i32() {
+            slot_idx = s.to_i32()
+        }
+    }
+    if slot_idx < 0 {
+        return PieceDrawPose {
+            visible: false,
+            model: app21.math_geo.identity(),
+            mode_flag: 0.0,
+            focus_glow: 0.0,
+            flash: 0.0,
+        }
+    }
+
+    let is_dragging = (ph.drag_mode == app21.physics.DRAG_PIECE && ph.drag_pref_code == code)
+    if !tray_visible && !is_dragging {
+        return PieceDrawPose {
+            visible: false,
+            model: app21.math_geo.identity(),
+            mode_flag: 0.0,
+            focus_glow: 0.0,
+            flash: 0.0,
+        }
+    }
+
+    let fit_sc = tray_fit_scale(pref, tf)
+    let slot_u = slot_idx.to_u32()
+    let is_sel = (ph.selected_slot == slot_idx)
+    let shake = ph.tray_shake[slot_idx.to_u64()]
+    let shake_dx = if shake > 0.001 { std.f32.sin(shake * 28.0) * shake * 0.06 } else { 0.0 }
+
+    if pm.mode == app21.physics.PIECE_REST && !is_dragging {
+        // カメラパンに完全追従する手元トレイスロット中央へ BBox 中心補正付きで配置
+        let slot_offset_x = (slot_u.to_f32() - 1.0) * (tf.width * app21.physics.TRAY_SLOT_OFFSET_FRAC)
+        let sel_lift: f32 = if is_sel { 0.065 } else { 0.0 }
+        let bbox_dx = (pref.min_x + pref.max_x) * 0.5 - pref.center_x
+        let bbox_dz = (pref.min_z + pref.max_z) * 0.5 - pref.center_z
+        let px = tf.cx + slot_offset_x - bbox_dx * fit_sc + shake_dx
+        // トレイ床面 (tf.cy + TRAY_FLOOR_Y) にピース最底面 (PIECE_BOTTOM_Y) を等倍厚み (scale_y=1.0) で厳密着地させる
+        let py = tf.cy + app21.scene_meshes.TRAY_FLOOR_Y - app21.scene_meshes.PIECE_BOTTOM_Y + sel_lift
+        let pz = tf.cz - bbox_dz * fit_sc
+        return PieceDrawPose {
+            visible: true,
+            model: app21.math_geo.translate_scale(px, py, pz, fit_sc, 1.0, fit_sc),
+            mode_flag: if is_sel { 2.0 } else { 0.0 },
+            focus_glow: if is_sel { 0.85 } else { 0.0 },
+            flash: 0.0,
+        }
+    }
+
+    // 持ち上げドラッグ中・返却アニメ中：トレイサイズと盤面実寸 1.0 の間を滑らかに補間
+    let base_ts = std.f32.max(pref.tray_scale, 0.1)
+    let t_blend = std.f32.clamp((pm.scale - base_ts) / std.f32.max(1.0 - base_ts, 0.05), 0.0, 1.0)
+    let draw_sc = fit_sc + (1.0 - fit_sc) * t_blend
+    PieceDrawPose {
+        visible: true,
+        model: app21.math_geo.translate_scale(pm.x, pm.y, pm.z, draw_sc, 1.0, draw_sc),
+        mode_flag: if is_dragging { 3.0 } else if is_sel { 2.0 } else { 0.0 },
+        focus_glow: if is_dragging { 0.55 } else if is_sel { 0.75 } else { 0.0 },
+        flash: pm.flash,
+    }
+}
+
+// 1 フレーム描画（静止時シャドウ再利用＋T2/T1/T0 品質ティア分岐＋ゼロアロケーション）
+pub fn render_frame(
+    mut r: RendererState,
+    puzzle: app21.puzzle.PuzzleState,
+    ph: app21.physics.PhysicsState,
+    table: [app21.map_types.PrefSummary; 64],
+) needs { app21.host.Gl } {
+    if !is_bake_ready(r) {
+        return
+    }
+    if r.fbo_resolved == 0 {
+        rebuild_view_targets(mut r)
+    }
+
+    let rw = if r.ren_w < 1 { 1 } else { r.ren_w }
+    let rh = if r.ren_h < 1 { 1 } else { r.ren_h }
+    let ow = if r.out_w < 1 { rw } else { r.out_w }
+    let oh = if r.out_h < 1 { rh } else { r.out_h }
+
+    let shadow_on = (r.bench_mask & BENCH_NO_SHADOW) == 0 && r.fbo_shadow != 0
+    let post_on = (r.bench_mask & BENCH_NO_POST) == 0
+    let tray_on = is_tray_visible(r, puzzle)
+    let relief_str: f32 = if r.board_style == STYLE_RELIEF_TERRAIN && (r.bench_mask & BENCH_NO_RELIEF) == 0 {
+        1.0
+    } else {
+        0.0
+    }
+
+    let tf = compute_tray_frame(ph)
+    let tray_model = app21.math_geo.translate_scale(tf.cx, tf.cy, tf.cz, tf.width, 1.0, tf.depth)
+    let tray_inv_scale = app21.math_geo.v3(1.0 / tf.width, 1.0, 1.0 / tf.depth)
+    let cam_eye = app21.math_geo.fixed_camera_eye(ph.cam)
+    let vp = app21.math_geo.fixed_camera_vp(ph.cam, ph.vw, ph.vh)
+    let light_dir = app21.math_geo.norm_safe(
+        app21.math_geo.v3(LIGHT_DIR_X, LIGHT_DIR_Y, LIGHT_DIR_Z),
+        app21.math_geo.v3(-0.48, 0.80, -0.36),
+    )
+
+    // --- 1. シャドウマップパス（静止時＆投影範囲内パン時はシャドウ再利用！） ---
+    let moving_pieces = app21.physics.has_moving_pieces(ph)
+    let pan_drift = std.f32.abs(ph.cam.pan_x - r.shadow_center_x)
+        + std.f32.abs(ph.cam.pan_z - r.shadow_center_z)
+    let state_changed = r.shadow_dirty
+        || !r.shadow_drawn
+        || r.shadow_last_style != r.board_style
+        || r.shadow_last_placed_lo != puzzle.placed_mask_lo
+        || r.shadow_last_placed_hi != puzzle.placed_mask_hi
+        || r.shadow_last_focus != ph.focus_pref
+        || moving_pieces
+        || pan_drift > 1.8
+
+    if shadow_on && state_changed {
+        let sres = r.shadow_res_alloc
+        let scx = ph.cam.pan_x
+        let scz = ph.cam.pan_z
+        let sh_eye = app21.math_geo.v3(
+            scx + light_dir.x * 18.0,
+            light_dir.y * 18.0,
+            scz + light_dir.z * 18.0,
+        )
+        let sh_view = app21.math_geo.look_at(
+            sh_eye,
+            app21.math_geo.v3(scx, 0.0, scz),
+            app21.math_geo.v3(0.0, 1.0, 0.0),
+        )
+        // ボードスパンに応じて画面端で影が切れない正射影範囲を確保（日本ボードは従来値 ±9.6 を厳密維持）
+        let half_span = std.f32.max(
+            r.board_meta.board_max_x - r.board_meta.board_min_x,
+            r.board_meta.board_max_z - r.board_meta.board_min_z,
+        ) * 0.5
+        let sh_half = std.f32.clamp(std.f32.max(9.6, half_span * 0.58), 9.6, 13.5)
+        let sh_proj = app21.math_geo.ortho(-sh_half, sh_half, -sh_half, sh_half, 2.0, 40.0)
+        r.light_vp = app21.math_geo.mul(sh_proj, sh_view)
+
+        app21.host.Gl.into(r.fbo_shadow, sres, sres, 2)
+        // 深度テスト＋深度書込＋前面カリング（シャドウアクネ抑制）
+        app21.host.Gl.state(35)
+        app21.host.Gl.use_prog(r.prog_shadow)
+        set_m4(r.prog_shadow, "uLightVP", r.light_vp)
+
+        // 盤面本体のみシャドウ投影（カメラ追従する手元トレイ m_tray は除外しパン時幽霊影を根絶）
+        let sh_mesh_cnt: u32 = 0
+        let sh_piece_cnt: u32 = 0
+        set_f1(r.prog_shadow, "uReliefStrength", 0.0)
+        set_m4(r.prog_shadow, "uModel", app21.math_geo.identity())
+        app21.host.Gl.draw(r.m_board, 1)
+        sh_mesh_cnt += 1
+
+        // 盤面配置済み／ドラッグ持ち上げ中／返却バネ中のピースのみシャドウ投影
+        // （トレイ内静止中の 3 ピースは除外し、トレイ底面のローカル接地影で遅延ゼロ表現）
+        let n_pieces_u64 = r.active_num_pieces.to_u64()
+        set_f1(r.prog_shadow, "uReliefStrength", relief_str)
+        for pi in 0..n_pieces_u64 {
+            let cnt = r.piece_ranges.count[pi]
+            if cnt == 0 {
+                continue
+            }
+            let code = (pi + 1).to_u32()
+            let is_dragging = (ph.drag_mode == app21.physics.DRAG_PIECE && ph.drag_pref_code == code)
+            let is_static_in_tray = puzzle.pref_state[pi] == app21.puzzle.STATE_IN_TRAY
+                && ph.pieces[pi].mode == app21.physics.PIECE_REST
+                && !is_dragging
+            if is_static_in_tray {
+                continue
+            }
+            let pose = eval_piece_pose(pi, puzzle, ph, table, tf, tray_on)
+            if pose.visible {
+                set_m4(r.prog_shadow, "uModel", pose.model)
+                app21.host.Gl.draw_range(r.m_pieces, r.piece_ranges.first[pi], cnt)
+                sh_piece_cnt += 1
+            }
+        }
+
+        r.shadow_drawn = true
+        r.shadow_dirty = false
+        r.shadow_center_x = scx
+        r.shadow_center_z = scz
+        r.shadow_last_style = r.board_style
+        r.shadow_last_placed_lo = puzzle.placed_mask_lo
+        r.shadow_last_placed_hi = puzzle.placed_mask_hi
+        r.shadow_last_focus = ph.focus_pref
+        r.shadow_draws += 1
+        r.last_shadow_mesh_draws = sh_mesh_cnt
+        r.last_shadow_piece_draws = sh_piece_cnt
+    }
+
+    // --- 2. メイン PBR シーン描画パス（Tier 1/2: MSAA FBO, Tier 0: Resolved 直接） ---
+    let use_msaa = msaa_enabled(r) && r.fbo_msaa != 0
+    let scene_target = if use_msaa { r.fbo_msaa } else { r.fbo_resolved }
+    app21.host.Gl.into(scene_target, rw, rh, 3)
+    // 深度テスト(1) + 深度書込(2) + 背面カリング(16) = 19
+    app21.host.Gl.state(19)
+
+    // 共通テクスチャユニットをバインド（0:EnvLUT, 1:Wood, 2:Micro, 3:ShadowDepth, 4:Board用CoastSdf / Piece用ReliefMap）
+    app21.host.Gl.bind(0, 10000 + r.t_env_lut)
+    app21.host.Gl.bind(1, 10000 + r.t_wood)
+    app21.host.Gl.bind(2, r.tex_micro)
+    if shadow_on {
+        app21.host.Gl.bind(3, 20000 + r.fbo_shadow)
+    }
+    app21.host.Gl.bind(4, 10000 + r.t_coast_sdf)
+
+    let sh_texel = if r.shadow_res_alloc > 0 { 1.0 / r.shadow_res_alloc.to_f32() } else { 1.0 / 1024.0 }
+    let sh_en_f: f32 = if shadow_on && r.shadow_drawn { 1.0 } else { 0.0 }
+    let q_f = r.quality_tier.to_f32()
+    let style_f = r.board_style.to_f32()
+
+    // トレイ 3 スロット内の静止ピース占有・選択浮上量 (空=0.0, 通常着地=1.0, 選択浮上=0.55)
+    let slot_occ: [f32; 3] = [0.0; 3]
+    if tray_on {
+        for s in 0..3 {
+            let code_i = puzzle.tray_slots[s]
+            if code_i >= 1 && code_i <= r.active_num_pieces.to_i32() {
+                let code = code_i.to_u32()
+                let pi = (code - 1).to_u64()
+                let is_dragging = (ph.drag_mode == app21.physics.DRAG_PIECE && ph.drag_pref_code == code)
+                if puzzle.pref_state[pi] == app21.puzzle.STATE_IN_TRAY
+                    && ph.pieces[pi].mode == app21.physics.PIECE_REST
+                    && !is_dragging
+                {
+                    slot_occ[s] = if ph.selected_slot == s.to_i32() { 0.55 } else { 1.0 }
+                }
+            }
+        }
+    }
+
+    // ボード連動 uniform パラメータ（日本ボードでは従来の厳密値を維持）
+    let sdf_span_safe = std.f32.max(r.board_meta.sdf_span, 1.0)
+    let board_span_x = std.f32.max(r.board_meta.board_max_x - r.board_meta.board_min_x, 1.0)
+    let board_span_z = std.f32.max(r.board_meta.board_max_z - r.board_meta.board_min_z, 1.0)
+    let bc_x = if r.active_board_num == 0 {
+        -1.0
+    } else {
+        (r.board_meta.board_min_x + r.board_meta.board_max_x) * 0.5
+    }
+    let bc_z = if r.active_board_num == 0 {
+        0.8
+    } else {
+        (r.board_meta.board_min_z + r.board_meta.board_max_z) * 0.5
+    }
+
+    // (2a) 盤面＆手元 3 スロットトレイ描画（prog_board）
+    app21.host.Gl.use_prog(r.prog_board)
+    set_f1(r.prog_board, "uTexEnvLut", 0.0)
+    set_f1(r.prog_board, "uTexWood", 1.0)
+    set_f1(r.prog_board, "uTexMicro", 2.0)
+    set_f1(r.prog_board, "uTexShadow", 3.0)
+    set_f1(r.prog_board, "uTexCoastSdf", 4.0)
+    set_m4(r.prog_board, "uVP", vp)
+    set_m4(r.prog_board, "uLightVP", r.light_vp)
+    set_f3(r.prog_board, "uCamPos", cam_eye.x, cam_eye.y, cam_eye.z)
+    set_f3(r.prog_board, "uLightDir", light_dir.x, light_dir.y, light_dir.z)
+    set_f1(r.prog_board, "uBoardStyle", style_f)
+    set_f1(r.prog_board, "uQuality", q_f)
+    set_f1(r.prog_board, "uSelectedSlot", ph.selected_slot.to_f32())
+    set_f1(r.prog_board, "uShadowEnabled", sh_en_f)
+    set_f2(r.prog_board, "uShadowTexel", sh_texel, sh_texel)
+    set_f4(r.prog_board, "uSdfRect", r.board_meta.sdf_min_x, r.board_meta.sdf_min_z, sdf_span_safe, 1.0 / sdf_span_safe)
+    set_f2(r.prog_board, "uCompassPos", r.board_meta.compass_x, r.board_meta.compass_z)
+    set_f2(r.prog_board, "uBoardCenter", bc_x, bc_z)
+    if tray_on {
+        set_f4(r.prog_board, "uTrayRect", tf.cx, tf.cz, tf.width * 0.5, tf.depth * 0.5)
+    } else {
+        set_f4(r.prog_board, "uTrayRect", 0.0, 0.0, 0.0, 0.0)
+    }
+    set_f3(r.prog_board, "uTraySlotOcc", slot_occ[0], slot_occ[1], slot_occ[2])
+
+    set_f1(r.prog_board, "uIsTrayPass", 0.0)
+    set_m4(r.prog_board, "uModel", app21.math_geo.identity())
+    set_f3(r.prog_board, "uInvScale", 1.0, 1.0, 1.0)
+    app21.host.Gl.draw(r.m_board, 1)
+
+    if tray_on {
+        set_f1(r.prog_board, "uIsTrayPass", 1.0)
+        set_m4(r.prog_board, "uModel", tray_model)
+        set_f3(r.prog_board, "uInvScale", tray_inv_scale.x, tray_inv_scale.y, tray_inv_scale.z)
+        app21.host.Gl.draw(r.m_tray, 1)
+    }
+
+    // (2b) 全有効ピース木製メッシュ描画（prog_piece・単一 VBO レンジ描画）
+    app21.host.Gl.bind(4, 10000 + r.t_relief)
+    app21.host.Gl.use_prog(r.prog_piece)
+    set_f1(r.prog_piece, "uTexEnvLut", 0.0)
+    set_f1(r.prog_piece, "uTexWood", 1.0)
+    set_f1(r.prog_piece, "uTexMicro", 2.0)
+    set_f1(r.prog_piece, "uTexShadow", 3.0)
+    set_f1(r.prog_piece, "uTexRelief", 4.0)
+    set_m4(r.prog_piece, "uVP", vp)
+    set_m4(r.prog_piece, "uLightVP", r.light_vp)
+    set_f3(r.prog_piece, "uCamPos", cam_eye.x, cam_eye.y, cam_eye.z)
+    set_f3(r.prog_piece, "uLightDir", light_dir.x, light_dir.y, light_dir.z)
+    set_f1(r.prog_piece, "uReliefStrength", relief_str)
+    set_f1(r.prog_piece, "uShadowEnabled", sh_en_f)
+    set_f2(r.prog_piece, "uShadowTexel", sh_texel, sh_texel)
+    set_f4(r.prog_piece, "uBoardRect", r.board_meta.board_min_x, r.board_meta.board_min_z, board_span_x, board_span_z)
+
+    let draw_n = r.active_num_pieces.to_u64()
+    for pi in 0..draw_n {
+        let cnt = r.piece_ranges.count[pi]
+        if cnt == 0 {
+            continue
+        }
+        let pose = eval_piece_pose(pi, puzzle, ph, table, tf, tray_on)
+        if !pose.visible {
+            continue
+        }
+        let pref = table[pi]
+        set_m4(r.prog_piece, "uModel", pose.model)
+        set_f4(r.prog_piece, "uPrefMapInfo", pref.center_x, pref.center_z, 0.0, 0.0)
+        set_f4(
+            r.prog_piece,
+            "uPieceMeta",
+            pref.region_id.to_f32(),
+            pref.wood_id.to_f32(),
+            pref.code.to_f32(),
+            pose.mode_flag,
+        )
+        set_f4(
+            r.prog_piece,
+            "uPieceEffect",
+            pose.flash,
+            pose.focus_glow,
+            style_f,
+            q_f,
+        )
+        app21.host.Gl.draw_range(r.m_pieces, r.piece_ranges.first[pi], cnt)
+    }
+
+    // --- 3. MSAA Resolve（FFI 契約 v1: bit0=1 が withDepth。モバイル端末では深度 Blit を抑止） ---
+    let resolve_flags: u32 = if r.quality_tier >= 2 && !r.mobile_mode && post_on { 1 } else { 0 }
+    if use_msaa {
+        app21.host.Gl.resolve(r.fbo_msaa, r.fbo_resolved, rw, rh, resolve_flags)
+        r.last_resolve_flags = resolve_flags
+    } else {
+        r.last_resolve_flags = 0
+    }
+
+    // --- 4. 1/4 解像度ハイライトブルーム（Tier 2 かつ post_on のみ） ---
+    app21.host.Gl.state(0)
+    if r.quality_tier >= 2 && post_on && r.fbo_bloom != 0 {
+        let bw = if rw / 4 < 1 { 1 } else { rw / 4 }
+        let bh = if rh / 4 < 1 { 1 } else { rh / 4 }
+        app21.host.Gl.into(r.fbo_bloom, bw, bh, 0)
+        app21.host.Gl.use_prog(r.prog_bloom_down)
+        app21.host.Gl.bind(0, 10000 + r.fbo_resolved)
+        set_f1(r.prog_bloom_down, "uTexColor", 0.0)
+        set_f2(r.prog_bloom_down, "uTexel", 1.0 / rw.to_f32(), 1.0 / rh.to_f32())
+        app21.host.Gl.full()
+    }
+
+    // --- 5. 最終合成パス（スクリーン FBO=0 へトーンマッピング＋AO＋Bloom＋sRGB＋ディザ出力） ---
+    app21.host.Gl.into(0, ow, oh, 0)
+    app21.host.Gl.use_prog(r.prog_composite)
+    app21.host.Gl.bind(0, 10000 + r.fbo_resolved)
+    app21.host.Gl.bind(1, 20000 + r.fbo_resolved)
+    if r.fbo_bloom != 0 {
+        app21.host.Gl.bind(2, 10000 + r.fbo_bloom)
+    } else {
+        app21.host.Gl.bind(2, 10000 + r.fbo_resolved)
+    }
+    set_f1(r.prog_composite, "uTexColor", 0.0)
+    set_f1(r.prog_composite, "uTexDepth", 1.0)
+    set_f1(r.prog_composite, "uTexBloom", 2.0)
+    set_f2(r.prog_composite, "uTexel", 1.0 / rw.to_f32(), 1.0 / rh.to_f32())
+    let depth_ao_on = r.quality_tier >= 2 && post_on && (!use_msaa || resolve_flags != 0)
+    set_f1(r.prog_composite, "uQuality", q_f)
+    set_f1(r.prog_composite, "uPostEnabled", if post_on { 1.0 } else { 0.0 })
+    set_f1(r.prog_composite, "uDepthAoEnabled", if depth_ao_on { 1.0 } else { 0.0 })
+    app21.host.Gl.full()
+
+    r.frame_count += 1
+}

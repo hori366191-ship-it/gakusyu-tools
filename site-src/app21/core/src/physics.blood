@@ -1,0 +1,1114 @@
+namespace app21.physics
+
+// ポインタ操作種別
+pub const PTR_DOWN: u32 = 0
+pub const PTR_MOVE: u32 = 1
+pub const PTR_UP: u32 = 2
+pub const PTR_CANCEL: u32 = 3
+
+// ドラッグ状態
+pub const DRAG_NONE: u32 = 0
+pub const DRAG_PAN: u32 = 1
+pub const DRAG_PIECE: u32 = 2
+
+// ピース個別アニメーション状態
+pub const PIECE_REST: u8 = 0
+pub const PIECE_LIFTED: u8 = 1
+pub const PIECE_SNAPPING: u8 = 2
+pub const PIECE_RETURNING: u8 = 3
+
+// ポインタ処理結果イベント種別
+pub const EVENT_NONE: u32 = 0
+pub const EVENT_PICKUP: u32 = 1
+pub const EVENT_PLACED: u32 = 2
+pub const EVENT_MISS_RETURN: u32 = 3
+pub const EVENT_COURSE_CLEAR: u32 = 4
+pub const EVENT_TAP_KARTE: u32 = 5
+pub const EVENT_SELECT_SLOT: u32 = 6
+
+// 手元 3 スロットトレイの正規化画面座標定義（ny=0 が上端, ny=1 が下端）
+// build_tray_mesh() の 3 室真鍮内枠中心 (±0.3038 * 0.92 + 0.50) と厳密一致
+pub const TRAY_TOP_NORM: f32 = 0.77
+pub const TRAY_BOTTOM_NORM: f32 = 0.99
+pub const TRAY_LEFT_NORM: f32 = 0.04
+pub const TRAY_RIGHT_NORM: f32 = 0.96
+pub const TRAY_CENTER_Y_NORM: f32 = 0.88
+pub const TRAY_SLOT_CX_0: f32 = 0.2205
+pub const TRAY_SLOT_CX_1: f32 = 0.5000
+pub const TRAY_SLOT_CX_2: f32 = 0.7795
+pub const TRAY_SLOT_OFFSET_FRAC: f32 = 0.3038
+
+// 第 1 段階（ピース直撃）の基準正規化半幅／半高および第 2 段階（隙間吸着）上限距離
+pub const TRAY_HIT_HALF_W: f32 = 0.105
+pub const TRAY_HIT_HALF_H: f32 = 0.075
+pub const TRAY_SNAP_MAX_DIST: f32 = 0.175
+
+// 快適操作・スナップ嵌合・物理収束定数（CSS 基準高さ 844px 換算、高 DPR / DRS でも自動正規化）
+pub const REF_CSS_HEIGHT_PX: f32 = 844.0
+pub const MIN_SNAP_RADIUS_PX: f32 = 42.0
+pub const MIN_SNAP_RADIUS_WORLD: f32 = 0.28
+pub const MAX_SNAP_RADIUS_WORLD: f32 = 0.42
+pub const TAP_MAX_MOVE_PX: f32 = 10.0
+pub const TOUCH_LIFT_OFFSET_PX: f32 = 48.0
+pub const DRAG_LIFT_Y: f32 = 0.58
+pub const PLACED_Y: f32 = 0.0
+pub const TRAY_WORLD_Y: f32 = 0.46
+
+// エッジ・オートパン定数
+pub const EDGE_PAN_MARGIN_X: f32 = 0.10
+pub const EDGE_PAN_MARGIN_TOP: f32 = 0.12
+pub const EDGE_PAN_SPEED: f32 = 3.2
+
+// 静止収束閾値
+pub const EPS_VEL: f32 = 0.0025
+pub const EPS_POS: f32 = 0.0018
+
+// 1 ピースの 3D 姿勢＆バネ補間状態（完全 Copy）
+@derive(Copy)
+pub struct PieceMotion {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub vx: f32
+    pub vy: f32
+    pub vz: f32
+    pub target_x: f32
+    pub target_y: f32
+    pub target_z: f32
+    pub scale: f32
+    pub target_scale: f32
+    pub mode: u8
+    pub flash: f32
+}
+
+// ポインタ入力の結果通知（イベント種別・該当県・スロット・大面積判定）
+@derive(Copy)
+pub struct PointerOutcome {
+    pub event_kind: u32
+    pub pref_code: u32
+    pub slot_idx: i32
+    pub refill_code: i32
+    pub is_large_pref: bool
+}
+
+// 盤面平面パン＋手元 3 スロット＋最大 64 ピース物理統合状態（完全 Copy・フレーム内ヒープ確保ゼロ）
+@derive(Copy)
+pub struct PhysicsState {
+    pub cam: app21.math_geo.FixedCamera
+    pub pan_vx: f32
+    pub pan_vz: f32
+    pub pan_target_active: bool
+    pub pan_target_x: f32
+    pub pan_target_z: f32
+    pub bounds: app21.map_types.CourseBounds
+    pub board_meta: app21.map_types.BoardMeta
+    pub board_box: u64
+    pub num_pieces: u32
+    pub vw: f32
+    pub vh: f32
+    pub drag_mode: u32
+    pub drag_slot: i32
+    pub drag_pref_code: u32
+    pub selected_slot: i32
+    pub down_px: f32
+    pub down_py: f32
+    pub last_px: f32
+    pub last_py: f32
+    pub drag_moved_px: f32
+    pub pan_grab_world_x: f32
+    pub pan_grab_world_z: f32
+    pub is_touch: bool
+    pub focus_pref: u32
+    pub focus_lift: f32
+    pub pieces: [PieceMotion; 64]
+    pub tray_shake: [f32; 3]
+}
+
+priv fn piece_motion_zero() -> PieceMotion {
+    PieceMotion {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+        vx: 0.0,
+        vy: 0.0,
+        vz: 0.0,
+        target_x: 0.0,
+        target_y: 0.0,
+        target_z: 0.0,
+        scale: 1.0,
+        target_scale: 1.0,
+        mode: PIECE_REST,
+        flash: 0.0,
+    }
+}
+
+pub fn outcome_none() -> PointerOutcome {
+    PointerOutcome {
+        event_kind: EVENT_NONE,
+        pref_code: 0,
+        slot_idx: -1,
+        refill_code: 0,
+        is_large_pref: false,
+    }
+}
+
+pub fn tray_slot_center_norm_x(slot_idx: u32) -> f32 {
+    if slot_idx == 0 {
+        return TRAY_SLOT_CX_0
+    }
+    if slot_idx == 1 {
+        return TRAY_SLOT_CX_1
+    }
+    TRAY_SLOT_CX_2
+}
+
+// 高 DPR / DRS でも CSS px 相当の操作感を不変に保つスケール係数（vh / 844）
+pub fn ui_px_scale(st: PhysicsState) -> f32 {
+    std.f32.max(st.vh / REF_CSS_HEIGHT_PX, 0.25)
+}
+
+// スロット中心を現在のカメラ視点から盤面高さ TRAY_WORLD_Y 上のワールド XZ へ投影する
+pub fn tray_slot_world_xz(st: PhysicsState, slot_idx: u32) -> app21.math_geo.Vec2 {
+    let px = tray_slot_center_norm_x(slot_idx) * st.vw
+    let py = TRAY_CENTER_Y_NORM * st.vh
+    app21.math_geo.screen_to_plane_xz(st.cam, px, py, st.vw, st.vh, TRAY_WORLD_Y)
+}
+
+// 画面高さ・アスペクト比から手元トレイ内 1 室に収まるピースのフィット倍率を算出する（renderer と完全一致）
+pub fn tray_slot_fit_scale(st: PhysicsState, pref: app21.map_types.PrefSummary) -> f32 {
+    let wl = app21.math_geo.screen_to_plane_xz(st.cam, TRAY_LEFT_NORM * st.vw, TRAY_CENTER_Y_NORM * st.vh, st.vw, st.vh, TRAY_WORLD_Y)
+    let wr = app21.math_geo.screen_to_plane_xz(st.cam, TRAY_RIGHT_NORM * st.vw, TRAY_CENTER_Y_NORM * st.vh, st.vw, st.vh, TRAY_WORLD_Y)
+    let wt = app21.math_geo.screen_to_plane_xz(st.cam, 0.5 * st.vw, TRAY_TOP_NORM * st.vh, st.vw, st.vh, TRAY_WORLD_Y)
+    let wb = app21.math_geo.screen_to_plane_xz(st.cam, 0.5 * st.vw, TRAY_BOTTOM_NORM * st.vh, st.vw, st.vh, TRAY_WORLD_Y)
+    let tw = std.f32.max(std.f32.abs(wr.x - wl.x), 0.8)
+    let td = std.f32.max(std.f32.abs(wb.z - wt.z), 0.32)
+    let pw = std.f32.max(pref.max_x - pref.min_x, 0.10)
+    let pd = std.f32.max(pref.max_z - pref.min_z, 0.10)
+    let slot_w = tw * 0.240
+    let slot_d = td * 0.52
+    let fit = std.f32.min(slot_w / pw, slot_d / pd)
+    std.f32.clamp(fit, 0.035, 3.50)
+}
+
+// BBox 中心補正込みのスロット基準ワールド座標（持ち上げ・返却時の位置ジャンプを防止）
+pub fn tray_slot_piece_anchor_xz(
+    st: PhysicsState,
+    slot_idx: u32,
+    pref: app21.map_types.PrefSummary,
+) -> app21.math_geo.Vec2 {
+    let base = tray_slot_world_xz(st, slot_idx)
+    let sc = tray_slot_fit_scale(st, pref)
+    let bbox_dx = (pref.min_x + pref.max_x) * 0.5 - pref.center_x
+    let bbox_dz = (pref.min_z + pref.max_z) * 0.5 - pref.center_z
+    app21.math_geo.v2(base.x - bbox_dx * sc, base.z - bbox_dz * sc)
+}
+
+pub fn physics_new(vw: f32, vh: f32) -> PhysicsState {
+    let safe_w = if std.f32.is_finite(vw) && vw >= 1.0 { vw } else { 1280.0 }
+    let safe_h = if std.f32.is_finite(vh) && vh >= 1.0 { vh } else { 900.0 }
+    let default_bounds = app21.map_types.CourseBounds {
+        min_x: -6.8,
+        max_x: 6.8,
+        min_z: -7.2,
+        max_z: 7.2,
+        focus_x: 0.5,
+        focus_z: 1.0,
+    }
+    PhysicsState {
+        cam: app21.math_geo.fixed_camera_for_view(
+            default_bounds.focus_x,
+            default_bounds.focus_z,
+            safe_w,
+            safe_h,
+        ),
+        pan_vx: 0.0,
+        pan_vz: 0.0,
+        pan_target_active: false,
+        pan_target_x: default_bounds.focus_x,
+        pan_target_z: default_bounds.focus_z,
+        bounds: default_bounds,
+        board_meta: app21.map_types.japan_board_meta(),
+        board_box: 0,
+        num_pieces: app21.map_types.NUM_PREFS,
+        vw: safe_w,
+        vh: safe_h,
+        drag_mode: DRAG_NONE,
+        drag_slot: -1,
+        drag_pref_code: 0,
+        selected_slot: -1,
+        down_px: 0.0,
+        down_py: 0.0,
+        last_px: 0.0,
+        last_py: 0.0,
+        drag_moved_px: 0.0,
+        pan_grab_world_x: 0.0,
+        pan_grab_world_z: 0.0,
+        is_touch: false,
+        focus_pref: 0,
+        focus_lift: 0.0,
+        pieces: [piece_motion_zero(); 64],
+        tray_shake: [0.0; 3],
+    }
+}
+
+pub fn set_viewport(mut st: PhysicsState, vw: f32, vh: f32) {
+    if std.f32.is_finite(vw) && vw >= 1.0 {
+        st.vw = vw
+    }
+    if std.f32.is_finite(vh) && vh >= 1.0 {
+        st.vh = vh
+    }
+    app21.math_geo.fixed_camera_update_view(mut st.cam, st.vw, st.vh)
+}
+
+// 盤面境界クランプ（海原の彼方へ迷子にならないよう安全範囲内へ収める）
+priv fn clamp_pan_xy(bounds: app21.map_types.CourseBounds, x: f32, z: f32) -> app21.math_geo.Vec2 {
+    let sx = if std.f32.is_finite(x) { x } else { bounds.focus_x }
+    let sz = if std.f32.is_finite(z) { z } else { bounds.focus_z }
+    app21.math_geo.v2(
+        std.f32.clamp(sx, bounds.min_x, bounds.max_x),
+        std.f32.clamp(sz, bounds.min_z, bounds.max_z),
+    )
+}
+
+// コース開始時にパン境界・初期カメラ位置・全有効ピースの初期姿勢を同期する
+pub fn configure_for_course_with_board(
+    mut st: PhysicsState,
+    table: [app21.map_types.PrefSummary; 64],
+    puzzle: app21.puzzle.PuzzleState,
+    meta: app21.map_types.BoardMeta,
+    board_box: u64,
+) {
+    let n = if meta.num_pieces >= 1 && meta.num_pieces <= app21.map_types.MAX_PIECES {
+        meta.num_pieces
+    } else {
+        app21.map_types.NUM_PREFS
+    }
+    st.board_meta = meta
+    st.board_box = board_box
+    st.num_pieces = n
+
+    let b = app21.map_types.bounds_for_mask_with_meta(table, meta, puzzle.target_mask_lo, puzzle.target_mask_hi)
+    st.bounds = b
+    st.cam = app21.math_geo.fixed_camera_for_view(b.focus_x, b.focus_z, st.vw, st.vh)
+    st.pan_vx = 0.0
+    st.pan_vz = 0.0
+    st.pan_target_active = false
+    st.pan_target_x = b.focus_x
+    st.pan_target_z = b.focus_z
+    st.drag_mode = DRAG_NONE
+    st.drag_slot = -1
+    st.drag_pref_code = 0
+    st.selected_slot = -1
+    st.focus_pref = 0
+    st.focus_lift = 0.0
+    st.tray_shake = [0.0; 3]
+
+    for i in 0..64 {
+        if i < n.to_u64() {
+            let p = table[i]
+            let pm = piece_motion_zero()
+            pm.x = p.center_x
+            pm.y = PLACED_Y
+            pm.z = p.center_z
+            pm.target_x = p.center_x
+            pm.target_y = PLACED_Y
+            pm.target_z = p.center_z
+            pm.scale = 1.0
+            pm.target_scale = 1.0
+            st.pieces[i] = pm
+        } else {
+            st.pieces[i] = piece_motion_zero()
+        }
+    }
+
+    // 手元トレイ 3 スロット内のピースをトレイ位置（BBox 中心補正込み）・正規化スケールで初期化
+    for s in 0..3 {
+        let code_i = puzzle.tray_slots[s]
+        if code_i >= 1 && code_i <= n.to_i32() {
+            let idx = (code_i - 1).to_u64()
+            let p = table[idx]
+            let tw = tray_slot_piece_anchor_xz(st, s.to_u32(), p)
+            let pm = st.pieces[idx]
+            pm.x = tw.x
+            pm.y = TRAY_WORLD_Y
+            pm.z = tw.z
+            pm.target_x = tw.x
+            pm.target_y = TRAY_WORLD_Y
+            pm.target_z = tw.z
+            pm.scale = p.tray_scale
+            pm.target_scale = p.tray_scale
+            pm.mode = PIECE_REST
+            st.pieces[idx] = pm
+        }
+    }
+}
+
+// 既存ボードメタを維持したままコースを同期する後方互換ラッパー
+pub fn configure_for_course(
+    mut st: PhysicsState,
+    table: [app21.map_types.PrefSummary; 64],
+    puzzle: app21.puzzle.PuzzleState,
+) {
+    let meta = st.board_meta
+    let bbox = st.board_box
+    configure_for_course_with_board(mut st, table, puzzle, meta, bbox)
+}
+
+// ミニ列島レーダーや初期フォーカス用: 目標座標へ滑らかに臨界減衰スライド移動を予約する
+pub fn pan_to_target(mut st: PhysicsState, tx: f32, tz: f32) {
+    let clamped = clamp_pan_xy(st.bounds, tx, tz)
+    st.pan_target_x = clamped.x
+    st.pan_target_z = clamped.z
+    st.pan_target_active = true
+    st.pan_vx = 0.0
+    st.pan_vz = 0.0
+}
+
+// 盤面正規化座標 (0.0..=1.0) へ滑らかにカメラ平面パンする
+pub fn pan_to_norm(mut st: PhysicsState, nx: f32, nz: f32) {
+    let cnx = if std.f32.is_finite(nx) { std.f32.clamp(nx, 0.0, 1.0) } else { 0.5 }
+    let cnz = if std.f32.is_finite(nz) { std.f32.clamp(nz, 0.0, 1.0) } else { 0.5 }
+    let bx0 = st.board_meta.board_min_x
+    let bx1 = st.board_meta.board_max_x
+    let bz0 = st.board_meta.board_min_z
+    let bz1 = st.board_meta.board_max_z
+    let wx = bx0 + cnx * (bx1 - bx0)
+    let wz = bz0 + cnz * (bz1 - bz0)
+    pan_to_target(mut st, wx, wz)
+}
+
+// 注目ピースを軽く浮上＆ハイライト設定する（0 で解除）
+pub fn set_focus_pref(mut st: PhysicsState, pref_code: u32) {
+    if pref_code >= 1 && pref_code <= st.num_pieces {
+        if st.focus_pref != pref_code {
+            st.focus_pref = pref_code
+            st.focus_lift = 0.01
+        }
+    } else {
+        st.focus_pref = 0
+    }
+}
+
+// 手元トレイスロットを外部 UI / FFI から選択・解除する
+pub fn select_tray_slot(mut st: PhysicsState, puzzle: app21.puzzle.PuzzleState, slot_idx: i32) {
+    if slot_idx >= 0 && slot_idx < 3 {
+        if puzzle.tray_slots[slot_idx.to_u64()] >= 1 {
+            st.selected_slot = slot_idx
+            return
+        }
+    }
+    st.selected_slot = -1
+}
+
+// 盤面 board_bounds に対するカメラ注視点の正規化 Q16 (0..=65535) を返す
+pub fn cam_norm_q16(st: PhysicsState) -> (u32, u32) {
+    let bx0 = st.board_meta.board_min_x
+    let bx1 = st.board_meta.board_max_x
+    let bz0 = st.board_meta.board_min_z
+    let bz1 = st.board_meta.board_max_z
+    let nx = std.f32.clamp((st.cam.pan_x - bx0) / std.f32.max(bx1 - bx0, 1.0e-4), 0.0, 1.0)
+    let nz = std.f32.clamp((st.cam.pan_z - bz0) / std.f32.max(bz1 - bz0, 1.0e-4), 0.0, 1.0)
+    ((nx * 65535.0 + 0.5).to_u32(), (nz * 65535.0 + 0.5).to_u32())
+}
+
+// 盤面全幅・全高に対する現在視野幅・視野高の比率 Q16 (0..=65535) を返す
+pub fn view_span_q16(st: PhysicsState) -> (u32, u32) {
+    let bx0 = st.board_meta.board_min_x
+    let bx1 = st.board_meta.board_max_x
+    let bz0 = st.board_meta.board_min_z
+    let bz1 = st.board_meta.board_max_z
+    let p_lt = app21.math_geo.screen_to_plane_xz(st.cam, 0.0, 0.0, st.vw, st.vh, PLACED_Y)
+    let p_rb = app21.math_geo.screen_to_plane_xz(st.cam, st.vw, st.vh * TRAY_TOP_NORM, st.vw, st.vh, PLACED_Y)
+    let span_x = std.f32.abs(p_rb.x - p_lt.x)
+    let span_z = std.f32.abs(p_rb.z - p_lt.z)
+    let rx = std.f32.clamp(span_x / std.f32.max(bx1 - bx0, 1.0e-4), 0.0, 1.0)
+    let rz = std.f32.clamp(span_z / std.f32.max(bz1 - bz0, 1.0e-4), 0.0, 1.0)
+    ((rx * 65535.0 + 0.5).to_u32(), (rz * 65535.0 + 0.5).to_u32())
+}
+
+// 手元 3 スロットトレイの 2 段階ヒット判定:
+// - 開口枠外は即 -1
+// - 第 1 段階: 各非空スロットのピース正規化 BBox 直撃
+// - 第 2 段階: 枠内余白／スロット隙間であれば距離上限付きで最近傍の非空スロットへ吸着（空スロットは除外）
+pub fn hit_test_tray_slot(
+    st: PhysicsState,
+    px: f32,
+    py: f32,
+    puzzle: app21.puzzle.PuzzleState,
+    table: [app21.map_types.PrefSummary; 64],
+) -> i32 {
+    if !std.f32.is_finite(px) || !std.f32.is_finite(py) {
+        return -1
+    }
+    let nx = px / st.vw
+    let ny = py / st.vh
+
+    // トレイ開口枠外（盤面側や画面外）は厳密に -1
+    if nx < TRAY_LEFT_NORM || nx > TRAY_RIGHT_NORM || ny < TRAY_TOP_NORM || ny > TRAY_BOTTOM_NORM {
+        return -1
+    }
+
+    // 第 1 段階: 各非空スロット内ピースの正規化 BBox 直撃判定
+    for s in 0..3 {
+        let code_i = puzzle.tray_slots[s]
+        if code_i < 1 || code_i > st.num_pieces.to_i32() {
+            continue
+        }
+        let pref = table[(code_i - 1).to_u64()]
+        let size_mod = std.f32.clamp(0.85 + pref.tray_scale * 0.12, 0.85, 1.08)
+        let hw = TRAY_HIT_HALF_W * size_mod
+        let hh = TRAY_HIT_HALF_H * size_mod
+        let cx = tray_slot_center_norm_x(s.to_u32())
+        let cy = TRAY_CENTER_Y_NORM
+        if std.f32.abs(nx - cx) <= hw && std.f32.abs(ny - cy) <= hh {
+            return s.to_i32()
+        }
+    }
+
+    // 第 2 段階: トレイ開口枠内の隙間・余白から最近傍の非空スロットへ距離上限付き吸着
+    let best_slot: i32 = -1
+    let best_d: f32 = TRAY_SNAP_MAX_DIST
+    for s in 0..3 {
+        let code_i = puzzle.tray_slots[s]
+        if code_i < 1 || code_i > st.num_pieces.to_i32() {
+            continue
+        }
+        let cx = tray_slot_center_norm_x(s.to_u32())
+        let cy = TRAY_CENTER_Y_NORM
+        let dx = nx - cx
+        let dy = ny - cy
+        let d = std.f32.sqrt(dx * dx + dy * dy)
+        if d <= best_d {
+            best_d = d
+            best_slot = s.to_i32()
+        }
+    }
+    best_slot
+}
+
+// 画面換算 42 CSS px 相当以上のスナップ半径（小面積密集県の隣県誤爆を防ぐため上限 0.42w クランプ）
+pub fn effective_snap_radius(st: PhysicsState) -> f32 {
+    let w_per_px = app21.math_geo.world_units_per_px(st.cam, st.vw, st.vh, PLACED_Y)
+    let px_radius = (MIN_SNAP_RADIUS_PX * ui_px_scale(st)) * w_per_px
+    std.f32.clamp(
+        std.f32.max(MIN_SNAP_RADIUS_WORLD, px_radius),
+        MIN_SNAP_RADIUS_WORLD,
+        MAX_SNAP_RADIUS_WORLD,
+    )
+}
+
+// 面積非依存の快適スナップ嵌合判定:
+// ドロップ座標 (drop_x, drop_z) が正解実ポリゴン内部、または正解代表点から最低保証スナップ半径以内なら true
+pub fn check_piece_snap(
+    st: PhysicsState,
+    drop_x: f32,
+    drop_z: f32,
+    pref: app21.map_types.PrefSummary,
+) -> bool {
+    if !std.f32.is_finite(drop_x) || !std.f32.is_finite(drop_z) {
+        return false
+    }
+    if app21.board_store.point_in_piece(st.board_box, pref.code, drop_x, drop_z) {
+        return true
+    }
+    let d = app21.math_geo.dist_xz(drop_x, drop_z, pref.center_x, pref.center_z)
+    if d <= effective_snap_radius(st) {
+        return true
+    }
+    false
+}
+
+// 盤面タップ時の配置済みピースピック（実ポリゴン直撃最優先 → 最小保証半径吸着）
+pub fn pick_board_pref(
+    st: PhysicsState,
+    world_x: f32,
+    world_z: f32,
+    puzzle: app21.puzzle.PuzzleState,
+    table: [app21.map_types.PrefSummary; 64],
+) -> u32 {
+    // 第 1 段階: 実ポリゴン内部に厳密に収まる配置済みピースを直撃判定
+    let best_code: u32 = 0
+    let best_d: f32 = 1.0e9
+    for i in 0..st.num_pieces.to_u64() {
+        let code = (i + 1).to_u32()
+        if !app21.puzzle.is_pref_on_board(puzzle, code) {
+            continue
+        }
+        if app21.board_store.point_in_piece(st.board_box, code, world_x, world_z) {
+            let p = table[i]
+            let d = app21.math_geo.dist_xz(world_x, world_z, p.center_x, p.center_z)
+            if d < best_d {
+                best_d = d
+                best_code = code
+            }
+        }
+    }
+    if best_code != 0 {
+        return best_code
+    }
+
+    // 第 2 段階: 小面積ピース救済の最小保証半径吸着
+    let snap_r = effective_snap_radius(st)
+    for i in 0..st.num_pieces.to_u64() {
+        let code = (i + 1).to_u32()
+        if !app21.puzzle.is_pref_on_board(puzzle, code) {
+            continue
+        }
+        let p = table[i]
+        let d = app21.math_geo.dist_xz(world_x, world_z, p.center_x, p.center_z)
+        if d <= snap_r && d < best_d {
+            best_d = d
+            best_code = code
+        }
+    }
+    best_code
+}
+
+// スロット補充された新ピースをトレイ位置に配置する内部補助
+priv fn place_refill_in_tray(
+    mut st: PhysicsState,
+    slot_idx: u32,
+    new_code: i32,
+    table: [app21.map_types.PrefSummary; 64],
+) {
+    if new_code < 1 || new_code > st.num_pieces.to_i32() {
+        return
+    }
+    let idx = (new_code - 1).to_u64()
+    let p = table[idx]
+    let tw = tray_slot_piece_anchor_xz(st, slot_idx, p)
+    let pm = piece_motion_zero()
+    pm.x = tw.x
+    pm.y = TRAY_WORLD_Y + 0.14
+    pm.z = tw.z
+    pm.target_x = tw.x
+    pm.target_y = TRAY_WORLD_Y
+    pm.target_z = tw.z
+    pm.scale = p.tray_scale * 0.85
+    pm.target_scale = p.tray_scale
+    pm.mode = PIECE_RETURNING
+    st.pieces[idx] = pm
+}
+
+// スロットのピースを正解嵌合させる共通処理（ドラッグドロップ／片手タップ嵌合の双方から呼ぶ）
+priv fn commit_snap_place(
+    mut st: PhysicsState,
+    mut puzzle: app21.puzzle.PuzzleState,
+    table: [app21.map_types.PrefSummary; 64],
+    slot_idx: u32,
+) -> PointerOutcome {
+    let code_i = puzzle.tray_slots[slot_idx.to_u64()]
+    if code_i < 1 || code_i > st.num_pieces.to_i32() {
+        return outcome_none()
+    }
+    let code = code_i.to_u32()
+    let idx = (code - 1).to_u64()
+    let pref = table[idx]
+
+    let refill = app21.puzzle.place_from_slot(mut puzzle, slot_idx)
+    let pm = st.pieces[idx]
+    pm.target_x = pref.center_x
+    pm.target_y = PLACED_Y
+    pm.target_z = pref.center_z
+    pm.target_scale = 1.0
+    pm.mode = PIECE_SNAPPING
+    pm.flash = 1.0
+    st.pieces[idx] = pm
+
+    if refill > 0 {
+        place_refill_in_tray(mut st, slot_idx, refill, table)
+    }
+
+    let cleared = app21.puzzle.is_completed(puzzle)
+    if cleared {
+        // コースクリア後は現在カメラ注視点を動かさず、現在ボード全体を見渡せるようパン境界のみ解放する
+        st.bounds = app21.map_types.full_board_bounds_for_meta(st.board_meta)
+        st.selected_slot = -1
+    }
+    PointerOutcome {
+        event_kind: if cleared { EVENT_COURSE_CLEAR } else { EVENT_PLACED },
+        pref_code: code,
+        slot_idx: slot_idx.to_i32(),
+        refill_code: refill,
+        is_large_pref: app21.map_types.is_large_pref(pref),
+    }
+}
+
+// 手元ピースを元スロットへバネ自動返却する内部補助
+priv fn start_return_to_tray(
+    mut st: PhysicsState,
+    slot_idx: u32,
+    code: u32,
+    table: [app21.map_types.PrefSummary; 64],
+) {
+    if code < 1 || code > st.num_pieces {
+        return
+    }
+    let idx = (code - 1).to_u64()
+    let pref = table[idx]
+    let tw = tray_slot_piece_anchor_xz(st, slot_idx, pref)
+    let pm = st.pieces[idx]
+    pm.target_x = tw.x
+    pm.target_y = TRAY_WORLD_Y
+    pm.target_z = tw.z
+    pm.target_scale = pref.tray_scale
+    pm.mode = PIECE_RETURNING
+    st.pieces[idx] = pm
+}
+
+// ポインタ入力の統合処理（盤面 1:1 平面スライド / トレイピース持ち上げ＆嵌合 / 外れ自動返却 / 片手タップ嵌合）
+pub fn handle_pointer(
+    mut st: PhysicsState,
+    mut puzzle: app21.puzzle.PuzzleState,
+    table: [app21.map_types.PrefSummary; 64],
+    kind: u32,
+    px: f32,
+    py: f32,
+    is_touch: bool,
+) -> PointerOutcome {
+    if !std.f32.is_finite(px) || !std.f32.is_finite(py) {
+        return outcome_none()
+    }
+
+    let px_sc = ui_px_scale(st)
+    let tap_max_px = TAP_MAX_MOVE_PX * px_sc
+    let touch_lift_px = TOUCH_LIFT_OFFSET_PX * px_sc
+
+    if kind == PTR_DOWN {
+        st.down_px = px
+        st.down_py = py
+        st.last_px = px
+        st.last_py = py
+        st.drag_moved_px = 0.0
+        st.is_touch = is_touch
+        st.pan_target_active = false
+        st.pan_vx = 0.0
+        st.pan_vz = 0.0
+
+        let hit_slot = if puzzle.course_id == app21.map_types.COURSE_ENCYCLOPEDIA
+            || app21.puzzle.is_completed(puzzle)
+        {
+            -1
+        } else {
+            hit_test_tray_slot(st, px, py, puzzle, table)
+        }
+        if hit_slot >= 0 {
+            let code_i = puzzle.tray_slots[hit_slot.to_u64()]
+            if code_i >= 1 && code_i <= st.num_pieces.to_i32() {
+                let code = code_i.to_u32()
+                let idx = (code - 1).to_u64()
+                let pref = table[idx]
+                st.drag_mode = DRAG_PIECE
+                st.drag_slot = hit_slot
+                st.drag_pref_code = code
+
+                let anchor = tray_slot_piece_anchor_xz(st, hit_slot.to_u32(), pref)
+                let eff_py = if is_touch { py - touch_lift_px } else { py }
+                let wp = app21.math_geo.screen_to_plane_xz(st.cam, px, eff_py, st.vw, st.vh, DRAG_LIFT_Y)
+                let pm = st.pieces[idx]
+                if pm.mode == PIECE_REST {
+                    pm.x = anchor.x
+                    pm.y = TRAY_WORLD_Y
+                    pm.z = anchor.z
+                }
+                pm.target_x = wp.x
+                pm.target_y = DRAG_LIFT_Y
+                pm.target_z = wp.z
+                pm.target_scale = 1.0
+                pm.mode = PIECE_LIFTED
+                st.pieces[idx] = pm
+
+                return PointerOutcome {
+                    event_kind: EVENT_PICKUP,
+                    pref_code: code,
+                    slot_idx: hit_slot,
+                    refill_code: 0,
+                    is_large_pref: false,
+                }
+            }
+        }
+
+        // 盤面領域からのドラッグ開始 → 1:1 吸い付き平面スライド準備
+        st.drag_mode = DRAG_PAN
+        st.drag_slot = -1
+        st.drag_pref_code = 0
+        let grab = app21.math_geo.screen_to_plane_xz(st.cam, px, py, st.vw, st.vh, PLACED_Y)
+        st.pan_grab_world_x = grab.x
+        st.pan_grab_world_z = grab.z
+        return outcome_none()
+    }
+
+    if kind == PTR_MOVE {
+        let dpx = px - st.last_px
+        let dpy = py - st.last_py
+        st.drag_moved_px += std.f32.sqrt(dpx * dpx + dpy * dpy)
+        st.last_px = px
+        st.last_py = py
+
+        if st.drag_mode == DRAG_PAN {
+            // 指の下の盤面座標が吸い付いてズレない 1:1 平面スライド
+            let cur_w = app21.math_geo.screen_to_plane_xz(st.cam, px, py, st.vw, st.vh, PLACED_Y)
+            let dx = st.pan_grab_world_x - cur_w.x
+            let dz = st.pan_grab_world_z - cur_w.z
+            let prev_x = st.cam.pan_x
+            let prev_z = st.cam.pan_z
+            let next_p = clamp_pan_xy(st.bounds, prev_x + dx, prev_z + dz)
+            st.cam.pan_x = next_p.x
+            st.cam.pan_z = next_p.z
+
+            // 慣性減衰パン用の平滑化速度を推定
+            let inst_vx = (next_p.x - prev_x) * 45.0
+            let inst_vz = (next_p.z - prev_z) * 45.0
+            st.pan_vx = st.pan_vx * 0.45 + std.f32.clamp(inst_vx, -18.0, 18.0) * 0.55
+            st.pan_vz = st.pan_vz * 0.45 + std.f32.clamp(inst_vz, -18.0, 18.0) * 0.55
+            return outcome_none()
+        }
+
+        if st.drag_mode == DRAG_PIECE && st.drag_pref_code >= 1 && st.drag_pref_code <= st.num_pieces {
+            let eff_py = if st.is_touch { py - touch_lift_px } else { py }
+            let wp = app21.math_geo.screen_to_plane_xz(st.cam, px, eff_py, st.vw, st.vh, DRAG_LIFT_Y)
+            let idx = (st.drag_pref_code - 1).to_u64()
+            let pm = st.pieces[idx]
+            pm.target_x = wp.x
+            pm.target_y = DRAG_LIFT_Y
+            pm.target_z = wp.z
+            pm.target_scale = 1.0
+            pm.mode = PIECE_LIFTED
+            st.pieces[idx] = pm
+        }
+        return outcome_none()
+    }
+
+    if kind == PTR_UP || kind == PTR_CANCEL {
+        let was_mode = st.drag_mode
+        let was_slot = st.drag_slot
+        let was_code = st.drag_pref_code
+        let moved = st.drag_moved_px
+        let touch_flag = st.is_touch
+
+        st.drag_mode = DRAG_NONE
+        st.drag_slot = -1
+        st.drag_pref_code = 0
+
+        if was_mode == DRAG_PIECE && was_slot >= 0 && was_code >= 1 && was_code <= st.num_pieces {
+            // 短タップ（移動量が CSS 基準閾値未満かつ PTR_UP）→ 片手タップ選択モード切替
+            if kind == PTR_UP && moved < tap_max_px {
+                if st.selected_slot == was_slot {
+                    st.selected_slot = -1
+                } else {
+                    st.selected_slot = was_slot
+                }
+                start_return_to_tray(mut st, was_slot.to_u32(), was_code, table)
+                return PointerOutcome {
+                    event_kind: EVENT_SELECT_SLOT,
+                    pref_code: was_code,
+                    slot_idx: st.selected_slot,
+                    refill_code: 0,
+                    is_large_pref: false,
+                }
+            }
+
+            // ドラッグ後のドロップ判定
+            if kind == PTR_UP {
+                let eff_py = if touch_flag { py - touch_lift_px } else { py }
+                let drop_w = app21.math_geo.screen_to_plane_xz(st.cam, px, eff_py, st.vw, st.vh, PLACED_Y)
+                let pref = table[(was_code - 1).to_u64()]
+                // トレイ帯上にそのまま戻した場合以外でスナップ嵌合判定
+                let ny = py / st.vh
+                if ny < TRAY_TOP_NORM && check_piece_snap(st, drop_w.x, drop_w.z, pref) {
+                    if st.selected_slot == was_slot {
+                        st.selected_slot = -1
+                    }
+                    return commit_snap_place(mut st, mut puzzle, table, was_slot.to_u32())
+                }
+                // 外れドロップ: ミス記録して元スロットへバネ自動返却（盤面に絶対残さない）
+                if ny < TRAY_TOP_NORM {
+                    app21.puzzle.record_miss(mut puzzle, was_slot.to_u32())
+                }
+            }
+            start_return_to_tray(mut st, was_slot.to_u32(), was_code, table)
+            return PointerOutcome {
+                event_kind: EVENT_MISS_RETURN,
+                pref_code: was_code,
+                slot_idx: was_slot,
+                refill_code: 0,
+                is_large_pref: false,
+            }
+        }
+
+        if was_mode == DRAG_PAN && kind == PTR_UP && moved < tap_max_px {
+            // 盤面短タップ: 慣性速度をクリアしてタップ処理を行う
+            st.pan_vx = 0.0
+            st.pan_vz = 0.0
+            let ny = py / st.vh
+            let allow_board_tap = puzzle.course_id == app21.map_types.COURSE_ENCYCLOPEDIA
+                || app21.puzzle.is_completed(puzzle)
+                || ny < TRAY_TOP_NORM
+            if allow_board_tap {
+                let tap_w = app21.math_geo.screen_to_plane_xz(st.cam, px, py, st.vw, st.vh, PLACED_Y)
+                // 片手タップ選択中なら正解スロットへのタップ嵌合を判定する
+                if st.selected_slot >= 0 && st.selected_slot < 3 {
+                    let s_u = st.selected_slot.to_u32()
+                    let sel_code_i = puzzle.tray_slots[s_u.to_u64()]
+                    if sel_code_i >= 1 && sel_code_i <= st.num_pieces.to_i32() {
+                        let sel_code = sel_code_i.to_u32()
+                        let pref = table[(sel_code - 1).to_u64()]
+                        if check_piece_snap(st, tap_w.x, tap_w.z, pref) {
+                            let idx = (sel_code - 1).to_u64()
+                            let pm = st.pieces[idx]
+                            pm.x = tap_w.x
+                            pm.y = DRAG_LIFT_Y * 0.7
+                            pm.z = tap_w.z
+                            pm.scale = 1.0
+                            st.pieces[idx] = pm
+                            st.selected_slot = -1
+                            return commit_snap_place(mut st, mut puzzle, table, s_u)
+                        }
+                        // 外れタップ: ミス記録＋軽いトレイシェイク（選択状態は維持）
+                        app21.puzzle.record_miss(mut puzzle, s_u)
+                        st.tray_shake[s_u.to_u64()] = 1.0
+                        return PointerOutcome {
+                            event_kind: EVENT_MISS_RETURN,
+                            pref_code: sel_code,
+                            slot_idx: st.selected_slot,
+                            refill_code: 0,
+                            is_large_pref: false,
+                        }
+                    }
+                }
+
+                // 未選択時の配置済みピース短タップ → カルテ通知用イベント
+                let tapped = pick_board_pref(st, tap_w.x, tap_w.z, puzzle, table)
+                if tapped != 0 {
+                    return PointerOutcome {
+                        event_kind: EVENT_TAP_KARTE,
+                        pref_code: tapped,
+                        slot_idx: -1,
+                        refill_code: 0,
+                        is_large_pref: false,
+                    }
+                }
+            }
+        }
+    }
+
+    outcome_none()
+}
+
+// 1 フレーム分の物理・慣性パン・エッジオートパン・全ピースバネ補間更新（完全ゼロアロケーション）
+pub fn step(mut st: PhysicsState, dt_raw: f32) {
+    let dt = if std.f32.is_finite(dt_raw) {
+        std.f32.clamp(dt_raw, 0.0, 0.05)
+    } else {
+        0.0
+    }
+    if dt <= 0.0 {
+        return
+    }
+
+    // 1. ピースドラッグ中の画面端エッジ・オートパン
+    if st.drag_mode == DRAG_PIECE && st.drag_pref_code >= 1 && st.drag_pref_code <= st.num_pieces {
+        let nx = st.last_px / st.vw
+        let ny = st.last_py / st.vh
+        let auto_vx: f32 = 0.0
+        let auto_vz: f32 = 0.0
+        if nx < EDGE_PAN_MARGIN_X {
+            auto_vx = -EDGE_PAN_SPEED * std.f32.clamp((EDGE_PAN_MARGIN_X - nx) / EDGE_PAN_MARGIN_X, 0.0, 1.0)
+        } else if nx > 1.0 - EDGE_PAN_MARGIN_X {
+            auto_vx = EDGE_PAN_SPEED * std.f32.clamp((nx - (1.0 - EDGE_PAN_MARGIN_X)) / EDGE_PAN_MARGIN_X, 0.0, 1.0)
+        }
+        if ny < EDGE_PAN_MARGIN_TOP {
+            auto_vz = -EDGE_PAN_SPEED * std.f32.clamp((EDGE_PAN_MARGIN_TOP - ny) / EDGE_PAN_MARGIN_TOP, 0.0, 1.0)
+        } else if ny > TRAY_TOP_NORM - 0.08 && ny < TRAY_TOP_NORM {
+            auto_vz = EDGE_PAN_SPEED * std.f32.clamp((ny - (TRAY_TOP_NORM - 0.08)) / 0.08, 0.0, 1.0)
+        }
+        if std.f32.abs(auto_vx) > 1.0e-4 || std.f32.abs(auto_vz) > 1.0e-4 {
+            let next_p = clamp_pan_xy(st.bounds, st.cam.pan_x + auto_vx * dt, st.cam.pan_z + auto_vz * dt)
+            st.cam.pan_x = next_p.x
+            st.cam.pan_z = next_p.z
+            let touch_lift_px = TOUCH_LIFT_OFFSET_PX * ui_px_scale(st)
+            let eff_py = if st.is_touch { st.last_py - touch_lift_px } else { st.last_py }
+            let wp = app21.math_geo.screen_to_plane_xz(st.cam, st.last_px, eff_py, st.vw, st.vh, DRAG_LIFT_Y)
+            let idx = (st.drag_pref_code - 1).to_u64()
+            let pm = st.pieces[idx]
+            pm.target_x = wp.x
+            pm.target_z = wp.z
+            st.pieces[idx] = pm
+        }
+    }
+
+    // 2. 目標座標への臨界減衰スライド移動（ミニレーダー等）
+    if st.pan_target_active {
+        let dx = st.pan_target_x - st.cam.pan_x
+        let dz = st.pan_target_z - st.cam.pan_z
+        let k = 1.0 - std.f32.exp(-10.5 * dt)
+        let next_p = clamp_pan_xy(st.bounds, st.cam.pan_x + dx * k, st.cam.pan_z + dz * k)
+        st.cam.pan_x = next_p.x
+        st.cam.pan_z = next_p.z
+        if std.f32.abs(st.pan_target_x - st.cam.pan_x) < EPS_POS
+            && std.f32.abs(st.pan_target_z - st.cam.pan_z) < EPS_POS
+        {
+            st.cam.pan_x = st.pan_target_x
+            st.cam.pan_z = st.pan_target_z
+            st.pan_target_active = false
+        }
+    } else if st.drag_mode != DRAG_PAN {
+        // 3. 盤面パンの慣性減衰＋境界クランプ
+        let speed = std.f32.sqrt(st.pan_vx * st.pan_vx + st.pan_vz * st.pan_vz)
+        if speed > EPS_VEL {
+            let next_p = clamp_pan_xy(
+                st.bounds,
+                st.cam.pan_x + st.pan_vx * dt,
+                st.cam.pan_z + st.pan_vz * dt,
+            )
+            // 境界に当たったらその軸の速度をゼロにして跳ね返り暴れを防ぐ
+            if next_p.x <= st.bounds.min_x + 1.0e-4 || next_p.x >= st.bounds.max_x - 1.0e-4 {
+                st.pan_vx = 0.0
+            }
+            if next_p.z <= st.bounds.min_z + 1.0e-4 || next_p.z >= st.bounds.max_z - 1.0e-4 {
+                st.pan_vz = 0.0
+            }
+            st.cam.pan_x = next_p.x
+            st.cam.pan_z = next_p.z
+            let damp = std.f32.exp(-8.5 * dt)
+            st.pan_vx = st.pan_vx * damp
+            st.pan_vz = st.pan_vz * damp
+            if std.f32.sqrt(st.pan_vx * st.pan_vx + st.pan_vz * st.pan_vz) <= EPS_VEL {
+                st.pan_vx = 0.0
+                st.pan_vz = 0.0
+            }
+        } else {
+            st.pan_vx = 0.0
+            st.pan_vz = 0.0
+        }
+    }
+
+    // 4. 全有効ピースのバネ補間・スケール補間・ハイライト余韻減衰
+    let follow_k = 1.0 - std.f32.exp(-22.0 * dt)
+    let spring_k: f32 = 240.0
+    let spring_c: f32 = 26.0
+    for i in 0..st.num_pieces.to_u64() {
+        let pm = st.pieces[i]
+        let changed = false
+
+        if pm.mode == PIECE_LIFTED {
+            pm.x = pm.x + (pm.target_x - pm.x) * follow_k
+            pm.y = pm.y + (pm.target_y - pm.y) * follow_k
+            pm.z = pm.z + (pm.target_z - pm.z) * follow_k
+            pm.scale = pm.scale + (pm.target_scale - pm.scale) * follow_k
+            pm.vx = 0.0
+            pm.vy = 0.0
+            pm.vz = 0.0
+            changed = true
+        } else if pm.mode == PIECE_SNAPPING || pm.mode == PIECE_RETURNING {
+            let ax = (pm.target_x - pm.x) * spring_k - pm.vx * spring_c
+            let ay = (pm.target_y - pm.y) * spring_k - pm.vy * spring_c
+            let az = (pm.target_z - pm.z) * spring_k - pm.vz * spring_c
+            pm.vx = pm.vx + ax * dt
+            pm.vy = pm.vy + ay * dt
+            pm.vz = pm.vz + az * dt
+            pm.x = pm.x + pm.vx * dt
+            pm.y = pm.y + pm.vy * dt
+            pm.z = pm.z + pm.vz * dt
+            pm.scale = pm.scale + (pm.target_scale - pm.scale) * follow_k
+
+            let err_p = std.f32.abs(pm.target_x - pm.x)
+                + std.f32.abs(pm.target_y - pm.y)
+                + std.f32.abs(pm.target_z - pm.z)
+                + std.f32.abs(pm.target_scale - pm.scale)
+            let err_v = std.f32.abs(pm.vx) + std.f32.abs(pm.vy) + std.f32.abs(pm.vz)
+            if err_p < EPS_POS && err_v < EPS_VEL {
+                pm.x = pm.target_x
+                pm.y = pm.target_y
+                pm.z = pm.target_z
+                pm.scale = pm.target_scale
+                pm.vx = 0.0
+                pm.vy = 0.0
+                pm.vz = 0.0
+                pm.mode = PIECE_REST
+            }
+            changed = true
+        }
+
+        if pm.flash > 0.0 {
+            pm.flash = std.f32.max(0.0, pm.flash - dt * 2.4)
+            if pm.flash < 0.002 {
+                pm.flash = 0.0
+            }
+            changed = true
+        }
+
+        if changed {
+            st.pieces[i] = pm
+        }
+    }
+
+    // 5. 外れタップ時のトレイシェイク減衰＋注目ピース浮上補間
+    for s in 0..3 {
+        if st.tray_shake[s] > 0.0 {
+            let next_sh = std.f32.max(0.0, st.tray_shake[s] - dt * 4.5)
+            st.tray_shake[s] = if next_sh < 0.002 { 0.0 } else { next_sh }
+        }
+    }
+    let focus_target: f32 = if st.focus_pref >= 1 && st.focus_pref <= st.num_pieces { 1.0 } else { 0.0 }
+    if std.f32.abs(focus_target - st.focus_lift) > 0.002 {
+        let fk = 1.0 - std.f32.exp(-14.0 * dt)
+        st.focus_lift = st.focus_lift + (focus_target - st.focus_lift) * fk
+        if std.f32.abs(focus_target - st.focus_lift) <= 0.003 {
+            st.focus_lift = focus_target
+        }
+    }
+}
+
+// 完全静止判定: すべての慣性・バネ補間・演出が収束したら false を返し rAF を完全スリープさせる
+pub fn is_busy(st: PhysicsState) -> bool {
+    if st.drag_mode != DRAG_NONE {
+        return true
+    }
+    if st.pan_target_active {
+        return true
+    }
+    if std.f32.abs(st.pan_vx) > EPS_VEL || std.f32.abs(st.pan_vz) > EPS_VEL {
+        return true
+    }
+    let focus_target: f32 = if st.focus_pref >= 1 && st.focus_pref <= st.num_pieces { 1.0 } else { 0.0 }
+    if std.f32.abs(focus_target - st.focus_lift) > 0.003 {
+        return true
+    }
+    for s in 0..3 {
+        if st.tray_shake[s] > 0.001 {
+            return true
+        }
+    }
+    for i in 0..st.num_pieces.to_u64() {
+        let pm = st.pieces[i]
+        if pm.mode != PIECE_REST || pm.flash > 0.001 {
+            return true
+        }
+    }
+    false
+}
+
+// ピース位置・バネ・浮上演出のいずれかが動いているか（シャドウマップ更新判定用）
+pub fn has_moving_pieces(st: PhysicsState) -> bool {
+    if st.drag_mode == DRAG_PIECE {
+        return true
+    }
+    let focus_target: f32 = if st.focus_pref >= 1 && st.focus_pref <= st.num_pieces { 1.0 } else { 0.0 }
+    if std.f32.abs(focus_target - st.focus_lift) > 0.003 {
+        return true
+    }
+    for s in 0..3 {
+        if st.tray_shake[s] > 0.001 {
+            return true
+        }
+    }
+    for i in 0..st.num_pieces.to_u64() {
+        let pm = st.pieces[i]
+        if pm.mode != PIECE_REST {
+            return true
+        }
+    }
+    false
+}

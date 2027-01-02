@@ -1,0 +1,78 @@
+namespace app21.textures
+
+// 起動時軽量 CPU 補助テクスチャ生成（64x64 シームレス RGBA8）
+// R: ブルーノイズ風微細ディザ＆木肌揺らぎ
+// G: 真鍮ヘアライン異方性ブラシ筋（水平ストリーク）
+// B: 導管マイクログレイン補助
+// A: 藍染め海面の刷毛目ムラ
+pub const MICRO_TEX_SIZE: u32 = 64
+
+@overflow(wrap)
+priv fn hash_u32(x: u32) -> u32 {
+    let v = x ^ (x >> 16)
+    v = v * 2246822519
+    v = v ^ (v >> 13)
+    v = v * 3266489917
+    v ^ (v >> 16)
+}
+
+priv fn hash_2d(x: u32, y: u32, salt: u32) -> f32 {
+    let h = hash_u32((x & 63) + ((y & 63) << 6) + (salt << 12))
+    (h & 65535).to_f32() / 65535.0
+}
+
+priv fn clamp_u8(v: f32) -> u8 {
+    let c = std.f32.clamp(v, 0.0, 1.0)
+    (c * 255.0 + 0.5).to_u8()
+}
+
+// 64x64 シームレス・マイクロディテール RGBA8 バイト列を決定論的に生成する
+pub fn build_micro_detail_rgba() -> Vec<u8> {
+    let sz = MICRO_TEX_SIZE.to_u64()
+    let out = Vec.with_capacity<u8>(sz * sz * 4)
+
+    // 水平ヘアライン（行ごと）と海面刷毛目のベースを事前決定
+    for y in 0..sz {
+        let yu = y.to_u32()
+        let row_brush = hash_2d(0, yu, 17) * 0.65 + hash_2d(0, (yu + 1) & 63, 17) * 0.35
+        let sea_row = hash_2d(0, yu, 41) * 0.5 + hash_2d(0, (yu + 63) & 63, 41) * 0.25 + hash_2d(0, (yu + 1) & 63, 41) * 0.25
+        for x in 0..sz {
+            let xu = x.to_u32()
+            // R: 周期空間の微細ノイズ（ディザ＋木肌微細粒）
+            let n0 = hash_2d(xu, yu, 3)
+            let n1 = hash_2d((xu + 1) & 63, yu, 3)
+            let n2 = hash_2d(xu, (yu + 1) & 63, 3)
+            let micro = n0 * 0.72 + (n1 + n2) * 0.14
+
+            // G: 真鍮ブラッシュド・ヘアライン（X方向に長く滑らかなストリーク）
+            let seg = hash_2d(xu >> 3, yu, 29)
+            let seg_n = hash_2d(((xu >> 3) + 1) & 7, yu, 29)
+            let f_seg = (xu & 7).to_f32() / 8.0
+            let brass_line = row_brush * 0.58 + (seg * (1.0 - f_seg) + seg_n * f_seg) * 0.30 + hash_2d(xu, yu, 31) * 0.12
+
+            // B: 導管マイクログレイン（X方向に伸ばした細かい木繊維）
+            let g0 = hash_2d(xu >> 2, yu, 53)
+            let g1 = hash_2d(((xu >> 2) + 1) & 15, yu, 53)
+            let fg = (xu & 3).to_f32() / 4.0
+            let grain = (g0 * (1.0 - fg) + g1 * fg) * 0.70 + hash_2d(xu, yu, 59) * 0.30
+
+            // A: 藍染め・青磁海面の穏やかな刷毛目（低コントラストで上品な深み）
+            let s0 = hash_2d(xu >> 3, yu >> 1, 71)
+            let s1 = hash_2d(((xu >> 3) + 1) & 7, yu >> 1, 71)
+            let fs = (xu & 7).to_f32() / 8.0
+            let sea = sea_row * 0.45 + (s0 * (1.0 - fs) + s1 * fs) * 0.45 + n0 * 0.10
+
+            out.push(clamp_u8(micro))
+            out.push(clamp_u8(brass_line))
+            out.push(clamp_u8(grain))
+            out.push(clamp_u8(sea))
+        }
+    }
+    out
+}
+
+// マイクロディテールテクスチャを WebGL2 へアップロード（REPEAT + ミップ生成: fmt=0）
+pub fn upload_micro_detail_tex() -> u32 needs { app21.host.Gl } {
+    let pixels = build_micro_detail_rgba()
+    app21.host.Gl.image(0, MICRO_TEX_SIZE, MICRO_TEX_SIZE, 0, pixels)
+}

@@ -1,0 +1,516 @@
+namespace app21.puzzle
+
+pub const MAX_PIECES: u32 = 64
+pub const NUM_PREFS: u32 = 47
+pub const TRAY_SLOTS: u32 = 3
+
+// 日本 47bit 全体マスク（下位 32bit = 1..32, 上位 15bit = 33..47）
+pub const ALL_PREFS_LO: u32 = 4294967295
+pub const ALL_PREFS_HI: u32 = 32767
+
+// ピースの配置状態
+pub const STATE_UNPLACED: u8 = 0
+pub const STATE_IN_TRAY: u8 = 1
+pub const STATE_PLACED: u8 = 2
+pub const STATE_LOCKED_BG: u8 = 3
+
+// 完全 Copy・固定長配列 (MAX_PIECES=64)・ヒープ確保ゼロのパズル進行状態
+@derive(Copy)
+pub struct PuzzleState {
+    pub num_pieces: u32
+    pub course_id: u32
+    pub target_mask_lo: u32
+    pub target_mask_hi: u32
+    pub placed_mask_lo: u32
+    pub placed_mask_hi: u32
+    pub locked_mask_lo: u32
+    pub locked_mask_hi: u32
+    pub pref_state: [u8; 64]
+    pub tray_slots: [i32; 3]
+    pub queue: [u8; 64]
+    pub queue_head: u32
+    pub queue_len: u32
+    pub target_total: u32
+    pub placed_count: u32
+    pub miss_total: u32
+    pub miss_by_pref: [u16; 64]
+    pub rng_state: u64
+}
+
+// 決定論的 Xorshift64* 擬似乱数生成器
+@overflow(wrap)
+priv fn next_rng64(state: u64) -> u64 {
+    let x = if state == 0 { 88172645463325252 } else { state }
+    x = x ^ (x >> 12)
+    x = x ^ (x << 25)
+    x = x ^ (x >> 27)
+    x * 2685821657736338717
+}
+
+// ピース数 n (0..=64) に対する全ビット ON マスク (lo32, hi32) をシフトオーバーフローなしで安全に返す
+pub fn full_mask_for_count(n: u32) -> (u32, u32) {
+    if n == 0 {
+        return (0, 0)
+    }
+    if n < 32 {
+        return ((1 << n) - 1, 0)
+    }
+    if n == 32 {
+        return (4294967295, 0)
+    }
+    if n < 64 {
+        return (4294967295, (1 << (n - 32)) - 1)
+    }
+    (4294967295, 4294967295)
+}
+
+priv fn clamp_piece_count(n: u32) -> u32 {
+    if n < 1 {
+        return 1
+    }
+    if n > MAX_PIECES {
+        return MAX_PIECES
+    }
+    n
+}
+
+pub fn mask_has(lo: u32, hi: u32, code: u32) -> bool {
+    if code < 1 || code > MAX_PIECES {
+        return false
+    }
+    let idx = code - 1
+    if idx < 32 {
+        ((lo >> idx) & 1) != 0
+    } else {
+        ((hi >> (idx - 32)) & 1) != 0
+    }
+}
+
+priv fn mask_set_pair(lo: u32, hi: u32, code: u32) -> (u32, u32) {
+    if code < 1 || code > MAX_PIECES {
+        return (lo, hi)
+    }
+    let idx = code - 1
+    if idx < 32 {
+        (lo | (1 << idx), hi)
+    } else {
+        (lo, hi | (1 << (idx - 32)))
+    }
+}
+
+priv fn popcount_n(lo: u32, hi: u32, n: u32) -> u32 {
+    let lim = if n > MAX_PIECES { MAX_PIECES } else { n }
+    let cnt: u32 = 0
+    for i in 0..lim.to_u64() {
+        if mask_has(lo, hi, (i + 1).to_u32()) {
+            cnt += 1
+        }
+    }
+    cnt
+}
+
+pub fn puzzle_new_for_count(num_pieces: u32) -> PuzzleState {
+    let n = clamp_piece_count(num_pieces)
+    let full = full_mask_for_count(n)
+    let st_arr: [u8; 64] = [STATE_UNPLACED; 64]
+    for i in 0..n.to_u64() {
+        st_arr[i] = STATE_LOCKED_BG
+    }
+    PuzzleState {
+        num_pieces: n,
+        course_id: app21.map_types.COURSE_ALL_JAPAN,
+        target_mask_lo: 0,
+        target_mask_hi: 0,
+        placed_mask_lo: 0,
+        placed_mask_hi: 0,
+        locked_mask_lo: full.0,
+        locked_mask_hi: full.1,
+        pref_state: st_arr,
+        tray_slots: [0; 3],
+        queue: [0; 64],
+        queue_head: 0,
+        queue_len: 0,
+        target_total: 0,
+        placed_count: 0,
+        miss_total: 0,
+        miss_by_pref: [0; 64],
+        rng_state: 1,
+    }
+}
+
+pub fn puzzle_new() -> PuzzleState {
+    puzzle_new_for_count(NUM_PREFS)
+}
+
+// 任意の N-bit (1..=64) 対象マスクでコースを初期化する共通処理
+priv fn init_from_mask(
+    mut st: PuzzleState,
+    num_pieces: u32,
+    course_id: u32,
+    raw_lo: u32,
+    raw_hi: u32,
+    seed: u64,
+) {
+    let n = clamp_piece_count(num_pieces)
+    let full = full_mask_for_count(n)
+    let t_lo = raw_lo & full.0
+    let t_hi = raw_hi & full.1
+    let l_lo = full.0 ^ t_lo
+    let l_hi = full.1 ^ t_hi
+
+    st.num_pieces = n
+    st.course_id = course_id
+    st.target_mask_lo = t_lo
+    st.target_mask_hi = t_hi
+    st.placed_mask_lo = 0
+    st.placed_mask_hi = 0
+    st.locked_mask_lo = l_lo
+    st.locked_mask_hi = l_hi
+    st.pref_state = [STATE_UNPLACED; 64]
+    st.tray_slots = [0; 3]
+    st.queue = [0; 64]
+    st.queue_head = 0
+    st.queue_len = 0
+    st.placed_count = 0
+    st.miss_total = 0
+    st.miss_by_pref = [0; 64]
+    st.rng_state = if seed == 0 { 20260421 } else { seed }
+
+    // 対象ピースを出題プール配列へ集め、非対象ピースは最初から背景基準ピース（locked_bg）にする
+    let pool: [u8; 64] = [0; 64]
+    let pool_len: u32 = 0
+    for i in 0..n.to_u64() {
+        let code = (i + 1).to_u32()
+        if mask_has(t_lo, t_hi, code) {
+            st.pref_state[i] = STATE_UNPLACED
+            pool[pool_len.to_u64()] = code.to_u8()
+            pool_len += 1
+        } else {
+            st.pref_state[i] = STATE_LOCKED_BG
+        }
+    }
+    st.target_total = pool_len
+
+    // 決定論的 Fisher-Yates シャッフル
+    if pool_len > 1 {
+        let rem = pool_len - 1
+        while rem > 0 {
+            st.rng_state = next_rng64(st.rng_state)
+            let j = (st.rng_state % (rem + 1).to_u64()).to_u32()
+            let a = pool[rem.to_u64()]
+            pool[rem.to_u64()] = pool[j.to_u64()]
+            pool[j.to_u64()] = a
+            rem -= 1
+        }
+    }
+
+    // 先頭から最大 3 個を手元トレイへ充填し、残りを待機キューへ格納する
+    let idx: u32 = 0
+    for s in 0..3 {
+        if idx < pool_len {
+            let code = pool[idx.to_u64()].to_u32()
+            st.tray_slots[s] = code.to_i32()
+            st.pref_state[(code - 1).to_u64()] = STATE_IN_TRAY
+            idx += 1
+        }
+    }
+
+    let q_idx: u32 = 0
+    while idx < pool_len {
+        let code = pool[idx.to_u64()]
+        st.queue[q_idx.to_u64()] = code
+        st.pref_state[(code.to_u32() - 1).to_u64()] = STATE_UNPLACED
+        q_idx += 1
+        idx += 1
+    }
+    st.queue_head = 0
+    st.queue_len = q_idx
+}
+
+// 任意ボード（日本・世界 6 州共通）でサブコース (0..=5)、全域 (6)、図鑑観察 (7: 全ピース配置済み開始) を開始する
+pub fn start_course_with_table(
+    mut st: PuzzleState,
+    table: [app21.map_types.PrefSummary; 64],
+    num_pieces: u32,
+    course_id: u32,
+    seed: u64,
+) {
+    let n = clamp_piece_count(num_pieces)
+    let full = full_mask_for_count(n)
+
+    if course_id == app21.map_types.COURSE_ENCYCLOPEDIA {
+        st.num_pieces = n
+        st.course_id = app21.map_types.COURSE_ENCYCLOPEDIA
+        st.target_mask_lo = full.0
+        st.target_mask_hi = full.1
+        st.placed_mask_lo = full.0
+        st.placed_mask_hi = full.1
+        st.locked_mask_lo = 0
+        st.locked_mask_hi = 0
+        st.pref_state = [STATE_UNPLACED; 64]
+        for i in 0..n.to_u64() {
+            st.pref_state[i] = STATE_PLACED
+        }
+        st.tray_slots = [0; 3]
+        st.queue = [0; 64]
+        st.queue_head = 0
+        st.queue_len = 0
+        st.target_total = n
+        st.placed_count = n
+        st.miss_total = 0
+        st.miss_by_pref = [0; 64]
+        st.rng_state = if seed == 0 { 20260421 } else { seed }
+        return
+    }
+
+    let eff_course = if course_id <= app21.map_types.COURSE_ALL_JAPAN {
+        course_id
+    } else {
+        app21.map_types.COURSE_ALL_JAPAN
+    }
+    if eff_course == app21.map_types.COURSE_ALL_JAPAN {
+        init_from_mask(mut st, n, eff_course, full.0, full.1, seed)
+        return
+    }
+
+    let lo: u32 = 0
+    let hi: u32 = 0
+    for i in 0..n.to_u64() {
+        let code = (i + 1).to_u32()
+        if table[i].course_id == eff_course {
+            let pair = mask_set_pair(lo, hi, code)
+            lo = pair.0
+            hi = pair.1
+        }
+    }
+    init_from_mask(mut st, n, eff_course, lo, hi, seed)
+}
+
+// 日本 47 都道府県ボード向け後方互換ラッパー
+pub fn start_course(mut st: PuzzleState, course_id: u32, seed: u64) {
+    let table = app21.map_types.default_pref_table()
+    start_course_with_table(mut st, table, NUM_PREFS, course_id, seed)
+}
+
+// 任意ボードのカスタム 64bit マスクでコースを開始する
+pub fn start_custom_mask_for_count(
+    mut st: PuzzleState,
+    num_pieces: u32,
+    mask_lo: u32,
+    mask_hi: u32,
+    seed: u64,
+) {
+    init_from_mask(mut st, num_pieces, app21.map_types.COURSE_CUSTOM_MASK, mask_lo, mask_hi, seed)
+}
+
+// 現在ボードのピース数を維持したままカスタムマスクでコースを開始する
+pub fn start_custom_mask(mut st: PuzzleState, mask_lo: u32, mask_hi: u32, seed: u64) {
+    let n = clamp_piece_count(st.num_pieces)
+    init_from_mask(mut st, n, app21.map_types.COURSE_CUSTOM_MASK, mask_lo, mask_hi, seed)
+}
+
+// 手元スロット slot_idx (0..3) のピースが正解嵌合したときの遷移＆同スロット補充
+// 他の 2 スロットのピース位置には一切触れない。戻り値は新しく補充されたピースコード（空なら 0、不正なら -1）
+pub fn place_from_slot(mut st: PuzzleState, slot_idx: u32) -> i32 {
+    if slot_idx >= TRAY_SLOTS {
+        return -1
+    }
+    let code_i = st.tray_slots[slot_idx.to_u64()]
+    if code_i <= 0 || code_i > st.num_pieces.to_i32() {
+        return -1
+    }
+    let code = code_i.to_u32()
+    let p_idx = (code - 1).to_u64()
+    if st.pref_state[p_idx] != STATE_IN_TRAY {
+        return -1
+    }
+
+    // 嵌合済みへ遷移
+    st.pref_state[p_idx] = STATE_PLACED
+    let pair = mask_set_pair(st.placed_mask_lo, st.placed_mask_hi, code)
+    st.placed_mask_lo = pair.0
+    st.placed_mask_hi = pair.1
+    st.placed_count += 1
+
+    // 空きになった slot_idx その場所へだけ待機キューから次の 1 個を補充する
+    if st.queue_head < st.queue_len {
+        let next_code = st.queue[st.queue_head.to_u64()].to_u32()
+        st.queue_head += 1
+        st.tray_slots[slot_idx.to_u64()] = next_code.to_i32()
+        st.pref_state[(next_code - 1).to_u64()] = STATE_IN_TRAY
+        return next_code.to_i32()
+    }
+    st.tray_slots[slot_idx.to_u64()] = 0
+    0
+}
+
+// 外れドロップ／外れタップ時のミス記録（トレイの配置状態は一切変えない）
+pub fn record_miss(mut st: PuzzleState, slot_idx: u32) {
+    if slot_idx >= TRAY_SLOTS {
+        return
+    }
+    let code_i = st.tray_slots[slot_idx.to_u64()]
+    if code_i <= 0 || code_i > st.num_pieces.to_i32() {
+        return
+    }
+    let p_idx = (code_i - 1).to_u64()
+    if st.miss_total < 4294967295 {
+        st.miss_total += 1
+    }
+    if st.miss_by_pref[p_idx] < 65535 {
+        st.miss_by_pref[p_idx] += 1
+    }
+}
+
+pub fn is_completed(st: PuzzleState) -> bool {
+    st.placed_count == st.target_total
+}
+
+pub fn remaining_count(st: PuzzleState) -> u32 {
+    if st.placed_count >= st.target_total {
+        return 0
+    }
+    st.target_total - st.placed_count
+}
+
+pub fn queue_remaining(st: PuzzleState) -> u32 {
+    if st.queue_head >= st.queue_len {
+        return 0
+    }
+    st.queue_len - st.queue_head
+}
+
+pub fn is_pref_on_board(st: PuzzleState, code: u32) -> bool {
+    if code < 1 || code > st.num_pieces {
+        return false
+    }
+    let s = st.pref_state[(code - 1).to_u64()]
+    s == STATE_PLACED || s == STATE_LOCKED_BG
+}
+
+// 完全分割不変条件の厳密検査（1..=64 ピース対応）:
+// 1. target_mask と locked_mask は全 num_pieces の完全分割（交差ゼロ・和集合 = full_mask_for_count(num_pieces)）
+// 2. target_mask == placed_mask ⊔ tray_mask ⊔ queue_mask（三者が互いに素かつ重複ゼロ）
+// 3. 各ピースの pref_state・placed_count・target_total がマスクと完全一致する
+pub fn check_invariant(st: PuzzleState) -> bool {
+    if st.num_pieces < 1 || st.num_pieces > MAX_PIECES {
+        return false
+    }
+    let n = st.num_pieces
+    let full = full_mask_for_count(n)
+    let unused_lo = full.0 ^ 4294967295
+    let unused_hi = full.1 ^ 4294967295
+
+    // 有効範囲外のゴミビットが無いこと
+    if (st.target_mask_lo & unused_lo) != 0 || (st.target_mask_hi & unused_hi) != 0 {
+        return false
+    }
+    if (st.locked_mask_lo & unused_lo) != 0 || (st.locked_mask_hi & unused_hi) != 0 {
+        return false
+    }
+    if (st.placed_mask_lo & unused_lo) != 0 || (st.placed_mask_hi & unused_hi) != 0 {
+        return false
+    }
+
+    // target と locked が完全補集合であること
+    if (st.target_mask_lo & st.locked_mask_lo) != 0 || (st.target_mask_hi & st.locked_mask_hi) != 0 {
+        return false
+    }
+    if (st.target_mask_lo | st.locked_mask_lo) != full.0
+        || (st.target_mask_hi | st.locked_mask_hi) != full.1
+    {
+        return false
+    }
+
+    // placed は target の部分集合で、popcount が一致すること
+    if (st.placed_mask_lo & st.locked_mask_lo) != 0 || (st.placed_mask_hi & st.locked_mask_hi) != 0 {
+        return false
+    }
+    if popcount_n(st.target_mask_lo, st.target_mask_hi, n) != st.target_total {
+        return false
+    }
+    if popcount_n(st.placed_mask_lo, st.placed_mask_hi, n) != st.placed_count {
+        return false
+    }
+
+    // 手元 3 スロット集合の検証（範囲内・重複ゼロ・placed/locked と非交差）
+    let tray_lo: u32 = 0
+    let tray_hi: u32 = 0
+    for s in 0..3 {
+        let code_i = st.tray_slots[s]
+        if code_i == 0 {
+            continue
+        }
+        if code_i < 1 || code_i > n.to_i32() {
+            return false
+        }
+        let code = code_i.to_u32()
+        if mask_has(tray_lo, tray_hi, code) {
+            return false
+        }
+        if !mask_has(st.target_mask_lo, st.target_mask_hi, code) {
+            return false
+        }
+        if mask_has(st.placed_mask_lo, st.placed_mask_hi, code) {
+            return false
+        }
+        let pair = mask_set_pair(tray_lo, tray_hi, code)
+        tray_lo = pair.0
+        tray_hi = pair.1
+    }
+
+    // 待機キュー集合の検証
+    if st.queue_head > st.queue_len || st.queue_len > n {
+        return false
+    }
+    let q_lo: u32 = 0
+    let q_hi: u32 = 0
+    let qi = st.queue_head
+    while qi < st.queue_len {
+        let code = st.queue[qi.to_u64()].to_u32()
+        if code < 1 || code > n {
+            return false
+        }
+        if mask_has(q_lo, q_hi, code) {
+            return false
+        }
+        if mask_has(tray_lo, tray_hi, code) {
+            return false
+        }
+        if mask_has(st.placed_mask_lo, st.placed_mask_hi, code) {
+            return false
+        }
+        if !mask_has(st.target_mask_lo, st.target_mask_hi, code) {
+            return false
+        }
+        let pair = mask_set_pair(q_lo, q_hi, code)
+        q_lo = pair.0
+        q_hi = pair.1
+        qi += 1
+    }
+
+    // placed ⊔ tray ⊔ queue == target
+    let union_lo = st.placed_mask_lo | tray_lo | q_lo
+    let union_hi = st.placed_mask_hi | tray_hi | q_hi
+    if union_lo != st.target_mask_lo || union_hi != st.target_mask_hi {
+        return false
+    }
+
+    // 有効ピース 0..n の pref_state 配列が各マスクと完全一致すること
+    for i in 0..n.to_u64() {
+        let code = (i + 1).to_u32()
+        let expected: u8 = if mask_has(st.locked_mask_lo, st.locked_mask_hi, code) {
+            STATE_LOCKED_BG
+        } else if mask_has(st.placed_mask_lo, st.placed_mask_hi, code) {
+            STATE_PLACED
+        } else if mask_has(tray_lo, tray_hi, code) {
+            STATE_IN_TRAY
+        } else {
+            STATE_UNPLACED
+        }
+        if st.pref_state[i] != expected {
+            return false
+        }
+    }
+    true
+}

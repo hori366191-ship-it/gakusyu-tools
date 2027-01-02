@@ -20,7 +20,8 @@
   --gakusyu-sci:  var(--color-lilac-sketch);      /* #b291de */
   --gakusyu-tool: var(--color-peach-sketch);      /* #f5b161 */
   --gakusyu-jp:   var(--color-coral-sketch);      /* #f38e84 — 国語（朱・紅） */
-  /* 予備: lime / slate / marigold */
+  --gakusyu-soc:  var(--color-marigold-sketch);   /* #e1c427 — 社会（山吹・真鍮） */
+  /* 予備: lime / slate */
 }
 
 /* ============================================================
@@ -70,6 +71,7 @@ html[data-theme="pop"] .sec--math .section__bar { background: var(--gakusyu-math
 html[data-theme="pop"] .sec--eng  .section__bar { background: var(--gakusyu-eng) !important; }
 html[data-theme="pop"] .sec--sci  .section__bar { background: var(--gakusyu-sci) !important; }
 html[data-theme="pop"] .sec--jp   .section__bar { background: var(--gakusyu-jp) !important; }
+html[data-theme="pop"] .sec--soc  .section__bar { background: var(--gakusyu-soc) !important; }
 html[data-theme="pop"] .sec--tool .section__bar { background: var(--gakusyu-tool) !important; }
 html[data-theme="pop"] .section__title {
   font-family: var(--font-jp-mono);
@@ -105,6 +107,7 @@ html[data-theme="pop"] .subj--math { border-top-color: var(--gakusyu-math) !impo
 html[data-theme="pop"] .subj--eng  { border-top-color: var(--gakusyu-eng) !important; border-top-width: 3px !important; }
 html[data-theme="pop"] .subj--sci  { border-top-color: var(--gakusyu-sci) !important; border-top-width: 3px !important; }
 html[data-theme="pop"] .subj--jp   { border-top-color: var(--gakusyu-jp) !important; border-top-width: 3px !important; }
+html[data-theme="pop"] .subj--soc  { border-top-color: var(--gakusyu-soc) !important; border-top-width: 3px !important; }
 html[data-theme="pop"] .subj--tool { border-top-color: var(--gakusyu-tool) !important; border-top-width: 3px !important; }
 
 /* Icon: グラデをやめ、単色 + ハードな縁 */
@@ -116,6 +119,8 @@ html[data-theme="pop"] .subj--math .card__icon { background: var(--gakusyu-math)
 html[data-theme="pop"] .subj--eng  .card__icon { background: var(--gakusyu-eng) !important; }
 html[data-theme="pop"] .subj--sci  .card__icon { background: var(--gakusyu-sci) !important; }
 html[data-theme="pop"] .subj--jp   .card__icon { background: var(--gakusyu-jp) !important; }
+html[data-theme="pop"] .subj--soc  .card__icon { background: var(--gakusyu-soc) !important; }
+html[data-theme="pop"] .subj--soc  .card__icon svg { stroke: var(--color-charcoal-ink) !important; }
 html[data-theme="pop"] .subj--tool .card__icon { background: var(--gakusyu-tool) !important; }
 
 /* Title / Desc: 日本語は等幅寄りに、字間を広げる */
@@ -147,6 +152,7 @@ html[data-theme="pop"] .subj--math .card__btn,
 html[data-theme="pop"] .subj--eng  .card__btn,
 html[data-theme="pop"] .subj--sci  .card__btn,
 html[data-theme="pop"] .subj--jp   .card__btn,
+html[data-theme="pop"] .subj--soc  .card__btn,
 html[data-theme="pop"] .subj--tool .card__btn {
   background: var(--color-sky-crayon) !important;
   color: var(--color-charcoal-ink) !important;

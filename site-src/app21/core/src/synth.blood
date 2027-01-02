@@ -1,0 +1,1445 @@
+namespace app21.synth
+
+// 48,000 Hz ステレオ Float32 インターリーブ PCM プロシージャル音響合成（handle 非依存の純粋関数群）
+pub const SAMPLE_RATE: f32 = 48000.0
+pub const SOUND_COUNT: u32 = 13
+
+// 効果音 ID 定数（0..4: 基本木工効果音 / 5,10,11,12: ゴール4案 / 6,7,8,9: スタート4案）
+pub const SFX_PICKUP: u32 = 0
+pub const SFX_SNAP_STD: u32 = 1
+pub const SFX_SNAP_LARGE: u32 = 2
+pub const SFX_RETURN: u32 = 3
+pub const SFX_REFILL: u32 = 4
+pub const SFX_FANFARE: u32 = 5
+pub const SFX_GAME_START: u32 = 6
+pub const SFX_START_B: u32 = 7
+pub const SFX_START_C: u32 = 8
+pub const SFX_START_D: u32 = 9
+pub const SFX_GOAL_B: u32 = 10
+pub const SFX_GOAL_C: u32 = 11
+pub const SFX_GOAL_D: u32 = 12
+
+pub fn sound_count() -> u32 {
+    SOUND_COUNT
+}
+
+// 各効果音の標準フレーム数（ステレオインターリーブなので float 数は frames * 2）
+pub fn sound_frames(id: u32) -> u32 {
+    if id == SFX_PICKUP {
+        return 5760
+    }
+    if id == SFX_SNAP_STD {
+        return 11520
+    }
+    if id == SFX_SNAP_LARGE {
+        return 14400
+    }
+    if id == SFX_RETURN {
+        return 9600
+    }
+    if id == SFX_REFILL {
+        return 7680
+    }
+    if id == SFX_FANFARE {
+        return 110400
+    }
+    if id == SFX_GAME_START {
+        return 50400
+    }
+    if id == SFX_START_B {
+        return 48000
+    }
+    if id == SFX_START_C {
+        return 45600
+    }
+    if id == SFX_START_D {
+        return 50400
+    }
+    if id == SFX_GOAL_B {
+        return 112800
+    }
+    if id == SFX_GOAL_C {
+        return 108000
+    }
+    if id == SFX_GOAL_D {
+        return 115200
+    }
+    5760
+}
+
+// 決定論的 Xorshift32 擬似乱数
+@overflow(wrap)
+priv fn next_rng(seed: u32) -> u32 {
+    let x = if seed == 0 { 2463534242 } else { seed }
+    x = x ^ (x << 13)
+    x = x ^ (x >> 17)
+    x = x ^ (x << 5)
+    x
+}
+
+priv fn rng_bipolar(seed: u32) -> f32 {
+    let v = (seed >> 8).to_f32() / 16777215.0
+    v * 2.0 - 1.0
+}
+
+// 非有限値ガード付きソフトリミッタ（厳密に [-0.96, 0.96] へ収める）
+priv fn soft_limit(x: f32) -> f32 {
+    if !std.f32.is_finite(x) {
+        return 0.0
+    }
+    std.f32.clamp(std.f32.tanh(x), -0.96, 0.96)
+}
+
+// 短いアタック付き指数減衰サイン倍音
+priv fn damped_sine(t: f32, freq: f32, decay: f32, phase: f32) -> f32 {
+    if t < 0.0 {
+        return 0.0
+    }
+    let att = std.f32.min(t * 2200.0, 1.0)
+    att * std.f32.exp(-t * decay) * std.f32.sin(std.f32.TAU * freq * t + phase)
+}
+
+// ステレオパン係数 (pan in [-1, +1]) で左右出力へ加算する
+priv fn pan_add(sig: f32, pan: f32) -> (f32, f32) {
+    let p = std.f32.clamp(pan, -0.9, 0.9)
+    let pl = std.f32.sqrt(0.5 * (1.0 - p))
+    let pr = std.f32.sqrt(0.5 * (1.0 + p))
+    (sig * pl, sig * pr)
+}
+
+// 指定時刻 start_sec から dur_sec だけマリンバ単音（ローズウッド木琴＋柔らかいマレット打音＋胴共鳴）を合成加算
+priv fn render_marimba_note(
+    mut out_lr: [f32],
+    frames: u64,
+    start_sec: f32,
+    dur_sec: f32,
+    freq: f32,
+    amp: f32,
+    pan: f32,
+    decay: f32,
+    seed: u32,
+) {
+    let s0 = std.f32.max(start_sec * SAMPLE_RATE, 0.0).to_u64()
+    if s0 >= frames {
+        return
+    }
+    let s1_raw = ((start_sec + dur_sec) * SAMPLE_RATE).to_u64()
+    let s1 = if s1_raw > frames { frames } else { s1_raw }
+    let rng: u32 = seed
+    let lp: f32 = 0.0
+
+    // 高速再帰振動子（基音・2倍音・4倍音・10倍音）で sin/exp 呼び出しを O(1) 乗算に置換
+    let w1 = std.f32.TAU * freq / SAMPLE_RATE
+    let w2 = std.f32.TAU * (freq * 2.0) / SAMPLE_RATE
+    let w4 = std.f32.TAU * (freq * 3.99) / SAMPLE_RATE
+    let w10 = std.f32.TAU * std.f32.min(freq * 9.85, 16500.0) / SAMPLE_RATE
+    let d1 = std.f32.exp(-decay / SAMPLE_RATE)
+    let d2 = std.f32.exp(-(decay * 2.3) / SAMPLE_RATE)
+    let d4 = std.f32.exp(-(decay * 4.8 + 8.0) / SAMPLE_RATE)
+    let d10 = std.f32.exp(-95.0 / SAMPLE_RATE)
+
+    let c1 = std.f32.cos(w1) * d1
+    let sn1 = std.f32.sin(w1) * d1
+    let c2 = std.f32.cos(w2) * d2
+    let sn2 = std.f32.sin(w2) * d2
+    let c4 = std.f32.cos(w4) * d4
+    let sn4 = std.f32.sin(w4) * d4
+    let c10 = std.f32.cos(w10) * d10
+    let sn10 = std.f32.sin(w10) * d10
+
+    let r1: f32 = 1.0
+    let i1: f32 = 0.0
+    let r2: f32 = 1.0
+    let i2: f32 = 0.0
+    let r4: f32 = 1.0
+    let i4: f32 = 0.0
+    let r10: f32 = 1.0
+    let i10: f32 = 0.0
+    let m_env: f32 = 1.0
+    let m_dec = std.f32.exp(-360.0 / SAMPLE_RATE)
+
+    let p = pan_add(amp, pan)
+    let gl = p.0
+    let gr = p.1
+
+    for idx in s0..s1 {
+        let local = idx - s0
+        let att = if local < 42 { local.to_f32() / 42.0 } else { 1.0 }
+        let nr1 = r1 * c1 - i1 * sn1
+        let ni1 = r1 * sn1 + i1 * c1
+        r1 = nr1
+        i1 = ni1
+        let nr2 = r2 * c2 - i2 * sn2
+        let ni2 = r2 * sn2 + i2 * c2
+        r2 = nr2
+        i2 = ni2
+        let nr4 = r4 * c4 - i4 * sn4
+        let ni4 = r4 * sn4 + i4 * c4
+        r4 = nr4
+        i4 = ni4
+        let nr10 = r10 * c10 - i10 * sn10
+        let ni10 = r10 * sn10 + i10 * c10
+        r10 = nr10
+        i10 = ni10
+
+        let mallet: f32 = 0.0
+        if local < 480 {
+            rng = next_rng(rng)
+            lp = lp * 0.70 + rng_bipolar(rng) * 0.30
+            mallet = lp * m_env * 0.24
+            m_env = m_env * m_dec
+        }
+
+        let body = (i1 * 0.66 + i2 * 0.14 + i4 * 0.18 + i10 * 0.06) * att + mallet
+        let o = idx * 2
+        out_lr[o] = out_lr[o] + body * gl
+        out_lr[o + 1] = out_lr[o + 1] + body * gr
+    }
+}
+
+// 真鍮ベル／クリスタルチャイム（左右微デチューン＋非整数金属倍音による立体きらめき）
+priv fn render_bell_note(
+    mut out_lr: [f32],
+    frames: u64,
+    start_sec: f32,
+    dur_sec: f32,
+    freq: f32,
+    amp: f32,
+    pan: f32,
+    decay: f32,
+    crystal_mode: bool,
+) {
+    let s0 = std.f32.max(start_sec * SAMPLE_RATE, 0.0).to_u64()
+    if s0 >= frames {
+        return
+    }
+    let s1_raw = ((start_sec + dur_sec) * SAMPLE_RATE).to_u64()
+    let s1 = if s1_raw > frames { frames } else { s1_raw }
+
+    let m2: f32 = if crystal_mode { 2.002 } else { 2.0 }
+    let m3: f32 = if crystal_mode { 2.758 } else { 3.008 }
+    let m4: f32 = if crystal_mode { 4.072 } else { 4.185 }
+
+    let f1l = freq
+    let f1r = freq * 1.0026
+    let f2 = std.f32.min(freq * m2, 17500.0)
+    let f3 = std.f32.min(freq * m3, 18000.0)
+    let f4 = std.f32.min(freq * m4, 18500.0)
+
+    let d1 = std.f32.exp(-decay / SAMPLE_RATE)
+    let d2 = std.f32.exp(-(decay * 1.35) / SAMPLE_RATE)
+    let d3 = std.f32.exp(-(decay * 1.85) / SAMPLE_RATE)
+    let d4 = std.f32.exp(-(decay * 2.60) / SAMPLE_RATE)
+
+    let c1l = std.f32.cos(std.f32.TAU * f1l / SAMPLE_RATE) * d1
+    let s1l = std.f32.sin(std.f32.TAU * f1l / SAMPLE_RATE) * d1
+    let c1r = std.f32.cos(std.f32.TAU * f1r / SAMPLE_RATE) * d1
+    let s1r = std.f32.sin(std.f32.TAU * f1r / SAMPLE_RATE) * d1
+    let c2 = std.f32.cos(std.f32.TAU * f2 / SAMPLE_RATE) * d2
+    let s2 = std.f32.sin(std.f32.TAU * f2 / SAMPLE_RATE) * d2
+    let c3 = std.f32.cos(std.f32.TAU * f3 / SAMPLE_RATE) * d3
+    let s3 = std.f32.sin(std.f32.TAU * f3 / SAMPLE_RATE) * d3
+    let c4 = std.f32.cos(std.f32.TAU * f4 / SAMPLE_RATE) * d4
+    let s4 = std.f32.sin(std.f32.TAU * f4 / SAMPLE_RATE) * d4
+
+    let r1l: f32 = 1.0
+    let i1l: f32 = 0.0
+    let r1r: f32 = 1.0
+    let i1r: f32 = 0.0
+    let r2: f32 = 1.0
+    let i2: f32 = 0.0
+    let r3: f32 = 1.0
+    let i3: f32 = 0.0
+    let r4: f32 = 1.0
+    let i4: f32 = 0.0
+
+    let p = pan_add(amp, pan)
+    let gl = p.0
+    let gr = p.1
+
+    for idx in s0..s1 {
+        let local = idx - s0
+        let att = if local < 28 { local.to_f32() / 28.0 } else { 1.0 }
+        let nr1l = r1l * c1l - i1l * s1l
+        let ni1l = r1l * s1l + i1l * c1l
+        r1l = nr1l
+        i1l = ni1l
+        let nr1r = r1r * c1r - i1r * s1r
+        let ni1r = r1r * s1r + i1r * c1r
+        r1r = nr1r
+        i1r = ni1r
+        let nr2 = r2 * c2 - i2 * s2
+        let ni2 = r2 * s2 + i2 * c2
+        r2 = nr2
+        i2 = ni2
+        let nr3 = r3 * c3 - i3 * s3
+        let ni3 = r3 * s3 + i3 * c3
+        r3 = nr3
+        i3 = ni3
+        let nr4 = r4 * c4 - i4 * s4
+        let ni4 = r4 * s4 + i4 * c4
+        r4 = nr4
+        i4 = ni4
+
+        let over = i2 * 0.36 + i3 * 0.22 + i4 * 0.13
+        let sl = (i1l * 0.56 + over) * att
+        let sr = (i1r * 0.56 + over * 0.96) * att
+        let o = idx * 2
+        out_lr[o] = out_lr[o] + sl * gl
+        out_lr[o + 1] = out_lr[o + 1] + sr * gr
+    }
+}
+
+// 拍子木・ウッドブロック（3 モード 2 極木胴共振器＋硬質アタック）
+priv fn render_wood_clack(
+    mut out_lr: [f32],
+    frames: u64,
+    start_sec: f32,
+    f1: f32,
+    f2: f32,
+    f3: f32,
+    amp: f32,
+    pan: f32,
+    bright_hyoshigi: bool,
+    seed: u32,
+) {
+    let s0 = std.f32.max(start_sec * SAMPLE_RATE, 0.0).to_u64()
+    if s0 >= frames {
+        return
+    }
+    let dur: u64 = if bright_hyoshigi { 7200 } else { 5200 }
+    let s1 = if s0 + dur > frames { frames } else { s0 + dur }
+
+    let r1: f32 = if bright_hyoshigi { 0.992 } else { 0.985 }
+    let r2: f32 = if bright_hyoshigi { 0.988 } else { 0.978 }
+    let r3: f32 = if bright_hyoshigi { 0.982 } else { 0.968 }
+    let a1_1 = -2.0 * r1 * std.f32.cos(std.f32.TAU * f1 / SAMPLE_RATE)
+    let a2_1 = r1 * r1
+    let a1_2 = -2.0 * r2 * std.f32.cos(std.f32.TAU * f2 / SAMPLE_RATE)
+    let a2_2 = r2 * r2
+    let a1_3 = -2.0 * r3 * std.f32.cos(std.f32.TAU * f3 / SAMPLE_RATE)
+    let a2_3 = r3 * r3
+
+    let y1a: f32 = 0.0
+    let y2a: f32 = 0.0
+    let y1b: f32 = 0.0
+    let y2b: f32 = 0.0
+    let y1c: f32 = 0.0
+    let y2c: f32 = 0.0
+    let rng: u32 = seed
+    let imp_env: f32 = 1.0
+    let imp_dec = std.f32.exp(-720.0 / SAMPLE_RATE)
+
+    let p = pan_add(amp, pan)
+    let gl = p.0
+    let gr = p.1
+
+    for idx in s0..s1 {
+        let local = idx - s0
+        let exc: f32 = 0.0
+        if local < 260 {
+            rng = next_rng(rng)
+            let wn = rng_bipolar(rng)
+            let click: f32 = if local < 8 { 0.95 } else { 0.0 }
+            exc = (wn * 0.55 + click) * imp_env
+            imp_env = imp_env * imp_dec
+        }
+        let ya = exc * 0.14 - a1_1 * y1a - a2_1 * y2a
+        y2a = y1a
+        y1a = std.f32.clamp(ya, -2.5, 2.5)
+        let yb = exc * 0.11 - a1_2 * y1b - a2_2 * y2b
+        y2b = y1b
+        y1b = std.f32.clamp(yb, -2.5, 2.5)
+        let yc = exc * 0.075 - a1_3 * y1c - a2_3 * y2c
+        y2c = y1c
+        y1c = std.f32.clamp(yc, -2.5, 2.5)
+
+        let sig = ya * 0.95 + yb * 0.72 + yc * 0.45 + exc * 0.28
+        let o = idx * 2
+        out_lr[o] = out_lr[o] + sig * gl
+        out_lr[o + 1] = out_lr[o + 1] + sig * gr
+    }
+}
+
+// 箏（こと）／ハープ／ピッツィカート撥弦シンセ（高次倍音高速減衰＋爪弾きアタック＋胴共鳴）
+// kind: 0 = 箏（鋭い爪弾き＋豊かな中域倍音）, 1 = ハープ（澄んだ透明倍音）, 2 = ピッツィカート（弾む弦＋温かな胴）
+priv fn render_pluck_note(
+    mut out_lr: [f32],
+    frames: u64,
+    start_sec: f32,
+    dur_sec: f32,
+    freq: f32,
+    amp: f32,
+    pan: f32,
+    kind: u32,
+    seed: u32,
+) {
+    let s0 = std.f32.max(start_sec * SAMPLE_RATE, 0.0).to_u64()
+    if s0 >= frames {
+        return
+    }
+    let s1_raw = ((start_sec + dur_sec) * SAMPLE_RATE).to_u64()
+    let s1 = if s1_raw > frames { frames } else { s1_raw }
+
+    let base_dec: f32 = if kind == 0 {
+        3.4
+    } else if kind == 1 {
+        2.5
+    } else {
+        7.8
+    }
+
+    let c1 = std.f32.cos(std.f32.TAU * freq / SAMPLE_RATE) * std.f32.exp(-base_dec / SAMPLE_RATE)
+    let sn1 = std.f32.sin(std.f32.TAU * freq / SAMPLE_RATE) * std.f32.exp(-base_dec / SAMPLE_RATE)
+    let c2 = std.f32.cos(std.f32.TAU * (freq * 2.0) / SAMPLE_RATE) * std.f32.exp(-(base_dec * 1.8) / SAMPLE_RATE)
+    let sn2 = std.f32.sin(std.f32.TAU * (freq * 2.0) / SAMPLE_RATE) * std.f32.exp(-(base_dec * 1.8) / SAMPLE_RATE)
+    let c3 = std.f32.cos(std.f32.TAU * (freq * 3.0) / SAMPLE_RATE) * std.f32.exp(-(base_dec * 2.9) / SAMPLE_RATE)
+    let sn3 = std.f32.sin(std.f32.TAU * (freq * 3.0) / SAMPLE_RATE) * std.f32.exp(-(base_dec * 2.9) / SAMPLE_RATE)
+    let c4 = std.f32.cos(std.f32.TAU * std.f32.min(freq * 4.0, 17000.0) / SAMPLE_RATE) * std.f32.exp(-(base_dec * 4.2 + 4.0) / SAMPLE_RATE)
+    let sn4 = std.f32.sin(std.f32.TAU * std.f32.min(freq * 4.0, 17000.0) / SAMPLE_RATE) * std.f32.exp(-(base_dec * 4.2 + 4.0) / SAMPLE_RATE)
+    let c5 = std.f32.cos(std.f32.TAU * std.f32.min(freq * 5.02, 18000.0) / SAMPLE_RATE) * std.f32.exp(-(base_dec * 6.0 + 9.0) / SAMPLE_RATE)
+    let sn5 = std.f32.sin(std.f32.TAU * std.f32.min(freq * 5.02, 18000.0) / SAMPLE_RATE) * std.f32.exp(-(base_dec * 6.0 + 9.0) / SAMPLE_RATE)
+
+    let r1: f32 = 1.0
+    let i1: f32 = 0.0
+    let r2: f32 = 1.0
+    let i2: f32 = 0.0
+    let r3: f32 = 1.0
+    let i3: f32 = 0.0
+    let r4: f32 = 1.0
+    let i4: f32 = 0.0
+    let r5: f32 = 1.0
+    let i5: f32 = 0.0
+
+    let g1: f32 = if kind == 0 { 0.46 } else if kind == 1 { 0.58 } else { 0.64 }
+    let g2: f32 = if kind == 0 { 0.30 } else if kind == 1 { 0.25 } else { 0.24 }
+    let g3: f32 = if kind == 0 { 0.22 } else if kind == 1 { 0.14 } else { 0.11 }
+    let g4: f32 = if kind == 0 { 0.15 } else if kind == 1 { 0.07 } else { 0.04 }
+    let g5: f32 = if kind == 0 { 0.11 } else if kind == 1 { 0.04 } else { 0.02 }
+
+    let rng: u32 = seed
+    let lp: f32 = 0.0
+    let atk_env: f32 = 1.0
+    let atk_dec = std.f32.exp(-520.0 / SAMPLE_RATE)
+    let p = pan_add(amp, pan)
+    let gl = p.0
+    let gr = p.1
+
+    for idx in s0..s1 {
+        let local = idx - s0
+        let att = if local < 18 { local.to_f32() / 18.0 } else { 1.0 }
+        let nr1 = r1 * c1 - i1 * sn1
+        let ni1 = r1 * sn1 + i1 * c1
+        r1 = nr1
+        i1 = ni1
+        let nr2 = r2 * c2 - i2 * sn2
+        let ni2 = r2 * sn2 + i2 * c2
+        r2 = nr2
+        i2 = ni2
+        let nr3 = r3 * c3 - i3 * sn3
+        let ni3 = r3 * sn3 + i3 * c3
+        r3 = nr3
+        i3 = ni3
+        let nr4 = r4 * c4 - i4 * sn4
+        let ni4 = r4 * sn4 + i4 * c4
+        r4 = nr4
+        i4 = ni4
+        let nr5 = r5 * c5 - i5 * sn5
+        let ni5 = r5 * sn5 + i5 * c5
+        r5 = nr5
+        i5 = ni5
+
+        let pluck_n: f32 = 0.0
+        if local < 320 {
+            rng = next_rng(rng)
+            let wn = rng_bipolar(rng)
+            lp = lp * 0.55 + wn * 0.45
+            let n_amt: f32 = if kind == 0 { 0.24 } else if kind == 1 { 0.10 } else { 0.18 }
+            pluck_n = (if kind == 0 { wn - lp * 0.4 } else { lp }) * atk_env * n_amt
+            atk_env = atk_env * atk_dec
+        }
+
+        let sig = (i1 * g1 + i2 * g2 + i3 * g3 + i4 * g4 + i5 * g5) * att + pluck_n
+        let o = idx * 2
+        out_lr[o] = out_lr[o] + sig * gl
+        out_lr[o + 1] = out_lr[o + 1] + sig * gr
+    }
+}
+
+// 金管ブラス・アンサンブル単声（緩やかな吹奏立ち上がり＋高次倍音ブラス・スウェル＋左右微デチューン）
+priv fn render_brass_voice(
+    mut out_lr: [f32],
+    frames: u64,
+    start_sec: f32,
+    dur_sec: f32,
+    freq: f32,
+    amp: f32,
+    pan: f32,
+) {
+    let s0 = std.f32.max(start_sec * SAMPLE_RATE, 0.0).to_u64()
+    if s0 >= frames {
+        return
+    }
+    let s1_raw = ((start_sec + dur_sec) * SAMPLE_RATE).to_u64()
+    let s1 = if s1_raw > frames { frames } else { s1_raw }
+
+    let dt_l = std.f32.TAU * (freq * 0.9978) / SAMPLE_RATE
+    let dt_r = std.f32.TAU * (freq * 1.0022) / SAMPLE_RATE
+    let ph_l: f32 = 0.0
+    let ph_r: f32 = 0.4
+    let att_sec: f32 = std.f32.min(0.032, dur_sec * 0.25)
+    let rel_sec: f32 = std.f32.min(0.18, dur_sec * 0.42)
+    let p = pan_add(amp, pan)
+    let gl = p.0
+    let gr = p.1
+
+    for idx in s0..s1 {
+        let dt = (idx - s0).to_f32() / SAMPLE_RATE
+        let env_a = std.f32.clamp(dt / std.f32.max(att_sec, 0.005), 0.0, 1.0)
+        let rem = dur_sec - dt
+        let env_r = std.f32.clamp(rem / std.f32.max(rel_sec, 0.01), 0.0, 1.0)
+        let env = env_a * env_r * (0.85 + 0.15 * std.f32.exp(-dt * 2.4))
+        // 吹奏立ち上がりで倍音がパッと開くブラス特有の明るさエンベロープ
+        let br = std.f32.clamp((dt - 0.006) / 0.045, 0.0, 1.0) * (0.55 + 0.45 * std.f32.exp(-dt * 2.0))
+
+        ph_l += dt_l
+        if ph_l > std.f32.TAU { ph_l -= std.f32.TAU }
+        ph_r += dt_r
+        if ph_r > std.f32.TAU { ph_r -= std.f32.TAU }
+
+        // 倍音 1..6 をチェビシェフ漸化式（cos/sin 1回のみ）で超高速生成
+        let sl1 = std.f32.sin(ph_l)
+        let cl1 = std.f32.cos(ph_l)
+        let sl2 = 2.0 * sl1 * cl1
+        let cl2 = 2.0 * cl1 * cl1 - 1.0
+        let sl3 = sl2 * cl1 + cl2 * sl1
+        let cl3 = cl2 * cl1 - sl2 * sl1
+        let sl4 = 2.0 * sl2 * cl2
+        let sl5 = sl4 * cl1 + (2.0 * cl2 * cl2 - 1.0) * sl1
+        let sl6 = 2.0 * sl3 * cl3
+
+        let sr1 = std.f32.sin(ph_r)
+        let cr1 = std.f32.cos(ph_r)
+        let sr2 = 2.0 * sr1 * cr1
+        let cr2 = 2.0 * cr1 * cr1 - 1.0
+        let sr3 = sr2 * cr1 + cr2 * sr1
+        let cr3 = cr2 * cr1 - sr2 * sr1
+        let sr4 = 2.0 * sr2 * cr2
+        let sr5 = sr4 * cr1 + (2.0 * cr2 * cr2 - 1.0) * sr1
+        let sr6 = 2.0 * sr3 * cr3
+
+        let wl = sl1 * 0.44 + sl2 * 0.28 + sl3 * (0.20 * br) + sl4 * (0.14 * br) + sl5 * (0.09 * br) + sl6 * (0.05 * br)
+        let wr = sr1 * 0.44 + sr2 * 0.28 + sr3 * (0.20 * br) + sr4 * (0.14 * br) + sr5 * (0.09 * br) + sr6 * (0.05 * br)
+
+        let o = idx * 2
+        out_lr[o] = out_lr[o] + wl * env * gl
+        out_lr[o + 1] = out_lr[o + 1] + wr * env * gr
+    }
+}
+
+// 和太鼓・ティンパニ（ピッチ下降エンベロープ付き膜振動＋皮打音＋深い胴鳴り）
+priv fn render_drum_hit(
+    mut out_lr: [f32],
+    frames: u64,
+    start_sec: f32,
+    dur_sec: f32,
+    f_start: f32,
+    f_end: f32,
+    pitch_drop_rate: f32,
+    decay: f32,
+    amp: f32,
+    pan: f32,
+    seed: u32,
+) {
+    let s0 = std.f32.max(start_sec * SAMPLE_RATE, 0.0).to_u64()
+    if s0 >= frames {
+        return
+    }
+    let s1_raw = ((start_sec + dur_sec) * SAMPLE_RATE).to_u64()
+    let s1 = if s1_raw > frames { frames } else { s1_raw }
+
+    let ph1: f32 = 0.0
+    let ph2: f32 = 0.3
+    let rng: u32 = seed
+    let lp: f32 = 0.0
+    let p = pan_add(amp, pan)
+    let gl = p.0
+    let gr = p.1
+
+    for idx in s0..s1 {
+        let local = idx - s0
+        let dt = local.to_f32() / SAMPLE_RATE
+        let att = if local < 36 { local.to_f32() / 36.0 } else { 1.0 }
+        let f_cur = f_end + (f_start - f_end) * std.f32.exp(-dt * pitch_drop_rate)
+        ph1 += std.f32.TAU * f_cur / SAMPLE_RATE
+        if ph1 > std.f32.TAU { ph1 -= std.f32.TAU }
+        ph2 += std.f32.TAU * (f_cur * 1.58) / SAMPLE_RATE
+        if ph2 > std.f32.TAU { ph2 -= std.f32.TAU }
+
+        let skin_n: f32 = 0.0
+        if local < 1400 {
+            rng = next_rng(rng)
+            lp = lp * 0.78 + rng_bipolar(rng) * 0.22
+            skin_n = lp * std.f32.exp(-dt * 110.0) * 0.42
+        }
+
+        let env1 = att * std.f32.exp(-dt * decay)
+        let env2 = att * std.f32.exp(-dt * (decay * 2.4 + 3.0))
+        let sig = std.f32.sin(ph1) * env1 * 0.76 + std.f32.sin(ph2) * env2 * 0.26 + skin_n
+        let o = idx * 2
+        out_lr[o] = out_lr[o] + sig * gl
+        out_lr[o + 1] = out_lr[o + 1] + sig * gr
+    }
+}
+
+// 篠笛・竹笛フレーズ単音（息ノイズ微付与＋柔らかな奇数倍音＋自然なビブラート）
+priv fn render_bamboo_flute(
+    mut out_lr: [f32],
+    frames: u64,
+    start_sec: f32,
+    dur_sec: f32,
+    freq: f32,
+    amp: f32,
+    pan: f32,
+    seed: u32,
+) {
+    let s0 = std.f32.max(start_sec * SAMPLE_RATE, 0.0).to_u64()
+    if s0 >= frames {
+        return
+    }
+    let s1_raw = ((start_sec + dur_sec) * SAMPLE_RATE).to_u64()
+    let s1 = if s1_raw > frames { frames } else { s1_raw }
+
+    let ph: f32 = 0.0
+    let rng: u32 = seed
+    let lp1: f32 = 0.0
+    let lp2: f32 = 0.0
+    let att_sec: f32 = std.f32.min(0.045, dur_sec * 0.22)
+    let rel_sec: f32 = std.f32.min(0.24, dur_sec * 0.35)
+    let p = pan_add(amp, pan)
+    let gl = p.0
+    let gr = p.1
+
+    for idx in s0..s1 {
+        let dt = (idx - s0).to_f32() / SAMPLE_RATE
+        let env_a = std.f32.clamp(dt / std.f32.max(att_sec, 0.008), 0.0, 1.0)
+        let rem = dur_sec - dt
+        let env_r = std.f32.clamp(rem / std.f32.max(rel_sec, 0.02), 0.0, 1.0)
+        let env = env_a * env_r
+
+        // 立ち上がり直後の自然なピッチしゃくり＋5.5Hz の優雅なビブラート
+        let vib_depth = std.f32.clamp((dt - 0.14) / 0.22, 0.0, 1.0) * 0.0075
+        let vib = std.f32.sin(std.f32.TAU * 5.5 * dt) * vib_depth
+        let scoop = -0.018 * std.f32.exp(-dt * 28.0)
+        let f_inst = freq * (1.0 + vib + scoop)
+        ph += std.f32.TAU * f_inst / SAMPLE_RATE
+        if ph > std.f32.TAU { ph -= std.f32.TAU }
+
+        let s1v = std.f32.sin(ph)
+        let c1v = std.f32.cos(ph)
+        let s2v = 2.0 * s1v * c1v
+        let c2v = 2.0 * c1v * c1v - 1.0
+        let s3v = s2v * c1v + c2v * s1v
+
+        // 柔らかな息ノイズ（バンドパス）
+        rng = next_rng(rng)
+        let wn = rng_bipolar(rng)
+        lp1 = lp1 * 0.72 + wn * 0.28
+        lp2 = lp2 * 0.90 + lp1 * 0.10
+        let breath = (lp1 - lp2) * (0.14 + 0.18 * std.f32.exp(-dt * 18.0))
+
+        let sig = (s1v * 0.74 + s2v * 0.14 + s3v * 0.11 + breath) * env
+        let o = idx * 2
+        out_lr[o] = out_lr[o] + sig * gl
+        out_lr[o + 1] = out_lr[o + 1] + sig * gr
+    }
+}
+
+// シンバル・シマー（ハイパス金属ノイズ＋高域非整数シマー倍音の祝祭きらめき）
+priv fn render_cymbal_shimmer(
+    mut out_lr: [f32],
+    frames: u64,
+    start_sec: f32,
+    dur_sec: f32,
+    amp: f32,
+    seed: u32,
+) {
+    let s0 = std.f32.max(start_sec * SAMPLE_RATE, 0.0).to_u64()
+    if s0 >= frames {
+        return
+    }
+    let s1_raw = ((start_sec + dur_sec) * SAMPLE_RATE).to_u64()
+    let s1 = if s1_raw > frames { frames } else { s1_raw }
+
+    let rng_l: u32 = seed
+    let rng_r: u32 = seed ^ 192837465
+    let prev_l: f32 = 0.0
+    let prev_r: f32 = 0.0
+
+    let c1 = std.f32.cos(std.f32.TAU * 4186.0 / SAMPLE_RATE) * std.f32.exp(-2.8 / SAMPLE_RATE)
+    let sn1 = std.f32.sin(std.f32.TAU * 4186.0 / SAMPLE_RATE) * std.f32.exp(-2.8 / SAMPLE_RATE)
+    let c2 = std.f32.cos(std.f32.TAU * 5892.0 / SAMPLE_RATE) * std.f32.exp(-3.4 / SAMPLE_RATE)
+    let sn2 = std.f32.sin(std.f32.TAU * 5892.0 / SAMPLE_RATE) * std.f32.exp(-3.4 / SAMPLE_RATE)
+    let c3 = std.f32.cos(std.f32.TAU * 7714.0 / SAMPLE_RATE) * std.f32.exp(-4.1 / SAMPLE_RATE)
+    let sn3 = std.f32.sin(std.f32.TAU * 7714.0 / SAMPLE_RATE) * std.f32.exp(-4.1 / SAMPLE_RATE)
+    let r1: f32 = 1.0
+    let i1: f32 = 0.0
+    let r2: f32 = 1.0
+    let i2: f32 = 0.0
+    let r3: f32 = 1.0
+    let i3: f32 = 0.0
+
+    for idx in s0..s1 {
+        let local = idx - s0
+        let dt = local.to_f32() / SAMPLE_RATE
+        let att = if local < 420 { local.to_f32() / 420.0 } else { 1.0 }
+        let env = att * std.f32.exp(-dt * 2.9)
+
+        rng_l = next_rng(rng_l)
+        let wl = rng_bipolar(rng_l)
+        let hpl = wl - prev_l * 0.84
+        prev_l = wl
+
+        rng_r = next_rng(rng_r)
+        let wr = rng_bipolar(rng_r)
+        let hpr = wr - prev_r * 0.84
+        prev_r = wr
+
+        let nr1 = r1 * c1 - i1 * sn1
+        let ni1 = r1 * sn1 + i1 * c1
+        r1 = nr1
+        i1 = ni1
+        let nr2 = r2 * c2 - i2 * sn2
+        let ni2 = r2 * sn2 + i2 * c2
+        r2 = nr2
+        i2 = ni2
+        let nr3 = r3 * c3 - i3 * sn3
+        let ni3 = r3 * sn3 + i3 * c3
+        r3 = nr3
+        i3 = ni3
+
+        let metal = (i1 * 0.34 + i2 * 0.24 + i3 * 0.16) * att
+        let o = idx * 2
+        out_lr[o] = out_lr[o] + (hpl * 0.32 * env + metal * 0.24) * amp
+        out_lr[o + 1] = out_lr[o + 1] + (hpr * 0.32 * env - metal * 0.22) * amp
+    }
+}
+
+// 軽量ステレオマルチタップ初期反射＋シュレーダー並列コム＆オールパス残響＋ピーク保護
+// （Convolver 無効環境でもコンサートホール・木工アトリエの自然な空間奥行きを O(frames) で付与）
+priv fn apply_stereo_hall(
+    mut out_lr: [f32],
+    frames: u64,
+    wet: f32,
+    fb_gain: f32,
+    bright: f32,
+    master_gain: f32,
+    tail_fade_frames: u64,
+) {
+    // 初期反射リングバッファ（最大 1600 サンプル = 33.3ms）
+    let er_len: u64 = 1600
+    let er_l = Vec.filled<f32>(er_len, 0.0)
+    let er_r = Vec.filled<f32>(er_len, 0.0)
+    let er_pos: u64 = 0
+
+    // 左右独立の素数長ローパス減衰コムフィルタ 4 本ずつ（27〜50ms で濃密なステレオ残響）
+    let l1_n: u64 = 1307
+    let l2_n: u64 = 1621
+    let l3_n: u64 = 1993
+    let l4_n: u64 = 2347
+    let r1_n: u64 = 1361
+    let r2_n: u64 = 1693
+    let r3_n: u64 = 2063
+    let r4_n: u64 = 2417
+
+    let cl1 = Vec.filled<f32>(l1_n, 0.0)
+    let cl2 = Vec.filled<f32>(l2_n, 0.0)
+    let cl3 = Vec.filled<f32>(l3_n, 0.0)
+    let cl4 = Vec.filled<f32>(l4_n, 0.0)
+    let cr1 = Vec.filled<f32>(r1_n, 0.0)
+    let cr2 = Vec.filled<f32>(r2_n, 0.0)
+    let cr3 = Vec.filled<f32>(r3_n, 0.0)
+    let cr4 = Vec.filled<f32>(r4_n, 0.0)
+
+    let pl1: u64 = 0
+    let pl2: u64 = 0
+    let pl3: u64 = 0
+    let pl4: u64 = 0
+    let pr1: u64 = 0
+    let pr2: u64 = 0
+    let pr3: u64 = 0
+    let pr4: u64 = 0
+
+    let fl1: f32 = 0.0
+    let fl2: f32 = 0.0
+    let fl3: f32 = 0.0
+    let fl4: f32 = 0.0
+    let fr1: f32 = 0.0
+    let fr2: f32 = 0.0
+    let fr3: f32 = 0.0
+    let fr4: f32 = 0.0
+
+    // オールパス拡散器（左右 2 段ずつ、フラッターエコーを消去）
+    let al1_n: u64 = 227
+    let al2_n: u64 = 349
+    let ar1_n: u64 = 251
+    let ar2_n: u64 = 379
+    let apl1 = Vec.filled<f32>(al1_n, 0.0)
+    let apl2 = Vec.filled<f32>(al2_n, 0.0)
+    let apr1 = Vec.filled<f32>(ar1_n, 0.0)
+    let apr2 = Vec.filled<f32>(ar2_n, 0.0)
+    let pal1: u64 = 0
+    let pal2: u64 = 0
+    let par1: u64 = 0
+    let par2: u64 = 0
+
+    let fb = std.f32.clamp(fb_gain, 0.30, 0.84)
+    let damp = std.f32.clamp(1.0 - bright, 0.15, 0.65)
+    let inv_damp = 1.0 - damp
+    let dry_g = 1.0 - wet * 0.28
+    let tf_f = if tail_fade_frames > 0 { tail_fade_frames.to_f32() } else { 1.0 }
+
+    for i in 0..frames {
+        let o = i * 2
+        let in_l = out_lr[o]
+        let in_r = out_lr[o + 1]
+
+        // 初期反射 4 タップ（左右クロス拡散）
+        er_l[er_pos] = in_l
+        er_r[er_pos] = in_r
+        let t1 = (er_pos + er_len - 480) % er_len
+        let t2 = (er_pos + er_len - 816) % er_len
+        let t3 = (er_pos + er_len - 1152) % er_len
+        let t4 = (er_pos + er_len - 1512) % er_len
+        let early_l = er_r[t1] * 0.24 + er_l[t2] * 0.19 + er_r[t3] * 0.14 + er_l[t4] * 0.10
+        let early_r = er_l[t1] * 0.24 + er_r[t2] * 0.19 + er_l[t3] * 0.14 + er_r[t4] * 0.10
+        er_pos = (er_pos + 1) % er_len
+
+        // 並列ローパスコム（L 4本 + R 4本、クロスフィードで空間融合）
+        let send_l = in_l * 0.72 + in_r * 0.28
+        let send_r = in_r * 0.72 + in_l * 0.28
+
+        let yl1 = cl1[pl1]
+        fl1 = fl1 * damp + yl1 * inv_damp
+        cl1[pl1] = send_l + fl1 * fb
+        pl1 = (pl1 + 1) % l1_n
+
+        let yl2 = cl2[pl2]
+        fl2 = fl2 * damp + yl2 * inv_damp
+        cl2[pl2] = send_l + fl2 * (fb * 0.98)
+        pl2 = (pl2 + 1) % l2_n
+
+        let yl3 = cl3[pl3]
+        fl3 = fl3 * damp + yl3 * inv_damp
+        cl3[pl3] = send_l + fl3 * (fb * 0.96)
+        pl3 = (pl3 + 1) % l3_n
+
+        let yl4 = cl4[pl4]
+        fl4 = fl4 * damp + yl4 * inv_damp
+        cl4[pl4] = send_l + fl4 * (fb * 0.94)
+        pl4 = (pl4 + 1) % l4_n
+
+        let yr1 = cr1[pr1]
+        fr1 = fr1 * damp + yr1 * inv_damp
+        cr1[pr1] = send_r + fr1 * fb
+        pr1 = (pr1 + 1) % r1_n
+
+        let yr2 = cr2[pr2]
+        fr2 = fr2 * damp + yr2 * inv_damp
+        cr2[pr2] = send_r + fr2 * (fb * 0.98)
+        pr2 = (pr2 + 1) % r2_n
+
+        let yr3 = cr3[pr3]
+        fr3 = fr3 * damp + yr3 * inv_damp
+        cr3[pr3] = send_r + fr3 * (fb * 0.96)
+        pr3 = (pr3 + 1) % r3_n
+
+        let yr4 = cr4[pr4]
+        fr4 = fr4 * damp + yr4 * inv_damp
+        cr4[pr4] = send_r + fr4 * (fb * 0.94)
+        pr4 = (pr4 + 1) % r4_n
+
+        let sum_l = (yl1 + yl2 - yl3 + yl4) * 0.28 + early_l * 0.48
+        let sum_r = (yr1 - yr2 + yr3 + yr4) * 0.28 + early_r * 0.48
+
+        // オールパス 2 段拡散
+        let bl1 = apl1[pal1]
+        let xl1 = sum_l + bl1 * 0.50
+        apl1[pal1] = xl1
+        let vl1 = bl1 - xl1 * 0.50
+        pal1 = (pal1 + 1) % al1_n
+
+        let bl2 = apl2[pal2]
+        let xl2 = vl1 + bl2 * 0.48
+        apl2[pal2] = xl2
+        let wet_l = bl2 - xl2 * 0.48
+        pal2 = (pal2 + 1) % al2_n
+
+        let br1 = apr1[par1]
+        let xr1 = sum_r + br1 * 0.50
+        apr1[par1] = xr1
+        let vr1 = br1 - xr1 * 0.50
+        par1 = (par1 + 1) % ar1_n
+
+        let br2 = apr2[par2]
+        let xr2 = vr1 + br2 * 0.48
+        apr2[par2] = xr2
+        let wet_r = br2 - xr2 * 0.48
+        par2 = (par2 + 1) % ar2_n
+
+        // 先頭・末尾クリック防止フェード
+        let head = if i < 32 { i.to_f32() / 32.0 } else { 1.0 }
+        let rem = frames - 1 - i
+        let tail = if rem < tail_fade_frames {
+            let u = rem.to_f32() / tf_f
+            u * u * (3.0 - 2.0 * u)
+        } else {
+            1.0
+        }
+        let env = head * tail
+
+        let mix_l = (in_l * dry_g + wet_l * wet) * master_gain * env
+        let mix_r = (in_r * dry_g + wet_r * wet) * master_gain * env
+        out_lr[o] = soft_limit(mix_l)
+        out_lr[o + 1] = soft_limit(mix_r)
+    }
+}
+
+priv fn clear_buf(mut out_lr: [f32], frames: u64) {
+    for i in 0..(frames * 2) {
+        out_lr[i] = 0.0
+    }
+}
+
+// 0: ピース持ち上げ／タップ選択「コッ」（乾いた広葉樹ピックアップ音）
+priv fn synth_pickup(mut out_lr: [f32], frames: u64) {
+    let rng: u32 = 114233557
+    let lp: f32 = 0.0
+    for i in 0..frames {
+        let t = i.to_f32() / SAMPLE_RATE
+        rng = next_rng(rng)
+        let wn = rng_bipolar(rng)
+        lp = lp * 0.62 + wn * 0.38
+
+        let knock = lp * std.f32.exp(-t * 240.0) * 0.48
+        let body_l = damped_sine(t, 440.0, 46.0, 0.0) * 0.38
+            + damped_sine(t, 860.0, 74.0, 0.5) * 0.24
+            + damped_sine(t, 1520.0, 115.0, 1.1) * 0.14
+        let body_r = damped_sine(t, 446.0, 47.0, 0.3) * 0.38
+            + damped_sine(t, 848.0, 75.0, 0.9) * 0.24
+            + damped_sine(t, 1538.0, 118.0, 1.6) * 0.14
+
+        let tail = std.f32.clamp((frames - 1 - i).to_f32() / 180.0, 0.0, 1.0)
+        out_lr[i * 2] = soft_limit((knock + body_l) * 0.86 * tail)
+        out_lr[i * 2 + 1] = soft_limit((knock + body_r) * 0.86 * tail)
+    }
+}
+
+// 1 & 2: 正解スナップ嵌合「カコン！」（2 段アタック＋温かみのある木胴共鳴モードフィルタ）
+// pitch_scale = 1.0（標準〜中面積県） / 0.78（大面積県：低めで豊かな木胴共鳴）
+priv fn synth_snap(mut out_lr: [f32], frames: u64, pitch_scale: f32, seed: u32) {
+    let rng: u32 = seed
+    let lp: f32 = 0.0
+    let bp_y1: f32 = 0.0
+    let bp_y2: f32 = 0.0
+
+    // 木胴共鳴 2 極バンドパス係数（温かみのある中低域共鳴）
+    let f0 = 260.0 * pitch_scale
+    let r = 0.965
+    let w0 = std.f32.TAU * f0 / SAMPLE_RATE
+    let a1 = -2.0 * r * std.f32.cos(w0)
+    let a2 = r * r
+
+    for i in 0..frames {
+        let t = i.to_f32() / SAMPLE_RATE
+        rng = next_rng(rng)
+        let wn = rng_bipolar(rng)
+        lp = lp * 0.72 + wn * 0.28
+
+        // 第 1 打「カッ」: 枠の縁に当たる軽い広葉樹アタック
+        let hit1_imp = (wn * 0.35 + lp * 0.65) * std.f32.exp(-t * 320.0) * 0.50
+        let hit1_l = damped_sine(t, 640.0 * pitch_scale, 54.0, 0.0) * 0.32
+            + damped_sine(t, 1290.0 * pitch_scale, 86.0, 0.4) * 0.20
+            + damped_sine(t, 2140.0 * pitch_scale, 130.0, 1.0) * 0.10
+        let hit1_r = damped_sine(t, 648.0 * pitch_scale, 55.0, 0.25) * 0.32
+            + damped_sine(t, 1278.0 * pitch_scale, 88.0, 0.9) * 0.20
+            + damped_sine(t, 2165.0 * pitch_scale, 134.0, 1.5) * 0.10
+
+        // 第 2 打「コン！」（24ms 後）: キャビティ底に着座する深い木胴共鳴
+        let t2 = t - 0.024
+        let hit2_imp = if t2 > 0.0 {
+            lp * std.f32.exp(-t2 * 220.0) * 0.62
+        } else {
+            0.0
+        }
+        let exc = hit1_imp * 0.35 + hit2_imp
+        let res_y = exc * 0.16 - a1 * bp_y1 - a2 * bp_y2
+        bp_y2 = bp_y1
+        bp_y1 = std.f32.clamp(res_y, -2.0, 2.0)
+
+        let hit2_l = if t2 > 0.0 {
+            damped_sine(t2, 235.0 * pitch_scale, 22.0, 0.0) * 0.48
+                + damped_sine(t2, 478.0 * pitch_scale, 36.0, 0.35) * 0.28
+                + damped_sine(t2, 812.0 * pitch_scale, 58.0, 0.8) * 0.16
+        } else {
+            0.0
+        }
+        let hit2_r = if t2 > 0.0 {
+            damped_sine(t2, 238.0 * pitch_scale, 22.5, 0.3) * 0.48
+                + damped_sine(t2, 472.0 * pitch_scale, 37.0, 0.75) * 0.28
+                + damped_sine(t2, 824.0 * pitch_scale, 60.0, 1.2) * 0.16
+        } else {
+            0.0
+        }
+
+        let tail = std.f32.clamp((frames - 1 - i).to_f32() / 240.0, 0.0, 1.0)
+        let sl = (hit1_imp + hit1_l + hit2_l + res_y * 0.55) * 0.92 * tail
+        let sr = (hit1_imp + hit1_r + hit2_r + res_y * 0.55) * 0.92 * tail
+        out_lr[i * 2] = soft_limit(sl)
+        out_lr[i * 2 + 1] = soft_limit(sr)
+    }
+}
+
+// 3: トレイ自動返却「シュッ・コト」（威圧感のない柔らかい木皿戻り音）
+priv fn synth_return(mut out_lr: [f32], frames: u64) {
+    let rng: u32 = 335577991
+    let lp1: f32 = 0.0
+    let lp2: f32 = 0.0
+    for i in 0..frames {
+        let t = i.to_f32() / SAMPLE_RATE
+        rng = next_rng(rng)
+        let wn = rng_bipolar(rng)
+        lp1 = lp1 * 0.78 + wn * 0.22
+        lp2 = lp2 * 0.92 + lp1 * 0.08
+        let band = lp1 - lp2
+
+        // 柔らかい「シュッ」滑り空気音（0..90ms）
+        let whoosh_env = std.f32.sin(std.f32.clamp(t / 0.095, 0.0, 1.0) * std.f32.PI)
+        let whoosh = band * whoosh_env * 0.42
+
+        // 92ms 後の「コト」木皿着地音（丸い低中音）
+        let t2 = t - 0.092
+        let settle_l = if t2 > 0.0 {
+            damped_sine(t2, 310.0, 38.0, 0.0) * 0.34
+                + damped_sine(t2, 595.0, 62.0, 0.4) * 0.18
+                + lp2 * std.f32.exp(-t2 * 180.0) * 0.28
+        } else {
+            0.0
+        }
+        let settle_r = if t2 > 0.0 {
+            damped_sine(t2, 316.0, 39.0, 0.3) * 0.34
+                + damped_sine(t2, 588.0, 64.0, 0.8) * 0.18
+                + lp2 * std.f32.exp(-t2 * 180.0) * 0.28
+        } else {
+            0.0
+        }
+
+        let tail = std.f32.clamp((frames - 1 - i).to_f32() / 220.0, 0.0, 1.0)
+        out_lr[i * 2] = soft_limit((whoosh * 1.05 + settle_l) * 0.88 * tail)
+        out_lr[i * 2 + 1] = soft_limit((whoosh * 0.95 + settle_r) * 0.88 * tail)
+    }
+}
+
+// 4: 次ピース補充「カタッ」（木皿に新しいピースが置かれる軽快な 2 段タップ）
+priv fn synth_refill(mut out_lr: [f32], frames: u64) {
+    let rng: u32 = 446688221
+    let lp: f32 = 0.0
+    for i in 0..frames {
+        let t = i.to_f32() / SAMPLE_RATE
+        rng = next_rng(rng)
+        let wn = rng_bipolar(rng)
+        lp = lp * 0.68 + wn * 0.32
+
+        let tap1 = lp * std.f32.exp(-t * 360.0) * 0.38
+            + damped_sine(t, 520.0, 56.0, 0.0) * 0.30
+            + damped_sine(t, 1080.0, 92.0, 0.3) * 0.16
+
+        let t2 = t - 0.036
+        let tap2_l = if t2 > 0.0 {
+            lp * std.f32.exp(-t2 * 400.0) * 0.30
+                + damped_sine(t2, 680.0, 68.0, 0.2) * 0.26
+                + damped_sine(t2, 1340.0, 105.0, 0.8) * 0.14
+        } else {
+            0.0
+        }
+        let tap2_r = if t2 > 0.0 {
+            lp * std.f32.exp(-t2 * 400.0) * 0.30
+                + damped_sine(t2, 688.0, 70.0, 0.6) * 0.26
+                + damped_sine(t2, 1326.0, 108.0, 1.2) * 0.14
+        } else {
+            0.0
+        }
+
+        let tail = std.f32.clamp((frames - 1 - i).to_f32() / 180.0, 0.0, 1.0)
+        out_lr[i * 2] = soft_limit((tap1 + tap2_l) * 0.88 * tail)
+        out_lr[i * 2 + 1] = soft_limit((tap1 * 0.94 + tap2_r) * 0.88 * tail)
+    }
+}
+
+// 5 (G-A): グランド・ウッデンシンフォニー（バス・マリンバ進行 F -> G -> Cmaj9 ＋トレモロロール＆真鍮ベル余韻）
+priv fn synth_goal_a(mut out_lr: [f32], frames: u64) {
+    clear_buf(mut out_lr, frames)
+
+    // 低音ローズウッド・バス・マリンバのコード進行（F -> G -> C）
+    render_marimba_note(mut out_lr, frames, 0.00, 0.72, 174.61, 0.34, -0.18, 3.8, 5011)
+    render_marimba_note(mut out_lr, frames, 0.00, 0.72, 261.63, 0.24, 0.18, 4.2, 5012)
+    render_marimba_note(mut out_lr, frames, 0.42, 0.72, 196.00, 0.34, -0.16, 3.8, 5013)
+    render_marimba_note(mut out_lr, frames, 0.42, 0.72, 293.66, 0.24, 0.16, 4.2, 5014)
+    render_marimba_note(mut out_lr, frames, 0.84, 1.45, 130.81, 0.42, 0.00, 2.2, 5015)
+    render_marimba_note(mut out_lr, frames, 0.84, 1.40, 196.00, 0.30, -0.22, 2.4, 5016)
+    render_marimba_note(mut out_lr, frames, 0.84, 1.40, 329.63, 0.26, 0.22, 2.5, 5017)
+
+    // 華やかなマリンバ駆け上がりフレーズ（F 節 -> G 節）
+    let lead_f: [f32; 6] = [523.25, 698.46, 880.00, 587.33, 783.99, 987.77]
+    let lead_t: [f32; 6] = [0.00, 0.13, 0.26, 0.42, 0.55, 0.68]
+    let lead_p: [f32; 6] = [-0.36, -0.18, 0.04, -0.24, 0.06, 0.32]
+    for k in 0..6 {
+        render_marimba_note(mut out_lr, frames, lead_t[k], 0.62, lead_f[k], 0.34, lead_p[k], 5.2, 5020 + k.to_u32())
+        render_bell_note(mut out_lr, frames, lead_t[k], 0.55, lead_f[k] * 2.0, 0.08, lead_p[k] * 0.8, 5.5, false)
+    }
+
+    // 頂点 Cmaj9 重厚マリンバ・トレモロロール（0.84s〜1.28s の左右交互連打）
+    let roll_f: [f32; 6] = [523.25, 659.25, 783.99, 987.77, 1174.66, 1046.50]
+    let roll_p: [f32; 6] = [-0.38, 0.36, -0.24, 0.26, -0.14, 0.14]
+    for step in 0..9 {
+        let rt = 0.84 + step.to_f32() * 0.052
+        let env_step = 0.68 + 0.32 * std.f32.sin((step.to_f32() / 8.0) * std.f32.PI)
+        let n_idx = step % 6
+        let n_idx2 = (step + 3) % 6
+        render_marimba_note(mut out_lr, frames, rt, 0.85, roll_f[n_idx], 0.26 * env_step, roll_p[n_idx], 3.8, 5040 + step.to_u32())
+        render_marimba_note(mut out_lr, frames, rt + 0.018, 0.85, roll_f[n_idx2], 0.22 * env_step, -roll_p[n_idx2], 3.8, 5060 + step.to_u32())
+    }
+
+    // 頂点真鍮チャイム・ベル和音（澄んだステレオ余韻）
+    render_bell_note(mut out_lr, frames, 0.84, 1.44, 1046.50, 0.28, -0.28, 2.2, false)
+    render_bell_note(mut out_lr, frames, 0.86, 1.42, 1318.51, 0.22, 0.28, 2.4, false)
+    render_bell_note(mut out_lr, frames, 0.88, 1.40, 1567.98, 0.19, 0.00, 2.5, false)
+    render_bell_note(mut out_lr, frames, 1.24, 1.04, 2093.00, 0.15, 0.12, 3.0, false)
+
+    apply_stereo_hall(mut out_lr, frames, 0.38, 0.78, 0.56, 1.08, 2200)
+}
+
+// 6 (S-A): 木工アトリエ・マリンバ＆真鍮ベル和音（温かい低音コード共鳴＋軽快上昇＋澄んだチャイム余韻）
+priv fn synth_start_a(mut out_lr: [f32], frames: u64) {
+    clear_buf(mut out_lr, frames)
+
+    // 温かいローズウッド低音コード共鳴（C3 + G3 + E4）
+    render_marimba_note(mut out_lr, frames, 0.00, 0.85, 130.81, 0.34, -0.20, 4.2, 6001)
+    render_marimba_note(mut out_lr, frames, 0.00, 0.85, 196.00, 0.26, 0.20, 4.5, 6002)
+    render_marimba_note(mut out_lr, frames, 0.01, 0.82, 329.63, 0.20, 0.00, 5.0, 6003)
+
+    // 軽快な付点上昇マリンバ（G4 -> C5 -> D5 -> E5 -> G5）
+    let freqs: [f32; 5] = [392.00, 523.25, 587.33, 659.25, 783.99]
+    let starts: [f32; 5] = [0.00, 0.088, 0.160, 0.248, 0.348]
+    let pans: [f32; 5] = [-0.34, -0.16, 0.00, 0.18, 0.32]
+    for k in 0..5 {
+        let dec: f32 = if k == 4 { 4.4 } else { 7.6 }
+        render_marimba_note(mut out_lr, frames, starts[k], 0.68, freqs[k], 0.34, pans[k], dec, 6010 + k.to_u32())
+    }
+
+    // 頂点で澄んだ真鍮チャイム和音（G5 + B5 + C6 + D6）
+    render_bell_note(mut out_lr, frames, 0.348, 0.69, 783.99, 0.20, -0.24, 3.6, false)
+    render_bell_note(mut out_lr, frames, 0.356, 0.68, 1046.50, 0.26, 0.24, 3.4, false)
+    render_bell_note(mut out_lr, frames, 0.364, 0.67, 1174.66, 0.18, 0.00, 3.8, false)
+
+    apply_stereo_hall(mut out_lr, frames, 0.34, 0.68, 0.56, 1.12, 1400)
+}
+
+// 7 (S-B): 和モダン・拍子木＆箏ペンタトニック（桜材拍子木「カンッ！」＋陽旋法 D-E-G-A-B-D 箏駆け上がり）
+priv fn synth_start_b(mut out_lr: [f32], frames: u64) {
+    clear_buf(mut out_lr, frames)
+
+    // 冒頭の歯切れよい拍子木（予備打ち＋本打ち）
+    render_wood_clack(mut out_lr, frames, 0.000, 1740.0, 2760.0, 4290.0, 0.42, -0.14, true, 7001)
+    render_wood_clack(mut out_lr, frames, 0.112, 1810.0, 2860.0, 4420.0, 0.58, 0.14, true, 7002)
+
+    // 箏の低音開放弦ベース（D3 + A3）
+    render_pluck_note(mut out_lr, frames, 0.175, 0.80, 146.83, 0.34, -0.24, 0, 7010)
+    render_pluck_note(mut out_lr, frames, 0.185, 0.78, 220.00, 0.26, 0.24, 0, 7011)
+
+    // 明るい陽旋法ペンタトニック（D4 - E4 - G4 - A4 - B4 - D5 - A5）駆け上がり
+    let koto_f: [f32; 7] = [293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 880.00]
+    let koto_t: [f32; 7] = [0.185, 0.232, 0.279, 0.326, 0.373, 0.422, 0.440]
+    let koto_p: [f32; 7] = [-0.36, -0.22, -0.08, 0.08, 0.22, 0.34, 0.00]
+    for k in 0..7 {
+        let a: f32 = if k >= 5 { 0.34 } else { 0.28 }
+        render_pluck_note(mut out_lr, frames, koto_t[k], 0.56, koto_f[k], a, koto_p[k], 0, 7020 + k.to_u32())
+    }
+    // 頂点に微細な鈴の倍音アクセント
+    render_bell_note(mut out_lr, frames, 0.426, 0.56, 1174.66, 0.14, 0.18, 4.4, true)
+
+    apply_stereo_hall(mut out_lr, frames, 0.30, 0.64, 0.62, 0.96, 1400)
+}
+
+// 8 (S-C): タイムアタック・ブラスカウントイン（ウッドブロック「タ・タッ」＋ Gsus4 -> Cadd9 明るい金管和音）
+priv fn synth_start_c(mut out_lr: [f32], frames: u64) {
+    clear_buf(mut out_lr, frames)
+
+    // ウッドブロックの小気味よいカウントイン「タ・タッ！」
+    render_wood_clack(mut out_lr, frames, 0.000, 880.0, 1690.0, 2620.0, 0.36, -0.22, false, 8001)
+    render_wood_clack(mut out_lr, frames, 0.145, 1080.0, 2060.0, 3180.0, 0.40, 0.22, false, 8002)
+
+    // 短い予告ブラス Gsus4（タッ）
+    render_brass_voice(mut out_lr, frames, 0.235, 0.105, 196.00, 0.20, -0.24)
+    render_brass_voice(mut out_lr, frames, 0.235, 0.105, 261.63, 0.20, 0.00)
+    render_brass_voice(mut out_lr, frames, 0.235, 0.105, 293.66, 0.20, 0.24)
+
+    // 本番スタート「パーン！」：明るい Cadd9 金管アンサンブル和音＋アクセント打音
+    render_wood_clack(mut out_lr, frames, 0.335, 1280.0, 2420.0, 3760.0, 0.32, 0.00, false, 8003)
+    render_brass_voice(mut out_lr, frames, 0.335, 0.58, 130.81, 0.26, 0.00)
+    render_brass_voice(mut out_lr, frames, 0.335, 0.58, 196.00, 0.24, -0.32)
+    render_brass_voice(mut out_lr, frames, 0.335, 0.58, 329.63, 0.26, 0.32)
+    render_brass_voice(mut out_lr, frames, 0.340, 0.58, 392.00, 0.22, -0.18)
+    render_brass_voice(mut out_lr, frames, 0.340, 0.58, 523.25, 0.24, 0.18)
+    render_brass_voice(mut out_lr, frames, 0.345, 0.57, 587.33, 0.18, 0.00)
+
+    apply_stereo_hall(mut out_lr, frames, 0.28, 0.62, 0.58, 0.94, 1400)
+}
+
+// 9 (S-D): ピッツィカート＆グロッケン・アンサンブル（弾む弦ステップ＋中低音コード＋鉄琴きらめき）
+priv fn synth_start_d(mut out_lr: [f32], frames: u64) {
+    clear_buf(mut out_lr, frames)
+
+    // 温かい中低音ピッツィカート和音（F3 + A3 + C4 -> C3 + G3 + C4）
+    render_pluck_note(mut out_lr, frames, 0.00, 0.45, 174.61, 0.34, -0.22, 2, 9001)
+    render_pluck_note(mut out_lr, frames, 0.00, 0.45, 220.00, 0.24, 0.22, 2, 9002)
+    render_pluck_note(mut out_lr, frames, 0.22, 0.45, 130.81, 0.32, -0.18, 2, 9003)
+    render_pluck_note(mut out_lr, frames, 0.33, 0.65, 174.61, 0.36, 0.00, 2, 9004)
+    render_pluck_note(mut out_lr, frames, 0.33, 0.65, 261.63, 0.26, -0.26, 2, 9005)
+    render_pluck_note(mut out_lr, frames, 0.33, 0.65, 329.63, 0.24, 0.26, 2, 9006)
+
+    // 軽快なピッツィカートステップ（C4 -> F4 -> A4 -> C5）
+    let pz_f: [f32; 4] = [261.63, 349.23, 440.00, 523.25]
+    let pz_t: [f32; 4] = [0.00, 0.11, 0.22, 0.33]
+    let pz_p: [f32; 4] = [-0.30, -0.10, 0.10, 0.30]
+    for k in 0..4 {
+        render_pluck_note(mut out_lr, frames, pz_t[k], 0.42, pz_f[k], 0.30, pz_p[k], 2, 9010 + k.to_u32())
+    }
+
+    // 輝くグロッケンシュピール（高次固有振動モード 1x + 2.758x + 4.072x）
+    let gl_f: [f32; 4] = [880.00, 1046.50, 1318.51, 1396.91]
+    let gl_t: [f32; 4] = [0.11, 0.22, 0.33, 0.41]
+    let gl_p: [f32; 4] = [-0.22, 0.18, -0.14, 0.14]
+    for k in 0..4 {
+        let dec: f32 = if k == 3 { 3.6 } else { 5.4 }
+        render_bell_note(mut out_lr, frames, gl_t[k], 0.62, gl_f[k], 0.24, gl_p[k], dec, true)
+    }
+
+    apply_stereo_hall(mut out_lr, frames, 0.33, 0.66, 0.68, 1.10, 1400)
+}
+
+// 10 (G-B): 和祝祭・太鼓＆箏・笛アンサンブル（和太鼓リズム＋華やかな箏グリスアップ＋伸びやかな篠笛）
+priv fn synth_goal_b(mut out_lr: [f32], frames: u64) {
+    clear_buf(mut out_lr, frames)
+
+    // 軽快な祝祭和太鼓リズム「ドン・ド・ドン・ド・ドーン！」＋締め拍子木
+    render_drum_hit(mut out_lr, frames, 0.00, 0.42, 168.0, 86.0, 26.0, 5.8, 0.46, -0.16, 10001)
+    render_drum_hit(mut out_lr, frames, 0.19, 0.30, 190.0, 108.0, 32.0, 7.6, 0.32, 0.18, 10002)
+    render_drum_hit(mut out_lr, frames, 0.37, 0.42, 168.0, 86.0, 26.0, 5.8, 0.48, -0.14, 10003)
+    render_drum_hit(mut out_lr, frames, 0.56, 0.30, 195.0, 112.0, 32.0, 7.6, 0.34, 0.16, 10004)
+    render_drum_hit(mut out_lr, frames, 0.80, 1.10, 152.0, 68.0, 22.0, 3.2, 0.62, 0.00, 10005)
+    render_wood_clack(mut out_lr, frames, 0.79, 1820.0, 2900.0, 4460.0, 0.44, 0.24, true, 10006)
+
+    // 華やかな箏のグリスアップ駆け上がり（0.40..0.78s）＋満開の和音ストローク（0.82s）
+    let gr_f: [f32; 8] = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99]
+    for k in 0..8 {
+        let t_k = 0.40 + k.to_f32() * 0.048
+        let pan_k = -0.40 + k.to_f32() * 0.11
+        render_pluck_note(mut out_lr, frames, t_k, 0.85, gr_f[k], 0.24, pan_k, 0, 10010 + k.to_u32())
+    }
+    // 決めの満開箏和音（D3 + A3 + D4 + F#4 + A4 + D5）
+    let ch_f: [f32; 6] = [146.83, 220.00, 293.66, 369.99, 440.00, 587.33]
+    let ch_p: [f32; 6] = [-0.36, -0.22, -0.08, 0.10, 0.24, 0.36]
+    for k in 0..6 {
+        render_pluck_note(mut out_lr, frames, 0.81 + k.to_f32() * 0.014, 1.45, ch_f[k], 0.28, ch_p[k], 0, 10030 + k.to_u32())
+    }
+
+    // 伸びやかな竹笛（篠笛）の祝祭メロディ（A5 -> B5 -> A5 -> D6）
+    render_bamboo_flute(mut out_lr, frames, 0.04, 0.31, 880.00, 0.26, -0.10, 10051)
+    render_bamboo_flute(mut out_lr, frames, 0.36, 0.21, 987.77, 0.27, 0.08, 10052)
+    render_bamboo_flute(mut out_lr, frames, 0.58, 0.21, 880.00, 0.25, -0.06, 10053)
+    render_bamboo_flute(mut out_lr, frames, 0.80, 1.25, 1174.66, 0.34, 0.04, 10054)
+
+    // 頂点に華やかな和鈴のきらめき
+    render_bell_note(mut out_lr, frames, 0.82, 1.42, 1174.66, 0.16, -0.28, 2.3, true)
+    render_bell_note(mut out_lr, frames, 0.84, 1.40, 1760.00, 0.14, 0.28, 2.6, true)
+
+    apply_stereo_hall(mut out_lr, frames, 0.36, 0.76, 0.58, 0.90, 2200)
+}
+
+// 11 (G-C): ブラス・トロフィー・ファンファーレ（Ab -> Bb -> C 王道勝利金管＋ティンパニ＋シンバルシマー）
+priv fn synth_goal_c(mut out_lr: [f32], frames: u64) {
+    clear_buf(mut out_lr, frames)
+
+    // ティンパニ導入ロール＋決めの強打（Ab2 -> Bb2 -> C2）
+    for r in 0..6 {
+        let rt = r.to_f32() * 0.062
+        let ra = 0.18 + r.to_f32() * 0.045
+        render_drum_hit(mut out_lr, frames, rt, 0.28, 138.0, 98.0, 34.0, 7.2, ra, -0.24, 11001 + r.to_u32())
+    }
+    render_drum_hit(mut out_lr, frames, 0.40, 0.42, 136.0, 103.83, 30.0, 5.4, 0.42, -0.18, 11010)
+    render_drum_hit(mut out_lr, frames, 0.67, 0.42, 148.0, 116.54, 30.0, 5.4, 0.46, 0.18, 11011)
+    render_drum_hit(mut out_lr, frames, 0.94, 1.20, 132.0, 65.41, 24.0, 2.8, 0.62, 0.00, 11012)
+
+    // 導入 3 連ファンファーレ前打ち「タ・タ・タ」
+    for k in 0..3 {
+        let st = k.to_f32() * 0.125
+        render_brass_voice(mut out_lr, frames, st, 0.105, 392.00, 0.24, -0.18)
+        render_brass_voice(mut out_lr, frames, st, 0.105, 261.63, 0.20, 0.18)
+    }
+
+    // 第 1 転調和音 Ab（0.40s）
+    render_brass_voice(mut out_lr, frames, 0.40, 0.25, 207.65, 0.22, -0.32)
+    render_brass_voice(mut out_lr, frames, 0.40, 0.25, 261.63, 0.22, 0.00)
+    render_brass_voice(mut out_lr, frames, 0.40, 0.25, 311.13, 0.22, 0.32)
+    render_brass_voice(mut out_lr, frames, 0.40, 0.25, 415.30, 0.25, -0.14)
+    render_brass_voice(mut out_lr, frames, 0.40, 0.25, 523.25, 0.22, 0.14)
+
+    // 第 2 転調和音 Bb（0.67s）
+    render_brass_voice(mut out_lr, frames, 0.67, 0.25, 233.08, 0.22, -0.32)
+    render_brass_voice(mut out_lr, frames, 0.67, 0.25, 293.66, 0.22, 0.00)
+    render_brass_voice(mut out_lr, frames, 0.67, 0.25, 349.23, 0.22, 0.32)
+    render_brass_voice(mut out_lr, frames, 0.67, 0.25, 466.16, 0.26, -0.14)
+    render_brass_voice(mut out_lr, frames, 0.67, 0.25, 587.33, 0.23, 0.14)
+
+    // 堂々の凱旋 C メジャー和音（0.94s〜2.08s）＋シンバルシマー
+    render_brass_voice(mut out_lr, frames, 0.94, 1.15, 130.81, 0.28, 0.00)
+    render_brass_voice(mut out_lr, frames, 0.94, 1.15, 196.00, 0.24, -0.36)
+    render_brass_voice(mut out_lr, frames, 0.94, 1.15, 261.63, 0.24, 0.36)
+    render_brass_voice(mut out_lr, frames, 0.94, 1.15, 329.63, 0.26, -0.20)
+    render_brass_voice(mut out_lr, frames, 0.94, 1.15, 392.00, 0.25, 0.20)
+    render_brass_voice(mut out_lr, frames, 0.95, 1.14, 523.25, 0.28, -0.08)
+    render_brass_voice(mut out_lr, frames, 0.95, 1.14, 659.25, 0.22, 0.08)
+
+    render_cymbal_shimmer(mut out_lr, frames, 0.93, 1.28, 0.42, 11099)
+    render_bell_note(mut out_lr, frames, 0.95, 1.25, 1046.50, 0.18, 0.00, 2.5, false)
+
+    apply_stereo_hall(mut out_lr, frames, 0.36, 0.78, 0.60, 0.88, 2200)
+}
+
+// 12 (G-D): ハープ・カスケード＆クリスタルチャイム（14音グリッサンド＋Abmaj7 -> Bb6 -> Cmaj9 転調クリスタル）
+priv fn synth_goal_d(mut out_lr: [f32], frames: u64) {
+    clear_buf(mut out_lr, frames)
+
+    // 温かい低音ハープ・ベース進行（Ab2 -> Bb2 -> C2+G2）
+    render_pluck_note(mut out_lr, frames, 0.00, 0.85, 103.83, 0.32, -0.22, 1, 12001)
+    render_pluck_note(mut out_lr, frames, 0.26, 0.85, 116.54, 0.32, 0.22, 1, 12002)
+    render_pluck_note(mut out_lr, frames, 0.56, 1.70, 130.81, 0.38, -0.14, 1, 12003)
+    render_pluck_note(mut out_lr, frames, 0.58, 1.68, 196.00, 0.28, 0.14, 1, 12004)
+
+    // 14 音の華麗なハープ駆け上がりグリッサンド（Abmaj7 -> Bb6 -> Cmaj9）
+    let harp_f: [f32; 14] = [
+        207.65, 261.63, 311.13, 392.00,
+        233.08, 293.66, 349.23, 392.00,
+        261.63, 329.63, 392.00, 493.88, 587.33, 783.99,
+    ]
+    for k in 0..14 {
+        let tk = k.to_f32() * 0.052
+        let pk = std.f32.sin(k.to_f32() * 0.65) * 0.42
+        render_pluck_note(mut out_lr, frames, tk, 1.25, harp_f[k], 0.26, pk, 1, 12010 + k.to_u32())
+    }
+
+    // 澄み切ったクリスタルベル転調コード進行（Abmaj7 -> Bb6 -> Cmaj9）
+    render_bell_note(mut out_lr, frames, 0.08, 0.90, 830.61, 0.18, -0.34, 3.0, true)
+    render_bell_note(mut out_lr, frames, 0.12, 0.88, 1244.51, 0.15, 0.34, 3.2, true)
+    render_bell_note(mut out_lr, frames, 0.34, 0.90, 932.33, 0.19, 0.30, 3.0, true)
+    render_bell_note(mut out_lr, frames, 0.38, 0.88, 1396.91, 0.15, -0.30, 3.2, true)
+
+    // 頂点 Cmaj9 クリスタルチャイム和音（星屑のような高域ステレオ分散）
+    render_bell_note(mut out_lr, frames, 0.68, 1.65, 1046.50, 0.26, -0.32, 1.9, true)
+    render_bell_note(mut out_lr, frames, 0.72, 1.62, 1318.51, 0.22, 0.32, 2.0, true)
+    render_bell_note(mut out_lr, frames, 0.76, 1.58, 1567.98, 0.20, -0.16, 2.1, true)
+    render_bell_note(mut out_lr, frames, 0.80, 1.54, 1975.53, 0.17, 0.18, 2.2, true)
+    render_bell_note(mut out_lr, frames, 0.86, 1.48, 2349.32, 0.15, 0.00, 2.4, true)
+    render_bell_note(mut out_lr, frames, 1.06, 1.28, 2093.00, 0.13, -0.22, 2.5, true)
+
+    apply_stereo_hall(mut out_lr, frames, 0.42, 0.80, 0.72, 0.92, 2400)
+}
+
+// 指定バッファ out_lr（ステレオインターリーブ）へ指定 ID の PCM を合成し、書き込んだフレーム数を返す
+pub fn render_sound(id: u32, mut out_lr: [f32]) -> u32 {
+    let want_frames = sound_frames(id).to_u64()
+    let cap_frames = out_lr.len() / 2
+    let frames = if cap_frames < want_frames { cap_frames } else { want_frames }
+    if frames == 0 {
+        return 0
+    }
+    if id == SFX_PICKUP {
+        synth_pickup(mut out_lr, frames)
+        return frames.to_u32()
+    }
+    if id == SFX_SNAP_STD {
+        synth_snap(mut out_lr, frames, 1.0, 224466889)
+        return frames.to_u32()
+    }
+    if id == SFX_SNAP_LARGE {
+        synth_snap(mut out_lr, frames, 0.78, 557799113)
+        return frames.to_u32()
+    }
+    if id == SFX_RETURN {
+        synth_return(mut out_lr, frames)
+        return frames.to_u32()
+    }
+    if id == SFX_REFILL {
+        synth_refill(mut out_lr, frames)
+        return frames.to_u32()
+    }
+    if id == SFX_FANFARE {
+        synth_goal_a(mut out_lr, frames)
+        return frames.to_u32()
+    }
+    if id == SFX_GAME_START {
+        synth_start_a(mut out_lr, frames)
+        return frames.to_u32()
+    }
+    if id == SFX_START_B {
+        synth_start_b(mut out_lr, frames)
+        return frames.to_u32()
+    }
+    if id == SFX_START_C {
+        synth_start_c(mut out_lr, frames)
+        return frames.to_u32()
+    }
+    if id == SFX_START_D {
+        synth_start_d(mut out_lr, frames)
+        return frames.to_u32()
+    }
+    if id == SFX_GOAL_B {
+        synth_goal_b(mut out_lr, frames)
+        return frames.to_u32()
+    }
+    if id == SFX_GOAL_C {
+        synth_goal_c(mut out_lr, frames)
+        return frames.to_u32()
+    }
+    if id == SFX_GOAL_D {
+        synth_goal_d(mut out_lr, frames)
+        return frames.to_u32()
+    }
+    synth_pickup(mut out_lr, frames)
+    frames.to_u32()
+}
+
+// AudioHost.pcm 転送やテスト向けの Vec<f32> 生成ラッパー
+pub fn render_sound_vec(id: u32) -> Vec<f32> {
+    let frames = sound_frames(id).to_u64()
+    let buf = Vec.filled<f32>(frames * 2, 0.0)
+    let _ = render_sound(id, mut buf.items.slice_mut(0, frames * 2))
+    buf
+}
+
+// 指定 ID の 48kHz ステレオ PCM を AudioHost へ転送する（handle 非依存）
+pub fn bake_sound(id: u32) needs { app21.host.AudioHost } {
+    if id >= SOUND_COUNT {
+        return
+    }
+    let samples = render_sound_vec(id)
+    app21.host.AudioHost.pcm(id, samples)
+}
+
+// 全 13 音響を一括ベイクして AudioHost へ登録する
+pub fn bake_all_sounds() needs { app21.host.AudioHost } {
+    for id in 0..SOUND_COUNT.to_u64() {
+        bake_sound(id.to_u32())
+    }
+}
