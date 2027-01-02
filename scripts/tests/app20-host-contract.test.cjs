@@ -635,10 +635,28 @@ test('パート 1: PC 右クリック／中クリック／Shift+左ドラッグ�
 });
 
 test('パート 2: 3 段階ラベル切替・詳細フォーマット（抵抗 V/I/P・単一/多電源）・重なり回避・#quick-pop ライブ数値バー', () => {
-  // 3 段階切替契約
+  // 3 段階切替契約（既定は全表示 detail、クリック順は detail -> compact -> off -> detail）
   assert.ok(templateHtml.includes('function setLabelMode(nextMode)'), 'setLabelMode が定義されていること');
   assert.ok(templateHtml.includes('function cycleLabelMode()'), 'cycleLabelMode が定義されていること');
-  assert.ok(templateHtml.includes("urlParams.get('labels') === 'detail'"), '?labels=detail クエリに対応すること');
+  assert.ok(templateHtml.includes("pure.resolveInitialLabelMode(urlParams.get('labels'))"), 'URL クエリから初期ラベルモードを解決すること');
+  assert.match(
+    templateHtml,
+    /<button\s+id="btn-labels"\s+class="ctl-btn accent-cyan"\s+type="button"\s+aria-pressed="true"\s+data-mode="detail">ラベル詳<\/button>/,
+    '#btn-labels の初期状態が detail（ラベル詳・accent-cyan）であること'
+  );
+  assert.match(
+    templateHtml,
+    /function\s+cycleLabelMode\(\)\s*\{\s*const\s+next\s*=\s*labelMode\s*===\s*'detail'\s*\?\s*'compact'\s*:\s*\(labelMode\s*===\s*'compact'\s*\?\s*'off'\s*:\s*'detail'\);/,
+    'cycleLabelMode の切替順が detail -> compact -> off -> detail であること'
+  );
+  // 既定のラベルモードが detail（全表示）であり、?labels=compact / ?labels=0 / ?labels=off / ?labels=detail を正しく分岐すること
+  assert.equal(pure.resolveInitialLabelMode(null), 'detail', '?labels 未指定時は detail が既定であること');
+  assert.equal(pure.resolveInitialLabelMode(''), 'detail', '?labels 空文字時は detail であること');
+  assert.equal(pure.resolveInitialLabelMode('detail'), 'detail', '?labels=detail は detail であること');
+  assert.equal(pure.resolveInitialLabelMode('compact'), 'compact', '?labels=compact は compact であること');
+  assert.equal(pure.resolveInitialLabelMode('0'), 'off', '?labels=0 は off であること');
+  assert.equal(pure.resolveInitialLabelMode('off'), 'off', '?labels=off は off であること');
+  assert.equal(pure.resolveInitialLabelMode('OFF'), 'off', '大文字小文字を無視して ?labels=OFF が off になること');
   assert.ok(templateHtml.includes("'ラベル詳'") && templateHtml.includes("'ラベル切'"), '簡潔な 3 段階ボタン文言があること');
   assert.ok(templateHtml.includes('getLabelMode()') && templateHtml.includes('setLabelMode(mode)'), '__appTest にラベルモード API があること');
 
@@ -887,4 +905,143 @@ test('パート 3-2: 自由回路ビルダー FFI 8 本・PRESET_CUSTOM(10)・�
     /@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*?\.build-bar\s*\{[\s\S]*?flex-wrap:\s*wrap;[\s\S]*?\.build-tools-group\s*\{[\s\S]*?flex-wrap:\s*wrap;/,
     '狭幅モバイルで .build-bar と .build-tools-group が 2 行折り返しになること'
   );
+});
+
+test('Stage 3: 3D ナイフスイッチ開閉ラベル・空間識別 topTag・topology.nodes 省略時の安全性', () => {
+  const telOk = {
+    valid: true,
+    status: pure.STATUS_OK,
+    nodes: [{ id: 0, v: 0 }, { id: 1, v: 6.0 }],
+    branches: Array.from({ length: 12 }, (_, id) => ({ id, i: 0.2, v: 6.0, p: 1.2 })),
+  };
+
+  // Preset 0（nodes 省略）: 純粋ナイフスイッチの開閉ラベルと topTag='スイッチ'
+  const topoP0NoNodes = { valid: true, presetId: 0, branches: [] };
+  const swClosed = { id: 1, kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: true, editable: true, hasSwitch: true };
+  const swOpen = Object.assign({}, swClosed, { closed: false });
+
+  assert.equal(pure.formatBranchLabel(swClosed, telOk.branches[1], telOk, topoP0NoNodes, {}).text, '閉');
+  assert.equal(pure.formatBranchLabel(swOpen, telOk.branches[1], telOk, topoP0NoNodes, {}).text, '開');
+  const p0ClosedDetail = pure.formatBranchDetailLabel(swClosed, telOk.branches[1], telOk, topoP0NoNodes, {}, { expanded: false });
+  assert.equal(p0ClosedDetail.topText, '閉');
+  assert.equal(p0ClosedDetail.isSwitch, true);
+  assert.equal(p0ClosedDetail.topTag, 'スイッチ');
+  const p0OpenDetail = pure.formatBranchDetailLabel(swOpen, telOk.branches[1], telOk, topoP0NoNodes, {}, { expanded: true });
+  assert.equal(p0OpenDetail.topText, '開');
+  assert.equal(p0OpenDetail.isSwitch, true);
+  assert.equal(p0OpenDetail.topTag, 'スイッチ');
+
+  // Preset 2（nodes 省略）: 上/中/下スイッチと上/中/下抵抗・全体電流計の空間識別 topTag
+  const topoP2NoNodes = { valid: true, presetId: 2, branches: [] };
+  for (const [bid, expectedTag] of [[2, '上スイッチ'], [5, '中スイッチ'], [8, '下スイッチ']]) {
+    const sw = { id: bid, kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: bid !== 8, editable: true, hasSwitch: true };
+    const det = pure.formatBranchDetailLabel(sw, telOk.branches[bid], telOk, topoP2NoNodes, {}, { expanded: false });
+    assert.equal(det.isSwitch, true, `Preset 2 B${bid} はスイッチ扱いであること`);
+    assert.equal(det.topTag, expectedTag, `Preset 2 B${bid} の topTag が ${expectedTag} であること`);
+    assert.equal(det.topText, bid !== 8 ? '閉' : '開');
+  }
+  const p2R1 = pure.formatBranchDetailLabel(
+    { id: 3, kind: pure.KIND_RESISTOR, valueA: 10, valueB: 0, closed: true, editable: true, hasSwitch: false },
+    telOk.branches[3], telOk, topoP2NoNodes, {}, { expanded: false }
+  );
+  assert.equal(p2R1.topTag, '上 R1');
+  assert.equal(p2R1.topText, '10Ω');
+
+  // Preset 5（nodes 省略）: 中央SW と中央 G
+  const topoP5NoNodes = { valid: true, presetId: 5, branches: [] };
+  const p5Sw = pure.formatBranchDetailLabel(
+    { id: 6, kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: true, editable: true, hasSwitch: true },
+    telOk.branches[6], telOk, topoP5NoNodes, {}, { expanded: false }
+  );
+  assert.equal(p5Sw.isSwitch, true);
+  assert.equal(p5Sw.topTag, '中央SW');
+  assert.equal(p5Sw.topText, '閉');
+  const p5Galv = pure.formatBranchDetailLabel(
+    { id: 7, kind: pure.KIND_AMMETER, valueA: 0, valueB: 0, closed: true, editable: false, hasSwitch: false },
+    { id: 7, i: 0.0, v: 0, p: 0 }, telOk, topoP5NoNodes, {}, { expanded: false }
+  );
+  assert.equal(p5Galv.topTag, '中央 G');
+  assert.equal(p5Galv.topText, '0.00A');
+
+  // Preset 7: 通常時は左 E1 / 右 E2、充電中は '充電' が優先されること
+  const topoP7 = {
+    valid: true,
+    presetId: 7,
+    branches: [
+      { id: 0, kind: pure.KIND_VSOURCE, valueA: 6.0, valueB: 0, closed: true, editable: true, hasSwitch: false },
+      { id: 4, kind: pure.KIND_VSOURCE, valueA: 3.0, valueB: 0, closed: true, editable: true, hasSwitch: false },
+    ],
+  };
+  const telP7Charge = {
+    valid: true,
+    status: pure.STATUS_OK,
+    totalSupplyW: 3.6,
+    totalLoadW: 3.6,
+    eqResistanceOhm: -1,
+    nodes: [{ id: 0, v: 0 }],
+    branches: [
+      { id: 0, i: -0.4, v: 6.0, p: 0 },
+      null,
+      null,
+      null,
+      { id: 4, i: 0.2, v: 3.0, p: 0 },
+    ],
+  };
+  const p7E1 = pure.formatBranchDetailLabel(topoP7.branches[0], telP7Charge.branches[0], telP7Charge, topoP7, {}, { expanded: true });
+  const p7E2Chg = pure.formatBranchDetailLabel(topoP7.branches[1], telP7Charge.branches[4], telP7Charge, topoP7, {}, { expanded: true });
+  assert.equal(p7E1.topTag, '左 E1');
+  assert.equal(p7E2Chg.topTag, '充電', '逆流充電中は topTag が充電優先であること');
+
+  const telP7Dis = Object.assign({}, telP7Charge, {
+    branches: [
+      { id: 0, i: -0.4, v: 6.0, p: 0 },
+      null,
+      null,
+      null,
+      { id: 4, i: -0.1, v: 5.0, p: 0 },
+    ],
+  });
+  const p7E2Dis = pure.formatBranchDetailLabel(topoP7.branches[1], telP7Dis.branches[4], telP7Dis, topoP7, {}, { expanded: true });
+  assert.equal(p7E2Dis.topTag, '右 E2', '放電時は topTag が右 E2 になること');
+});
+
+test('Stage 3: ホスト UI・FFI 新契約（カメラオフセット / 開閉ピッカー / 達成ロック / 日本語メトリクス / HUD 移設 / 初回納得ラボ起動）', () => {
+  // app_set_view_offset 存在ガード付き結線と syncCameraViewOffset
+  assert.match(
+    templateHtml,
+    /typeof\s+wasmExports\.app_set_view_offset\s*===\s*'function'/,
+    'app_set_view_offset の存在ガード付き結線があること'
+  );
+  assert.ok(templateHtml.includes('function syncCameraViewOffset()'), 'syncCameraViewOffset() が定義されていること');
+
+  // 中学／高校区分付き開閉ピッカー
+  for (const id of ['btn-guided-picker', 'btn-mission-picker', 'guided-clear-badge', 'guided-meter-line']) {
+    assert.ok(templateHtml.includes(`id="${id}"`), `新 UX DOM ID #${id} が存在すること`);
+  }
+  assert.ok(templateHtml.includes('中学（基礎）') && templateHtml.includes('高校（発展）'), 'ピッカーに中学（基礎）・高校（発展）区分があること');
+
+  // 納得ラボの未達成時 #btn-guided-next disabled ロック
+  assert.ok(templateHtml.includes('btnGuidedNext.disabled = !guidedStepDone;'), '未達成時に #btn-guided-next が disabled ロックされること');
+  assert.match(templateHtml, /btnGuidedNext\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*if\s*\(!guidedStepDone\)\s*return;/, '未達成時のクリック進行ガードがあること');
+
+  // 下部ドックの日本語メトリクス（電圧 / 全体抵抗 / 電力）と課題中の #preset-select disabled ロック
+  assert.match(templateHtml, /<span class="metric-k">電圧<\/span>/, '下部ドックに「電圧」メトリクスがあること');
+  assert.match(templateHtml, /<span class="metric-k">全体抵抗<\/span>/, '下部ドックに「全体抵抗」メトリクスがあること');
+  assert.match(templateHtml, /<span class="metric-k">電力<\/span>/, '下部ドックに「電力」メトリクスがあること');
+  assert.ok(templateHtml.includes("presetSelect.disabled = next !== 'lab';"), 'guided/mission モード中は #preset-select が disabled ロックされること');
+
+  // #btn-diag が .top-bar から外され、#inspector-drawer 内に移設されていること
+  const topBarMatch = /<header class="top-bar">([\s\S]*?)<\/header>/.exec(templateHtml);
+  const drawerMatch = /<aside id="inspector-drawer"[\s\S]*?<\/aside>/.exec(templateHtml);
+  assert.ok(topBarMatch && drawerMatch, '.top-bar と #inspector-drawer が存在すること');
+  assert.equal(topBarMatch[1].includes('id="btn-diag"'), false, '.top-bar 内に #btn-diag が残っていないこと');
+  assert.ok(drawerMatch[0].includes('id="btn-diag"'), '#inspector-drawer 内に #btn-diag が移設されていること');
+
+  // 初回未完走時の納得ラボ自動起動分岐と ?diag=1 対応
+  assert.ok(
+    templateHtml.includes('progressState.completedChapters.length < curriculum.GUIDED_CHAPTERS.length'),
+    '未完走時の初回納得ラボ自動起動判定があること'
+  );
+  assert.ok(templateHtml.includes('startGuidedChapter(firstIdx, 0);'), '最初の未完了章から自動開始する処理があること');
+  assert.ok(templateHtml.includes("urlParams.get('diag') === '1'"), '?diag=1 クエリで診断 HUD を開く分岐があること');
 });

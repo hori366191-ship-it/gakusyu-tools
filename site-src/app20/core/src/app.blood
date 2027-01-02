@@ -382,6 +382,16 @@ pub fn set_view_flags(
     st.dirty = 1
 }
 
+// カメラ投影の NDC オフセット設定（パネル展開時のフレーミング回避用）
+pub fn set_view_offset(mut st: AppState, ndc_x: f32, ndc_y: f32) {
+    let snap_now = st.render.frame_count == 0
+    let changed = app20.physics.set_view_offset(mut st.physics, ndc_x, ndc_y, snap_now)
+    if changed {
+        bump_anchor_version(mut st)
+        st.dirty = 1
+    }
+}
+
 // UI 側からの選択対象同期（template.html 規約: 0..99=ブランチ, 100..=ノード）
 pub fn set_selected(mut st: AppState, ui_id: u32) {
     let id_i = ui_id.to_i32()
@@ -440,13 +450,9 @@ pub fn handle_pointer(
         return (-1, notice_none())
     }
     if kind == 3 {
-        // inv_vp が未計算（初回フレーム前）なら現在カメラから即時算出して正確に判定する
-        let aspect = st.render.ren_w.to_f32() / std.f32.max(st.render.ren_h.to_f32(), 1.0)
-        let inv_vp = if st.render.frame_count > 0 {
-            st.render.inv_vp
-        } else {
-            app20.math_geo.invert_4x4(app20.physics.camera_vp(st.physics, aspect))
-        }
+        // オフセット変更直後でもズレが起きないよう、pick_at と同じく常に現在カメラから inv_vp を算出する
+        let aspect = current_aspect(st)
+        let inv_vp = app20.math_geo.invert_4x4(app20.physics.camera_vp(st.physics, aspect))
         let hit = app20.physics.pick_target(nx, ny, inv_vp, st.circuit)
         if hit < 0 {
             return (-1, notice_none())
@@ -1059,4 +1065,38 @@ pub fn frame(mut st: AppState, dt: f32, draw_flag: u32) -> u32 needs { app20.hos
     )
     st.dirty = 0
     1
+}
+
+test "app set_view_offset snaps before first frame and handle_pointer stays synced" {
+    provide { app20.host.Gl.Mock, app20.host.AudioHost.Mock, app20.host.UiHost.Mock } {
+        let st = app_new(42, 0)
+        let v0 = get_anchor_version(st)
+        set_view_offset(mut st, 0.20, -0.16)
+        assert st.physics.view_offset_x == 0.20
+        assert st.physics.view_offset_y == -0.16
+        assert get_anchor_version(st) != v0
+        assert st.dirty == 1
+
+        // 4 段階ベイク＋初回描画後は frame_count > 0 となり、変更時は補間開始
+        for step in 0..app20.renderer.BAKE_STEPS.to_u64() {
+            bake_step(mut st, step.to_u32())
+        }
+        let drew = frame(mut st, 0.01667, 1)
+        assert drew == 1
+        assert st.render.frame_count == 1
+
+        // frame() 後のオフセット変更直後に、次フレーム描画前でも handle_pointer(kind=3) が最新 VP と一致する
+        let v1 = get_anchor_version(st)
+        let _ = app20.physics.set_view_offset(mut st.physics, -0.20, 0.14, true)
+        set_view_offset(mut st, -0.20, 0.14)
+        // 既に一致済みならバージョンは不要に増えない
+        assert get_anchor_version(st) == v1
+
+        let aspect = current_aspect(st)
+        let vp = app20.physics.camera_vp(st.physics, aspect)
+        let route0 = app20.presets.branch_route(st.circuit, 0)
+        let s0 = app20.physics.project_screen_anchor(vp, app20.math_geo.v3(route0.part_x, 0.14, route0.part_z))
+        let res = handle_pointer(mut st, 3, s0.0 * 2.0 - 1.0, 1.0 - s0.1 * 2.0, 0.0, 0.0)
+        assert res.0 == 0
+    }
 }

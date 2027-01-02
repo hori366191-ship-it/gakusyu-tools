@@ -514,8 +514,9 @@ test('template.html の </script 不在・全 script 構文・納得ラボ/ミ�
 });
 
 test('Phase 11: UI 高さ固定 3 層構造・新規必須 DOM ID・ガイド宣言＆ネタバレ防止契約', () => {
-  // UI 高さ固定・3 層構造 CSS
-  assert.match(templateHtml, /#mode-guided-panel\s+\.stage-card\s*\{\s*height:\s*208px;/);
+  // UI 高さ固定・3 層構造 CSS（納得ラボ全 18 ステップクリア時もスクロールバー不要な寸法）
+  assert.match(templateHtml, /#mode-guided-panel\s+\.stage-card\s*\{\s*height:\s*268px;/);
+  assert.match(templateHtml, /@media\s*\(max-width:\s*720px\)[\s\S]*?#mode-guided-panel\s+\.stage-card\s*\{\s*height:\s*248px;/);
   assert.match(templateHtml, /#mode-mission-panel\s+\.stage-card\s*\{\s*height:\s*256px;/);
   assert.match(templateHtml, /\.stage-scroll-body\s*\{[\s\S]*?overflow-y:\s*auto;/);
   assert.match(templateHtml, /\.stage-actions\s*\{[\s\S]*?flex-wrap:\s*nowrap;/);
@@ -637,4 +638,195 @@ test('Phase 11: 3D 数値ラベル・ノギス横 ΔV 数式・エラー＆電�
   assert.equal(diagZeroV.severity, 'zero');
   assert.equal(diagZeroV.subtle, true);
   assert.equal(diagZeroV.fixAction.type, 'set_emf');
+});
+
+test('Stage 3: 納得ラボ全 18 ステップ独立 setup・初期未達成・ch7-s2 非平衡誤クリア防止', () => {
+  // 各プリセットの既定ブランチ構成と代表テレメトリから初期状態 ctx を組み立てるヘルパー
+  function buildPresetDefaultState(presetId) {
+    const topoBranches = [];
+    const branches = [];
+    let eqResistanceOhm = 10.0;
+    let totalLoadW = 3.6;
+    let probeDv = 6.0;
+    if (presetId === 0) {
+      topoBranches[0] = { kind: pure.KIND_VSOURCE, valueA: 6.0, valueB: 0, closed: true };
+      topoBranches[1] = { kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: true, hasSwitch: true };
+      topoBranches[2] = { kind: pure.KIND_RESISTOR, valueA: 10.0, valueB: 0, closed: true };
+      topoBranches[3] = { kind: pure.KIND_AMMETER, valueA: 0, valueB: 0, closed: true };
+    } else if (presetId === 1) {
+      topoBranches[0] = { kind: pure.KIND_VSOURCE, valueA: 6.0, valueB: 0, closed: true };
+      topoBranches[1] = { kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: true, hasSwitch: true };
+      topoBranches[2] = { kind: pure.KIND_RESISTOR, valueA: 10.0, valueB: 0, closed: true };
+      topoBranches[3] = { kind: pure.KIND_RESISTOR, valueA: 20.0, valueB: 0, closed: true };
+      topoBranches[4] = { kind: pure.KIND_AMMETER, valueA: 0, valueB: 0, closed: true };
+      eqResistanceOhm = 30.0;
+      totalLoadW = 1.2;
+      probeDv = 4.0;
+    } else if (presetId === 2) {
+      topoBranches[0] = { kind: pure.KIND_VSOURCE, valueA: 6.0, valueB: 0, closed: true };
+      topoBranches[1] = { kind: pure.KIND_AMMETER, valueA: 0, valueB: 0, closed: true };
+      topoBranches[2] = { kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: true, hasSwitch: true };
+      topoBranches[3] = { kind: pure.KIND_RESISTOR, valueA: 10.0, valueB: 0, closed: true };
+      topoBranches[5] = { kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: true, hasSwitch: true };
+      topoBranches[6] = { kind: pure.KIND_RESISTOR, valueA: 20.0, valueB: 0, closed: true };
+      topoBranches[8] = { kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: false, hasSwitch: true };
+      topoBranches[9] = { kind: pure.KIND_RESISTOR, valueA: 30.0, valueB: 0, closed: true };
+      eqResistanceOhm = 6.67;
+    } else if (presetId === 4) {
+      topoBranches[0] = { kind: pure.KIND_VSOURCE, valueA: 6.0, valueB: 0, closed: true };
+      topoBranches[2] = { kind: pure.KIND_BULB, valueA: 10.0, valueB: 10.0, closed: true };
+      topoBranches[3] = { kind: pure.KIND_BULB, valueA: 10.0, valueB: 10.0, closed: true };
+      topoBranches[4] = { kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: true, hasSwitch: true };
+      topoBranches[5] = { kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: false, hasSwitch: true };
+      topoBranches[6] = { kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: false, hasSwitch: true };
+      totalLoadW = 1.8;
+    } else if (presetId === 5) {
+      topoBranches[0] = { kind: pure.KIND_VSOURCE, valueA: 6.0, valueB: 0, closed: true };
+      topoBranches[2] = { kind: pure.KIND_RESISTOR, valueA: 10.0, valueB: 0, closed: true };
+      topoBranches[3] = { kind: pure.KIND_RESISTOR, valueA: 20.0, valueB: 0, closed: true };
+      topoBranches[4] = { kind: pure.KIND_RESISTOR, valueA: 15.0, valueB: 0, closed: true };
+      topoBranches[5] = { kind: pure.KIND_RESISTOR, valueA: 30.0, valueB: 0, closed: true };
+      topoBranches[6] = { kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: true, hasSwitch: true };
+      topoBranches[7] = { kind: pure.KIND_AMMETER, valueA: 0, valueB: 0, closed: true };
+      branches[7] = { i: 0.0 };
+    } else if (presetId === 6) {
+      topoBranches[0] = { kind: pure.KIND_VSOURCE, valueA: 6.0, valueB: 2.0, closed: true };
+      topoBranches[1] = { kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: true, hasSwitch: true };
+      topoBranches[2] = { kind: pure.KIND_RESISTOR, valueA: 10.0, valueB: 0, closed: true };
+      probeDv = 5.0;
+    } else if (presetId === 7) {
+      topoBranches[0] = { kind: pure.KIND_VSOURCE, valueA: 6.0, valueB: 0, closed: true };
+      topoBranches[1] = { kind: pure.KIND_RESISTOR, valueA: 10.0, valueB: 0, closed: true };
+      topoBranches[2] = { kind: pure.KIND_RESISTOR, valueA: 20.0, valueB: 0, closed: true };
+      topoBranches[3] = { kind: pure.KIND_RESISTOR, valueA: 10.0, valueB: 0, closed: true };
+      topoBranches[4] = { kind: pure.KIND_VSOURCE, valueA: 3.0, valueB: 0, closed: true };
+      branches[4] = { i: 0.06 };
+    } else if (presetId === 8) {
+      topoBranches[0] = { kind: pure.KIND_VSOURCE, valueA: 6.0, valueB: 0, closed: true };
+      topoBranches[2] = { kind: pure.KIND_RESISTOR, valueA: 12.0, valueB: 0, closed: true };
+      topoBranches[3] = { kind: pure.KIND_RESISTOR, valueA: 12.0, valueB: 0, closed: true };
+      topoBranches[4] = { kind: pure.KIND_RESISTOR, valueA: 12.0, valueB: 0, closed: true };
+      topoBranches[5] = { kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: true, hasSwitch: true };
+      topoBranches[6] = { kind: pure.KIND_WIRE, valueA: 0, valueB: 0, closed: true, hasSwitch: true };
+      eqResistanceOhm = 4.0;
+    } else if (presetId === 9) {
+      topoBranches[0] = { kind: pure.KIND_VSOURCE, valueA: 6.0, valueB: 0, closed: true };
+      topoBranches[2] = { kind: pure.KIND_RESISTOR, valueA: 10.0, valueB: 0, closed: true };
+      topoBranches[3] = { kind: pure.KIND_RESISTOR, valueA: 10.0, valueB: 0, closed: true };
+      topoBranches[4] = { kind: pure.KIND_RESISTOR, valueA: 10.0, valueB: 0, closed: true };
+      topoBranches[5] = { kind: pure.KIND_RESISTOR, valueA: 10.0, valueB: 0, closed: true };
+      topoBranches[6] = { kind: pure.KIND_RESISTOR, valueA: 10.0, valueB: 0, closed: true, hasSwitch: true };
+      eqResistanceOhm = 10.0;
+    }
+    return { topoBranches, branches, eqResistanceOhm, totalLoadW, probeDv };
+  }
+
+  let checkedSteps = 0;
+  for (let ci = 0; ci < curriculum.GUIDED_CHAPTERS.length; ci++) {
+    const ch = curriculum.GUIDED_CHAPTERS[ci];
+    assert.equal(ch.group, ci < 5 ? 'middle' : 'high', `${ch.id} の中学/高校区分が正しいこと`);
+    for (let si = 0; si < ch.steps.length; si++) {
+      const st = ch.steps[si];
+      checkedSteps++;
+      assert.ok(st.setup && Number.isInteger(st.setup.presetId), `${st.id} が明示的な setup.presetId を持つこと`);
+      assert.ok(st.setup.presetId >= 0 && st.setup.presetId <= 9, `${st.id} の setup.presetId が 0..9 であること`);
+
+      const init = buildPresetDefaultState(st.setup.presetId);
+      if (Array.isArray(st.setup.branches)) {
+        for (const br of st.setup.branches) {
+          if (Array.isArray(br)) {
+            init.topoBranches[br[0]] = Object.assign({}, init.topoBranches[br[0]], {
+              kind: br[1],
+              valueA: br[2],
+              valueB: br[3],
+              closed: !!br[4],
+            });
+          } else if (br && typeof br === 'object' && Number.isInteger(br.id)) {
+            init.topoBranches[br.id] = Object.assign({}, init.topoBranches[br.id], br);
+          }
+        }
+      }
+      // プリセット上書き後の初期代表値を反映（ch4-s1: 1枝=10Ω、ch5-s2: 並列=7.2W、ch7-s1: R4=10Ωで不平衡）
+      if (st.id === 'ch4-s1') init.eqResistanceOhm = 10.0;
+      if (st.id === 'ch4-s2') init.eqResistanceOhm = 6.67;
+      if (st.id === 'ch5-s2') init.totalLoadW = 7.2;
+      if (st.id === 'ch7-s1') init.branches[7] = { i: 0.088 };
+
+      const ctx = makeCtx({
+        liftPercent: st.setup.lift || 0,
+        eqColorOn: !!st.setup.eqColor,
+        groundNode: 0,
+        eqResistanceOhm: init.eqResistanceOhm,
+        totalLoadW: init.totalLoadW,
+        probeDv: init.probeDv,
+        topoBranches: init.topoBranches,
+        branches: init.branches,
+      });
+      assert.equal(
+        curriculum.evaluateGuidedStep(ch.id, si, ctx),
+        false,
+        `${st.id} の初期 setup 状態では未達成 (false) から始まること`
+      );
+    }
+  }
+  assert.equal(checkedSteps, 18, '全 18 ステップを網羅検証したこと');
+
+  // ch7-s2: 非平衡（R1=10, R2=20, R3=15, R4=10）のまま中央 SW(B6) を開いても誤クリアにならないこと
+  const unbalancedOpen = [];
+  unbalancedOpen[2] = { kind: pure.KIND_RESISTOR, valueA: 10, closed: true };
+  unbalancedOpen[3] = { kind: pure.KIND_RESISTOR, valueA: 20, closed: true };
+  unbalancedOpen[4] = { kind: pure.KIND_RESISTOR, valueA: 15, closed: true };
+  unbalancedOpen[5] = { kind: pure.KIND_RESISTOR, valueA: 10, closed: true };
+  unbalancedOpen[6] = { kind: pure.KIND_WIRE, closed: false, hasSwitch: true };
+  assert.equal(
+    curriculum.evaluateGuidedStep('ch7', 1, makeCtx({ topoBranches: unbalancedOpen, branches: { 7: { i: 0.0 } } })),
+    false,
+    'ch7-s2 は非平衡のまま B6 を開いても未達成 (false) であること'
+  );
+
+  // ch7-s2: 平衡（R4=30）で中央 SW(B6) を開いたときのみ達成 (true) になること
+  const balancedOpen = unbalancedOpen.slice();
+  balancedOpen[5] = { kind: pure.KIND_RESISTOR, valueA: 30, closed: true };
+  assert.equal(
+    curriculum.evaluateGuidedStep('ch7', 1, makeCtx({ topoBranches: balancedOpen, branches: { 7: { i: 0.0 } } })),
+    true,
+    'ch7-s2 は平衡（R4=30）で B6 を開いたときに達成 (true) になること'
+  );
+
+  const balancedClosed = balancedOpen.slice();
+  balancedClosed[6] = { kind: pure.KIND_WIRE, closed: true, hasSwitch: true };
+  assert.equal(
+    curriculum.evaluateGuidedStep('ch7', 1, makeCtx({ topoBranches: balancedClosed, branches: { 7: { i: 0.0 } } })),
+    false,
+    'ch7-s2 は平衡でも B6 が閉じたままなら未達成 (false) であること'
+  );
+});
+
+test('Stage 3: 納得ラボ全 18 ステップ・ミッション全 12 問から生内部 ID と旧 UI 用語を一掃', () => {
+  const forbiddenPatterns = [
+    { re: /\bB\d+\b/, desc: '生ブランチ ID (B0 等)' },
+    { re: /\bN\d+\b/, desc: '生ノード ID (N0 等)' },
+    { re: /電位リフター/, desc: '旧用語「電位リフター」' },
+    { re: /部品パネル/, desc: '旧用語「部品パネル」' },
+  ];
+
+  for (const ch of curriculum.GUIDED_CHAPTERS) {
+    for (const st of ch.steps) {
+      for (const field of ['instruction', 'memo']) {
+        const text = st[field];
+        for (const pat of forbiddenPatterns) {
+          assert.equal(pat.re.test(text), false, `${st.id}.${field} に ${pat.desc} が残っていないこと: ${text}`);
+        }
+      }
+    }
+  }
+
+  for (const m of curriculum.MISSIONS) {
+    for (const field of ['instruction', 'memo']) {
+      const text = m[field];
+      for (const pat of forbiddenPatterns) {
+        assert.equal(pat.re.test(text), false, `${m.id}.${field} に ${pat.desc} が残っていないこと: ${text}`);
+      }
+    }
+  }
 });

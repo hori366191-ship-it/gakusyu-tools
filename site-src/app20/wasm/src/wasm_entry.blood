@@ -410,6 +410,19 @@ pub fn app_set_view_flags(
     }
 }
 
+@export("app_set_view_offset")
+pub fn app_set_view_offset(handle: u32, ndc_x: f32, ndc_y: f32) {
+    if handle == 0 {
+        return
+    }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app20.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app20.app.AppState>(ptr)
+        app20.app.set_view_offset(mut st, ndc_x, ndc_y)
+        std.ffi.MutPtr.write<app20.app.AppState>(ptr, st)
+    }
+}
+
 @export("app_pointer")
 pub fn app_pointer(handle: u32, kind: u32, x: f32, y: f32, dx: f32, dy: f32) -> i32 {
     if handle == 0 {

@@ -17,6 +17,9 @@ pub const PICK_SNAP_MAX_DIST: f32 = 0.28
 pub const PICK_NODE_BASE: i32 = 0
 pub const PICK_BRANCH_BASE: i32 = 100
 
+// カメラ投影の NDC オフセット最大振幅（パネル非干渉フレーミング用）
+pub const VIEW_OFFSET_MAX: f32 = 0.65
+
 // アナログ計器目盛の振り角スパン（textures.blood と一致）
 pub const METER_ANGLE_SPAN: f32 = 0.94
 
@@ -40,6 +43,11 @@ pub struct PhysicsState {
     pub target_ty: f32
     pub target_tz: f32
     pub camera_preset: u32
+    // カメラ投影の NDC オフセット現在値・補間目標値（パネル展開時のフレーミング回避用）
+    pub view_offset_x: f32
+    pub view_offset_y: f32
+    pub target_view_offset_x: f32
+    pub target_view_offset_y: f32
 
     // 電位リフター・等電位色分け・電流/電子モード
     pub lift_cur: f32
@@ -153,6 +161,10 @@ pub fn physics_new(reduced: bool) -> PhysicsState {
         target_ty: ty,
         target_tz: tz,
         camera_preset: 0,
+        view_offset_x: 0.0,
+        view_offset_y: 0.0,
+        target_view_offset_x: 0.0,
+        target_view_offset_y: 0.0,
         lift_cur: 0.0,
         lift_target: 0.0,
         eq_color_on: 0,
@@ -232,6 +244,34 @@ pub fn set_camera_preset(mut p: PhysicsState, preset: u32) {
     p.is_busy = true
     p.is_interacting = true
     p.anchor_changed = true
+}
+
+// カメラ投影の NDC オフセット設定（パネル非干渉フレーミング用・シャドウはライト空間のため shadow_dirty は立てない）
+pub fn set_view_offset(mut p: PhysicsState, ndc_x: f32, ndc_y: f32, snap_now: bool) -> bool {
+    let raw_x = if std.f32.is_finite(ndc_x) { ndc_x } else { 0.0 }
+    let raw_y = if std.f32.is_finite(ndc_y) { ndc_y } else { 0.0 }
+    let tx = std.f32.clamp(raw_x, -VIEW_OFFSET_MAX, VIEW_OFFSET_MAX)
+    let ty = std.f32.clamp(raw_y, -VIEW_OFFSET_MAX, VIEW_OFFSET_MAX)
+    let prev_x = p.view_offset_x
+    let prev_y = p.view_offset_y
+    let prev_tx = p.target_view_offset_x
+    let prev_ty = p.target_view_offset_y
+    p.target_view_offset_x = tx
+    p.target_view_offset_y = ty
+    if snap_now || p.reduced_motion {
+        p.view_offset_x = tx
+        p.view_offset_y = ty
+    }
+    let changed = p.view_offset_x != prev_x
+        || p.view_offset_y != prev_y
+        || p.target_view_offset_x != prev_tx
+        || p.target_view_offset_y != prev_ty
+    if changed {
+        p.is_busy = true
+        p.is_interacting = true
+        p.anchor_changed = true
+    }
+    changed
 }
 
 // ポインタードラッグによるカメラオービット回転（shadow_dirty を立てない）
@@ -389,13 +429,19 @@ pub fn camera_eye(p: PhysicsState) -> app20.math_geo.Vec3 {
     camera_eye_for(p, 1.42)
 }
 
-// 現在のカメラ View-Projection 行列を算出する（モバイル縦画面の自動距離補償込み）
+// 現在のカメラ View-Projection 行列を算出する（モバイル縦画面の自動距離補償・NDC ビューオフセット込み）
 pub fn camera_vp(p: PhysicsState, aspect: f32) -> app20.math_geo.Mat4 {
     let eye = camera_eye_for(p, aspect)
     let tgt = app20.math_geo.v3(p.tx, p.ty, p.tz)
     let view = app20.math_geo.look_at(eye, tgt, app20.math_geo.v3(0.0, 1.0, 0.0))
     let fovy = effective_fovy(aspect)
     let proj = app20.math_geo.perspective(fovy, aspect, 0.10, 60.0)
+    // 右手系透視投影（w_clip = -z_eye）で x_clip' = x_clip + ox * w_clip, y_clip' = y_clip + oy * w_clip となるよう列 2 を調整
+    // z_clip と w_clip は不変のため深度テスト・SSAO 深度復元には影響しない
+    let ox = if std.f32.is_finite(p.view_offset_x) { p.view_offset_x } else { 0.0 }
+    let oy = if std.f32.is_finite(p.view_offset_y) { p.view_offset_y } else { 0.0 }
+    proj.m[8] = -ox
+    proj.m[9] = -oy
     app20.math_geo.mul(proj, view)
 }
 
@@ -497,9 +543,12 @@ pub fn step_physics(
     let prev_tx = p.tx
     let prev_ty = p.ty
     let prev_tz = p.tz
+    let prev_ox = p.view_offset_x
+    let prev_oy = p.view_offset_y
     let prev_lift = p.lift_cur
 
     let cam_moving: bool = false
+    let offset_moving: bool = false
     let lift_moving: bool = false
     let sw_moving: bool = false
     let meter_moving: bool = false
@@ -539,6 +588,26 @@ pub fn step_physics(
         p.tx = p.target_tx
         p.ty = p.target_ty
         p.tz = p.target_tz
+    }
+
+    // 1b. カメラ投影 NDC オフセットの滑らか補間（減衰速度 16.0 で ~150ms 収束、shadow_dirty は立てない）
+    let d_ox = p.target_view_offset_x - p.view_offset_x
+    let d_oy = p.target_view_offset_y - p.view_offset_y
+    if std.f32.abs(d_ox) > 1.0e-4 || std.f32.abs(d_oy) > 1.0e-4 {
+        let off_rate: f32 = if p.reduced_motion {
+            1.0
+        } else {
+            std.f32.clamp(1.0 - std.f32.exp(-16.0 * dt), 0.0, 1.0)
+        }
+        p.view_offset_x = std.f32.clamp(p.view_offset_x + d_ox * off_rate, -VIEW_OFFSET_MAX, VIEW_OFFSET_MAX)
+        p.view_offset_y = std.f32.clamp(p.view_offset_y + d_oy * off_rate, -VIEW_OFFSET_MAX, VIEW_OFFSET_MAX)
+        offset_moving = true
+    } else {
+        p.view_offset_x = p.target_view_offset_x
+        p.view_offset_y = p.target_view_offset_y
+        if p.view_offset_x != prev_ox || p.view_offset_y != prev_oy {
+            offset_moving = true
+        }
     }
 
     // 2. 電位リフター補間（オーバーレイは影を落とさないため shadow_dirty を立てない）
@@ -682,11 +751,12 @@ pub fn step_physics(
     if sw_moving {
         p.shadow_dirty = true
     }
-    let interactive = cam_moving || lift_moving || sw_moving || meter_moving || visual_moving
+    let interactive = cam_moving || offset_moving || lift_moving || sw_moving || meter_moving || visual_moving
     p.is_interacting = interactive
     p.has_active_flow = any_flow
     p.is_busy = interactive || any_flow
     p.anchor_changed = cam_moving
+        || offset_moving
         || lift_moving
         || p.yaw != prev_yaw
         || p.pitch != prev_pitch
@@ -694,6 +764,8 @@ pub fn step_physics(
         || p.tx != prev_tx
         || p.ty != prev_ty
         || p.tz != prev_tz
+        || p.view_offset_x != prev_ox
+        || p.view_offset_y != prev_oy
         || p.lift_cur != prev_lift
 }
 
@@ -923,4 +995,139 @@ pub fn pick_board_grid(
         }
     }
     best_gid
+}
+
+// --- カメラ投影 NDC オフセットの単体テスト ---
+
+test "view_offset shifts screen anchor by half NDC and respects clamp and presets" {
+    let aspect: f32 = 16.0 / 9.0
+    let p = physics_new(false)
+    let origin = app20.math_geo.v3(0.0, 0.0, 0.0)
+
+    let vp0 = camera_vp(p, aspect)
+    let a0 = project_screen_anchor(vp0, origin)
+    assert a0.2 >= 0.5
+
+    // オフセット (0.20, -0.16) を即時適用すると sx が +0.10, sy が +0.08 シフトする
+    p.shadow_dirty = false
+    let changed = set_view_offset(mut p, 0.20, -0.16, true)
+    assert changed
+    assert !p.shadow_dirty
+    assert p.anchor_changed
+    let vp1 = camera_vp(p, aspect)
+    let a1 = project_screen_anchor(vp1, origin)
+    assert a1.2 >= 0.5
+    assert std.f32.abs((a1.0 - a0.0) - 0.10) <= 1.0e-4
+    assert std.f32.abs((a1.1 - a0.1) - 0.08) <= 1.0e-4
+
+    // プリセット切替では view_offset をリセットしない
+    set_camera_preset(mut p, 1)
+    assert std.f32.abs(p.view_offset_x - 0.20) <= 1.0e-6
+    assert std.f32.abs(p.view_offset_y + 0.16) <= 1.0e-6
+    assert std.f32.abs(p.target_view_offset_x - 0.20) <= 1.0e-6
+    assert std.f32.abs(p.target_view_offset_y + 0.16) <= 1.0e-6
+
+    // クランプ [-0.65, 0.65] と NaN/Inf フォールバック
+    let _ = set_view_offset(mut p, 2.5, -1.8, true)
+    assert std.f32.abs(p.view_offset_x - 0.65) <= 1.0e-6
+    assert std.f32.abs(p.view_offset_y + 0.65) <= 1.0e-6
+    let nan_val: f32 = 0.0 / 0.0
+    let inf_val: f32 = 1.0 / 0.0
+    let _ = set_view_offset(mut p, nan_val, inf_val, true)
+    assert p.view_offset_x == 0.0
+    assert p.view_offset_y == 0.0
+
+    // 滑らか補間中は is_busy / anchor_changed を維持し、shadow_dirty は立てずに収束する
+    let c = app20.presets.load_preset(app20.presets.PRESET_BASIC_LOOP)
+    let sol = app20.circuit.solve_circuit(c)
+    sync_circuit_initial(mut p, c, sol)
+    p.flow_mode = 0
+    p.shadow_dirty = false
+    let _ = set_view_offset(mut p, 0.24, -0.14, false)
+    assert p.view_offset_x == 0.0
+    assert p.target_view_offset_x == 0.24
+    step_physics(mut p, 0.01667, c, sol)
+    assert p.is_busy
+    assert p.anchor_changed
+    assert !p.shadow_dirty
+    assert p.view_offset_x > 0.0 && p.view_offset_x < 0.24
+    for _ in 0..80 {
+        step_physics(mut p, 0.01667, c, sol)
+    }
+    assert std.f32.abs(p.view_offset_x - 0.24) <= 1.0e-6
+    assert std.f32.abs(p.view_offset_y + 0.14) <= 1.0e-6
+    assert !p.shadow_dirty
+}
+
+test "view_offset preserves pick_target roundtrip for branches and nodes" {
+    let c = app20.presets.load_preset(app20.presets.PRESET_BASIC_LOOP)
+    let aspect: f32 = 16.0 / 9.0
+    let p0 = physics_new(false)
+    let vp0 = camera_vp(p0, aspect)
+    let inv_vp0 = app20.math_geo.invert_4x4(vp0)
+
+    let p1 = physics_new(false)
+    let _ = set_view_offset(mut p1, 0.22, -0.18, true)
+    let vp1 = camera_vp(p1, aspect)
+    let inv_vp1 = app20.math_geo.invert_4x4(vp1)
+
+    // 全ブランチ部品中心の投影 -> NDC -> pick_target がオフセット前後で完全一致
+    for bi in 0..c.branch_count.to_u64() {
+        let br = c.branches[bi]
+        let route = app20.presets.branch_route(c, bi.to_u32())
+        let world_pt = app20.math_geo.v3(route.part_x, branch_hit_y(br), route.part_z)
+
+        let s0 = project_screen_anchor(vp0, world_pt)
+        let hit0 = pick_target(s0.0 * 2.0 - 1.0, 1.0 - s0.1 * 2.0, inv_vp0, c)
+
+        let s1 = project_screen_anchor(vp1, world_pt)
+        assert s1.2 >= 0.5
+        let hit1 = pick_target(s1.0 * 2.0 - 1.0, 1.0 - s1.1 * 2.0, inv_vp1, c)
+
+        assert hit0 == PICK_BRANCH_BASE + bi.to_i32()
+        assert hit1 == hit0
+    }
+
+    // 全ノード端子の投影 -> NDC -> pick_target がオフセット前後で完全一致
+    for ni in 0..c.node_count.to_u64() {
+        let nd = c.nodes[ni]
+        let world_pt = app20.math_geo.v3(nd.x, 0.08, nd.z)
+
+        let s0 = project_screen_anchor(vp0, world_pt)
+        let hit0 = pick_target(s0.0 * 2.0 - 1.0, 1.0 - s0.1 * 2.0, inv_vp0, c)
+
+        let s1 = project_screen_anchor(vp1, world_pt)
+        assert s1.2 >= 0.5
+        let hit1 = pick_target(s1.0 * 2.0 - 1.0, 1.0 - s1.1 * 2.0, inv_vp1, c)
+
+        assert hit0 == PICK_NODE_BASE + ni.to_i32()
+        assert hit1 == hit0
+    }
+}
+
+test "view_offset preserves pick_board_grid roundtrip across all grid points" {
+    let aspect: f32 = 16.0 / 9.0
+    let p0 = physics_new(false)
+    let vp0 = camera_vp(p0, aspect)
+    let inv_vp0 = app20.math_geo.invert_4x4(vp0)
+
+    let p1 = physics_new(false)
+    let _ = set_view_offset(mut p1, 0.20, -0.16, true)
+    let vp1 = camera_vp(p1, aspect)
+    let inv_vp1 = app20.math_geo.invert_4x4(vp1)
+
+    for gid in 0..app20.presets.GRID_COUNT.to_u64() {
+        let gp = app20.presets.grid_id_xz(gid.to_u32())
+        let world_pt = app20.math_geo.v3(gp.0, BOARD_TOP_Y, gp.1)
+
+        let s0 = project_screen_anchor(vp0, world_pt)
+        let g0 = pick_board_grid(s0.0 * 2.0 - 1.0, 1.0 - s0.1 * 2.0, inv_vp0)
+
+        let s1 = project_screen_anchor(vp1, world_pt)
+        assert s1.2 >= 0.5
+        let g1 = pick_board_grid(s1.0 * 2.0 - 1.0, 1.0 - s1.1 * 2.0, inv_vp1)
+
+        assert g0 == gid.to_i32()
+        assert g1 == g0
+    }
 }
