@@ -933,7 +933,7 @@
         <div class="settings-sec-title">表示・操作</div>
         <div class="settings-row">
           <span class="settings-label">小文字表示</span>
-          <button id="btn-case" class="btn-sub settings-toggle" type="button" aria-pressed="true">小文字: ON</button>
+          <button id="btn-case" class="btn-sub settings-toggle" type="button" aria-pressed="false">小文字: OFF</button>
         </div>
         <div class="settings-row">
           <span class="settings-label">簡易表示</span>
@@ -9155,7 +9155,7 @@
     const defaultPrefs = {
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
       part: 0, pos: 'noun', count: 10, hintEnabled: true,
-      simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+      simpleMode: true, lowercaseMode: false, muted: false, idleViewMode: 0,
       posTier: 'core',
     };
     if (isSharedDevice) {
@@ -9168,7 +9168,8 @@
     try { legacyLowerVal = localStorage.getItem('app19_lowercase_mode_v1'); } catch (_) {}
     const migratedDefaults = Object.assign({}, defaultPrefs, {
       simpleMode: legacySimpleVal === '0' ? false : true,
-      lowercaseMode: legacyLowerVal === '0' ? false : true,
+      // 旧小文字キーは '1' 保存時のみ小文字。未保存・その他は大文字を既定とする
+      lowercaseMode: legacyLowerVal === '1' ? true : false,
     });
     try {
       const raw = localStorage.getItem(STORE_KEY);
@@ -11238,15 +11239,14 @@
     return best;
   }
 
-  // 12. 小文字モード（表示＆3D キートップ切替・固有名詞・略語の原表記保持）
+  // 12. 小文字モード（既定は大文字表示。表示＆3D キートップ切替・固有名詞・略語の原表記保持）
   const LOWERCASE_MODE_KEY = 'app19_lowercase_mode_v1';
 
   function resolveInitialLowercaseMode(urlLowerParam, storedVal) {
     if (urlLowerParam === '1' || urlLowerParam === 'true') return true;
     if (urlLowerParam === '0' || urlLowerParam === 'false') return false;
-    // 未保存（null/undefined）は小文字（a-z）をデフォルトとする。'0' 保存時のみ大文字（既存ユーザー設定を尊重）
-    if (storedVal === '0') return false;
-    return true;
+    // 未保存（null/undefined等）は大文字（A-Z）をデフォルトとする。'1' 保存時のみ小文字（既存ユーザー設定を尊重）
+    return storedVal === '1';
   }
 
   function syncLowercaseModeButtons(active, elIdle, elPlay) {
@@ -12226,7 +12226,7 @@
   const hasExplicitUrlLower = urlLowerParam === '0' || urlLowerParam === 'false' || urlLowerParam === '1' || urlLowerParam === 'true';
   let storedLowerVal = null;
   if (!isSharedDevice) {
-    storedLowerVal = store.prefs.lowercaseMode === false ? '0' : '1';
+    storedLowerVal = store.prefs.lowercaseMode === true ? '1' : '0';
   }
   let lowercaseMode = resolveInitialLowercaseMode(urlLowerParam, isSharedDevice ? null : storedLowerVal);
   syncLowercaseModeButtons(lowercaseMode, btnCase);
@@ -14903,7 +14903,7 @@
       count: 10,
       hintEnabled: true,
       simpleMode: true,
-      lowercaseMode: true,
+      lowercaseMode: false,
       muted: false,
       idleViewMode: 0,
       posTier: 'core',
@@ -14937,7 +14937,7 @@
       : (fb.simpleMode !== undefined ? !!fb.simpleMode : true);
     const lowercaseModeVal = raw.lowercaseMode !== undefined
       ? !!raw.lowercaseMode
-      : (fb.lowercaseMode !== undefined ? !!fb.lowercaseMode : true);
+      : (fb.lowercaseMode !== undefined ? !!fb.lowercaseMode : false);
     const mutedVal = raw.muted !== undefined
       ? !!raw.muted
       : (fb.muted !== undefined ? !!fb.muted : false);
@@ -15722,7 +15722,7 @@
       store.prefs = defaultPrefs();
       store.prefsUpdatedAt = 0;
       if (typeof setSimpleMode === 'function') setSimpleMode(true, false);
-      if (typeof setLowercaseMode === 'function') setLowercaseMode(true, false);
+      if (typeof setLowercaseMode === 'function') setLowercaseMode(false, false);
       if (typeof setAudioMuted === 'function') setAudioMuted(false, { skipSync: true });
       if (typeof setIdleViewMode === 'function') setIdleViewMode(0, { skipSync: true, skipCameraGuard: true });
       if (typeof quiz !== 'undefined' && quiz) {

@@ -1385,24 +1385,31 @@ test('小文字モード: 初期解決・ボタン同期・入力/正解表示�
   const h = createUiHarness();
   assert.equal(h.ui.LOWERCASE_MODE_KEY, 'app19_lowercase_mode_v1');
 
-  // 1. 初期値解決（未保存は小文字 true が既定・'0' のみ大文字 false・localStorage 復元・URL パラメータ最優先）
-  assert.equal(h.ui.resolveInitialLowercaseMode(null, null), true);
-  assert.equal(h.ui.resolveInitialLowercaseMode(undefined, undefined), true);
-  assert.equal(h.ui.resolveInitialLowercaseMode(null, ''), true);
+  // 1. 初期値解決（未保存は大文字 false が既定・'1' のみ小文字 true・localStorage 復元・URL パラメータ最優先）
+  assert.equal(h.ui.resolveInitialLowercaseMode(null, null), false);
+  assert.equal(h.ui.resolveInitialLowercaseMode(undefined, undefined), false);
+  assert.equal(h.ui.resolveInitialLowercaseMode(null, ''), false);
   assert.equal(h.ui.resolveInitialLowercaseMode(null, '1'), true);
   assert.equal(h.ui.resolveInitialLowercaseMode(null, '0'), false);
   assert.equal(h.ui.resolveInitialLowercaseMode('1', '0'), true);
   assert.equal(h.ui.resolveInitialLowercaseMode('0', '1'), false);
+  assert.equal(h.ui.resolveInitialLowercaseMode('true', null), true);
+  assert.equal(h.ui.resolveInitialLowercaseMode('false', '1'), false);
 
-  // 1b. 静的 HTML の切替ボタン初期状態が小文字デフォルト（ON）と一致し、プレイ中バーの #btn-case-play は撤去済み
+  // 1b. 静的 HTML の切替ボタン初期状態が大文字デフォルト（OFF）と一致し、プレイ中バーの #btn-case-play は撤去済み
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
     assert.doesNotMatch(html, /id="btn-case-play"/);
-    assert.match(html, /<button id="btn-case" class="btn-sub settings-toggle" type="button" aria-pressed="true">小文字: ON<\/button>/);
-    // トグル切替と永続化、共有端末リセットは小文字デフォルトへ戻す
+    assert.match(html, /<button id="btn-case" class="btn-sub settings-toggle" type="button" aria-pressed="false">小文字: OFF<\/button>/);
+    // トグル切替と永続化、共有端末リセットは大文字デフォルトへ戻す
     assert.match(html, /btnCase\?\.addEventListener\('click', \(\) => \{\s*markUserInput\(\);\s*setLowercaseMode\(!lowercaseMode, true\);/);
     assert.doesNotMatch(html, /btnCasePlay\?\.addEventListener/);
     assert.match(html, /localStorage\.setItem\(LOWERCASE_MODE_KEY, lowercaseMode \? '1' : '0'\)/);
-    assert.match(html, /if \(typeof setLowercaseMode === 'function'\) setLowercaseMode\(true, false\);/);
+    assert.match(html, /if \(typeof setLowercaseMode === 'function'\) setLowercaseMode\(false, false\);/);
+    // loadStore の既定・旧キー移行・normalizePrefs のフォールバックも大文字（false）既定
+    assert.match(html, /simpleMode: true, lowercaseMode: false, muted: false, idleViewMode: 0,/);
+    assert.match(html, /lowercaseMode: legacyLowerVal === '1' \? true : false/);
+    assert.match(html, /: \(fb\.lowercaseMode !== undefined \? !!fb\.lowercaseMode : false\);/);
+    assert.match(html, /storedLowerVal = store\.prefs\.lowercaseMode === true \? '1' : '0';/);
     // 起動時のキートップアトラス・用紙描画は lowercaseMode を参照する
     assert.match(html, /const ch = lowercaseMode \? MAIN_KEYS\[idx\]\.toLowerCase\(\) : MAIN_KEYS\[idx\];/);
     assert.match(html, /const dispText = formatTypedDisplay\(entry\.text, lowercaseMode\);/);
@@ -2430,10 +2437,10 @@ test('フェーズ8 static contract: 認証必須ガード・共有端末モー�
     assert.match(html, /const SHARED_CONFIRM_IDLE_MS = 5 \* 60 \* 1000;/);
     assert.match(html, /const SHARED_AUTO_LOGOUT_MS = 30 \* 60 \* 1000;/);
     assert.match(html, /const SHARED_ISOLATED_STORAGE_KEYS = \[[\s\S]*?'app19_state_v1'[\s\S]*?'app19_session_snapshot_v1'[\s\S]*?'app19_paper_history_v1'[\s\S]*?'app19_simple_mode_v1'[\s\S]*?'app19_lowercase_mode_v1'[\s\S]*?\];/);
-    assert.match(html, /function defaultPrefs\(\) \{[\s\S]*?grade: '5'[\s\S]*?mode: 'normal'[\s\S]*?part: 0[\s\S]*?hintEnabled: true[\s\S]*?simpleMode: true[\s\S]*?lowercaseMode: true[\s\S]*?muted: false[\s\S]*?idleViewMode: 0/);
+    assert.match(html, /function defaultPrefs\(\) \{[\s\S]*?grade: '5'[\s\S]*?mode: 'normal'[\s\S]*?part: 0[\s\S]*?hintEnabled: true[\s\S]*?simpleMode: true[\s\S]*?lowercaseMode: false[\s\S]*?muted: false[\s\S]*?idleViewMode: 0/);
     assert.match(html, /if \(syncPinEl\) syncPinEl\.value = '';\s*renderSyncBox\(\);[\s\S]*?if \(isSharedDevice\) \{[\s\S]*?store\.prefs = defaultPrefs\(\);[\s\S]*?prefsUpdatedAt = 0;/);
     assert.match(html, /if \(typeof setSimpleMode === 'function'\) setSimpleMode\(true, false\);/);
-    assert.match(html, /if \(typeof setLowercaseMode === 'function'\) setLowercaseMode\(true, false\);/);
+    assert.match(html, /if \(typeof setLowercaseMode === 'function'\) setLowercaseMode\(false, false\);/);
     assert.match(html, /if \(!isSharedDevice\) \{\s*pinVisible = false;\s*if \(typeof applyAuthFormAttrs === 'function'\) applyAuthFormAttrs\(\);\s*\}/);
     assert.match(html, /authStatusMsg = '通信できる状態でログインしてください';/);
     assert.match(html, /id="btn-shared-switch"[^>]*>交代<\/button>/);

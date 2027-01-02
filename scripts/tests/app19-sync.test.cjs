@@ -125,7 +125,7 @@ function createMockApp19Server() {
     const count = Number(raw.count) === 20 ? 20 : 10;
     const hintEnabled = raw.hintEnabled === undefined ? true : !!raw.hintEnabled;
     const simpleMode = raw.simpleMode !== undefined ? !!raw.simpleMode : (ex.simpleMode !== undefined ? !!ex.simpleMode : true);
-    const lowercaseMode = raw.lowercaseMode !== undefined ? !!raw.lowercaseMode : (ex.lowercaseMode !== undefined ? !!ex.lowercaseMode : true);
+    const lowercaseMode = raw.lowercaseMode !== undefined ? !!raw.lowercaseMode : (ex.lowercaseMode !== undefined ? !!ex.lowercaseMode : false);
     const muted = raw.muted !== undefined ? !!raw.muted : (ex.muted !== undefined ? !!ex.muted : false);
     const rawView = raw.idleViewMode !== undefined ? raw.idleViewMode : (ex.idleViewMode !== undefined ? ex.idleViewMode : 0);
     const idleViewMode = Math.max(0, Math.min(4, Math.round(Number(rawView) || 0)));
@@ -517,7 +517,7 @@ function createDeviceHarness(apiBase, opts = {}) {
     prefs: {
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
       part: 0, pos: 'noun', count: 10, hintEnabled: true,
-      simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+      simpleMode: true, lowercaseMode: false, muted: false, idleViewMode: 0,
       posTier: 'core',
     },
     prefsUpdatedAt: 0,
@@ -1305,7 +1305,7 @@ test('フェーズ8 共有端末: オフラインのローカルログイン抑�
     assert.equal(shared.store.prefsUpdatedAt, 0);
     assert.deepEqual(shared.modeCalls, [
       { kind: 'simple', v: true, p: false },
-      { kind: 'lower', v: true, p: false },
+      { kind: 'lower', v: false, p: false },
     ]);
     assert.equal(shared.toasts[shared.toasts.length - 1], 'ログアウトしました');
 
@@ -1485,7 +1485,7 @@ test('フェーズ11 prefs 正規化・Last-Write-Wins マージの純粋関数'
     {
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
       part: 500, pos: 'noun', count: 10, hintEnabled: true,
-      simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 4,
+      simpleMode: true, lowercaseMode: false, muted: false, idleViewMode: 4,
       posTier: 'core',
     },
   );
@@ -1494,7 +1494,7 @@ test('フェーズ11 prefs 正規化・Last-Write-Wins マージの純粋関数'
     {
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
       part: 0, pos: 'noun', count: 10, hintEnabled: true,
-      simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+      simpleMode: true, lowercaseMode: false, muted: false, idleViewMode: 0,
       posTier: 'core',
     },
   );
@@ -1673,13 +1673,13 @@ test('フェーズ11 共有端末: ログイン中は本人のクラウド保存
     assert.deepEqual(JSON.parse(JSON.stringify(shared.store.prefs)), {
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
       part: 0, pos: 'noun', count: 10, hintEnabled: true,
-      simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+      simpleMode: true, lowercaseMode: false, muted: false, idleViewMode: 0,
       posTier: 'core',
     });
     assert.equal(shared.store.prefsUpdatedAt, 0, 'ログアウト後は prefsUpdatedAt=0（次の利用者の保存コースを上書きしない）');
     assert.equal(shared.storage.size, 0, '共有端末はログアウトでも localStorage へ書かない');
     assert.ok(shared.modeCalls.some((c) => c.kind === 'simple' && c.v === true));
-    assert.ok(shared.modeCalls.some((c) => c.kind === 'lower' && c.v === true));
+    assert.ok(shared.modeCalls.some((c) => c.kind === 'lower' && c.v === false));
 
     // 6. 交代後の再ログイン: ローカル prefsUpdatedAt=0 なので再びクラウドの最新コース（★5 P1）を受け取れる
     shared.setNow(changeAt + 60000);
@@ -1707,17 +1707,17 @@ test('フェーズ14 ユーザー設定12キー: normalizePrefs(fallback) / pref
   assert.deepEqual(def, {
     grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
     part: 0, pos: 'noun', count: 10, hintEnabled: true,
-    simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+    simpleMode: true, lowercaseMode: false, muted: false, idleViewMode: 0,
     posTier: 'core',
   });
 
   // 2. normalizePrefs の fallback 補完（旧8/12キーサーバー応答でもローカルの新キーを維持）
-  const localFb = Object.assign({}, def, { simpleMode: false, lowercaseMode: false, muted: true, idleViewMode: 2, posTier: 'extra' });
+  const localFb = Object.assign({}, def, { simpleMode: false, lowercaseMode: true, muted: true, idleViewMode: 2, posTier: 'extra' });
   const fromLegacy = JSON.parse(JSON.stringify(dev.api.normalizePrefs({ grade: '3', part: 4 }, localFb)));
   assert.equal(fromLegacy.grade, '3');
   assert.equal(fromLegacy.part, 4);
   assert.equal(fromLegacy.simpleMode, false);
-  assert.equal(fromLegacy.lowercaseMode, false);
+  assert.equal(fromLegacy.lowercaseMode, true);
   assert.equal(fromLegacy.muted, true);
   assert.equal(fromLegacy.idleViewMode, 2);
   assert.equal(fromLegacy.posTier, 'extra');
@@ -1725,7 +1725,7 @@ test('フェーズ14 ユーザー設定12キー: normalizePrefs(fallback) / pref
   // 3. prefsEqual は新キーの差分も検知する
   assert.equal(dev.api.prefsEqual(def, Object.assign({}, def)), true);
   assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { simpleMode: false })), false);
-  assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { lowercaseMode: false })), false);
+  assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { lowercaseMode: true })), false);
   assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { muted: true })), false);
   assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { idleViewMode: 2 })), false);
   assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { posTier: 'extra' })), false);
@@ -1789,7 +1789,7 @@ test('フェーズ14 ヘッダー設定変更の自動同期（800msデバウン
     devA.advanceTime(1000);
     assert.equal(devA.api.commitUserPrefChange({ simpleMode: false }), true);
     devA.advanceTime(100);
-    assert.equal(devA.api.commitUserPrefChange({ lowercaseMode: false }), true);
+    assert.equal(devA.api.commitUserPrefChange({ lowercaseMode: true }), true);
     devA.advanceTime(100);
     assert.equal(devA.api.commitUserPrefChange({ muted: true, idleViewMode: 2 }), true);
     // 値が変わらない呼び出しは false で時刻も進めない
@@ -1804,7 +1804,7 @@ test('フェーズ14 ヘッダー設定変更の自動同期（800msデバウン
     assert.equal(mock.requests.filter((r) => r.endpoint === 'sync.php').length, syncCountAfterAuth + 1, '連続操作はデバウンスで1回に集約');
     const saved = mock.learners.get('ui_prefs_user').prefs;
     assert.equal(saved.simpleMode, false);
-    assert.equal(saved.lowercaseMode, false);
+    assert.equal(saved.lowercaseMode, true);
     assert.equal(saved.muted, true);
     assert.equal(saved.idleViewMode, 2);
 
@@ -1815,7 +1815,7 @@ test('フェーズ14 ヘッダー設定変更の自動同期（800msデバウン
     devB.els.syncPinEl.value = '1234';
     await devB.api.submitAuth();
     assert.equal(devB.store.prefs.simpleMode, false);
-    assert.equal(devB.store.prefs.lowercaseMode, false);
+    assert.equal(devB.store.prefs.lowercaseMode, true);
     assert.equal(devB.store.prefs.muted, true);
     assert.equal(devB.store.prefs.idleViewMode, 2);
     assert.ok(devB.audioMuteCalls.some((c) => c.v === true && c.opts && c.opts.skipSync === true));
@@ -1842,7 +1842,7 @@ test('フェーズ14 ヘッダー設定変更の自動同期（800msデバウン
     shared.idleViewCalls.length = 0;
     shared.api.handleLogout();
     assert.equal(shared.store.prefs.simpleMode, true);
-    assert.equal(shared.store.prefs.lowercaseMode, true);
+    assert.equal(shared.store.prefs.lowercaseMode, false);
     assert.equal(shared.store.prefs.muted, false);
     assert.equal(shared.store.prefs.idleViewMode, 0);
     assert.deepEqual(shared.audioMuteCalls, [{ v: false, opts: { skipSync: true } }]);

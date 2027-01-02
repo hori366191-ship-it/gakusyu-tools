@@ -632,7 +632,7 @@ assert_eq($san4High['muted'], true, 'sanitize muted true');
 assert_eq($san4High['idleViewMode'], 4, 'sanitize idleViewMode clamps 99 -> 4');
 $san4Low = app19_sanitize_prefs(['idleViewMode' => -2]);
 assert_eq($san4Low['simpleMode'], true, 'sanitize simpleMode defaults true');
-assert_eq($san4Low['lowercaseMode'], true, 'sanitize lowercaseMode defaults true');
+assert_eq($san4Low['lowercaseMode'], false, 'sanitize lowercaseMode defaults false');
 assert_eq($san4Low['muted'], false, 'sanitize muted defaults false');
 assert_eq($san4Low['idleViewMode'], 0, 'sanitize idleViewMode clamps -2 -> 0');
 

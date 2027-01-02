@@ -25,7 +25,7 @@ function app19_sanitize_prefs($raw, ?array $existing = null): ?array {
         : (array_key_exists('simpleMode', $ex) ? (bool)$ex['simpleMode'] : true);
     $lowercaseMode = array_key_exists('lowercaseMode', $raw)
         ? (bool)$raw['lowercaseMode']
-        : (array_key_exists('lowercaseMode', $ex) ? (bool)$ex['lowercaseMode'] : true);
+        : (array_key_exists('lowercaseMode', $ex) ? (bool)$ex['lowercaseMode'] : false);
     $muted = array_key_exists('muted', $raw)
         ? (bool)$raw['muted']
         : (array_key_exists('muted', $ex) ? (bool)$ex['muted'] : false);
