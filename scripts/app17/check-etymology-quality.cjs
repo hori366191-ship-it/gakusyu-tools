@@ -75,7 +75,7 @@ const RADICAL_ALIASES = {
   '宀': '宀',
   '辵': '辶', '辶': '辶',
   '手': '扌', '扌': '扌',
-  '阜': '阝', '邑': '阝', '阝': '阝',
+  '阜': '阝', '邑': '阝', '阝': '阝', '⻖': '阝', '⻏': '阝',
   '口': '口', '器口': '口', '禾': '禾',
   '艸': '艹', '艹': '艹',
   '日': '日', '土': '土',
@@ -107,6 +107,14 @@ const MOTIF_WHITELIST = {
   '中': new Set(['旗']),
 };
 
+/** 解説文中の正当な熟語例示（illustrationSvg では依然として禁止） */
+const TEXT_COMPOUND_WHITELIST = {
+  '板': new Set(['黒板', '看板']),
+  '筆': new Set(['鉛筆']),
+  '信': new Set(['信号']),
+  '雑': new Set(['雑誌']),
+};
+
 function escapeRegExp(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -117,6 +125,10 @@ const BANNED_PATTERNS = BANNED_MOTIF_WORDS.map((word) => {
   }
   if (word === '二本の筆') {
     return { word, re: /(?:二本|２本|2本)の[^。\n]{0,6}筆/ };
+  }
+  if (word === '本立て') {
+    // 「三本立てて」などの動詞表現（数詞＋本＋立てて）の誤検知を回避する
+    return { word, re: /本立て(?!て)/ };
   }
   return { word, re: new RegExp(escapeRegExp(word)) };
 });
@@ -359,9 +371,11 @@ function findBannedHits(char, grade, field, text) {
   const hits = [];
   if (!text || typeof text !== 'string') return hits;
   const allowed = MOTIF_WHITELIST[char] || null;
+  const compoundAllowed = (field !== 'illustrationSvg') ? (TEXT_COMPOUND_WHITELIST[char] || null) : null;
   const seen = new Set();
   for (const p of BANNED_PATTERNS) {
     if (allowed && allowed.has(p.word)) continue;
+    if (compoundAllowed && compoundAllowed.has(p.word)) continue;
     if (seen.has(p.word)) continue;
     const re = new RegExp(p.re.source, p.re.flags.indexOf('g') >= 0 ? p.re.flags : p.re.flags + 'g');
     const m = re.exec(text);
@@ -434,9 +448,12 @@ function checkEtymologyQuality(options = {}) {
       ['memo', item.memo || ''],
       ['memoParts', memoPartsText],
       ['originNote', noteText],
-      ['illustrationSvg', v2 && typeof v2.illustrationSvg === 'string' ? v2.illustrationSvg : ''],
       ['components', componentLabels],
     ];
+    // Stage 0 イラスト前提の SVG 検査は小1・小2のみ実行する
+    if (grade <= 2) {
+      fields.push(['illustrationSvg', v2 && typeof v2.illustrationSvg === 'string' ? v2.illustrationSvg : '']);
+    }
     for (const [field, text] of fields) {
       const hits = findBannedHits(char, grade, field, text);
       for (const h of hits) {
@@ -445,7 +462,7 @@ function checkEtymologyQuality(options = {}) {
       }
     }
 
-    // ── 検査 2: 共通部首統一検査 ──
+    // ── 検査 2: 共通部首統一検査（Stage 0 イラストありの小1・小2のみ） ──
     const jump = getHistoryJump(win, char, item, v2);
     const jumpBodyText = jump && typeof jump.body === 'string' ? jump.body : '';
     const mode = v2 && typeof v2.mode === 'string' ? v2.mode : '';
@@ -454,7 +471,7 @@ function checkEtymologyQuality(options = {}) {
       item.semanticPart || item.phoneticPart || v2Glyphs.length > 0 ||
       (v2 && Array.isArray(v2.illustrationParts) && v2.illustrationParts.length > 0)
     );
-    if (v2 && mode !== 'pictograph' && hasPartStructure) {
+    if (grade <= 2 && v2 && mode !== 'pictograph' && hasPartStructure) {
       const candidateRadicals = new Map();
       const addCandidateRadical = (raw) => {
         const s = String(raw || '').trim();

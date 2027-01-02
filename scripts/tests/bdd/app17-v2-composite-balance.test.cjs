@@ -266,13 +266,13 @@ function getCompositeStageNestedSvgs(win, doc, char, v1ByChar) {
   const engine = win.APP17V2Engine;
   const entry = engine.getV2Entry(char);
   const plan = engine.buildStagePlan(entry);
+  const compIdx = Math.max(0, plan.items.findIndex((it) => it.kind === 'ancient'));
   const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   const renderer = engine.createStageRenderer(svg, entry, v1ByChar[char]);
-  renderer.draw(plan.stops[1]); // Stage 1 (部品古文字)
-  // data-stage="1" のセル配下にある nested <svg> をすべて取得
-  const stage1Cells = findAll(svg, (n) => n.getAttribute('data-stage') === '1');
+  renderer.draw(plan.stops[compIdx]); // 先頭古文字ステージ (部品古文字)
+  const stageCells = findAll(svg, (n) => n.getAttribute('data-stage') === String(compIdx));
   const nested = [];
-  for (const cell of stage1Cells) {
+  for (const cell of stageCells) {
     findAll(cell, (n) => n.tagName === 'svg', nested);
   }
   return nested;

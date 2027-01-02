@@ -127,16 +127,16 @@ test('Scenario: site/app17/v2 のデータと純粋エンジンが読み込ま�
     assert.doesNotMatch(g.markup, /#000(?:000)?\b|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\)|inkscape:|<metadata/i, `「${key}」の SVG に固定黒色やメタデータが残っていないこと`);
   }
 
-  // 多時代ステージ計画の検証（姉は部品古文字を含む5段階、魚/湖/暗は4段階、雨/足/休/集/寒は3段階）
+  // 多時代ステージ計画の検証（小1・小2はStage0あり、小3の集/寒/湖/暗はStage0廃止の古文字⇔現代漢字）
   const expectedStages = {
     雨: 3,
     足: 3,
     休: 3,
-    集: 3,
-    寒: 3,
+    集: 2,
+    寒: 2,
     魚: 4,
-    湖: 4,
-    暗: 4,
+    湖: 3,
+    暗: 3,
     姉: 5,
   };
   for (const [ch, count] of Object.entries(expectedStages)) {
@@ -148,15 +148,15 @@ test('Scenario: site/app17/v2 のデータと純粋エンジンが読み込ま�
     assert.equal(plan.stops[plan.stops.length - 1], 1);
   }
 
-  // 往復タイムライン（3段階・4段階・5段階）が現代漢字(1) -> 原形(0) -> 現代漢字(1) で範囲内に収まること
-  for (const stageCount of [3, 4, 5]) {
+  // 往復タイムライン（2段階・3段階・4段階・5段階）が現代漢字(1) -> 最古段階(0) -> 現代漢字(1) で範囲内に収まること
+  for (const stageCount of [2, 3, 4, 5]) {
     const cycle = engine.cycleForStageCount(stageCount);
     assert.ok(cycle.total > 0, `${stageCount}段階の周期が正であること`);
     const pStart = engine.sampleCycle(0, stageCount);
     const pHalf = engine.sampleCycle(cycle.total / 2, stageCount);
     const pEnd = engine.sampleCycle(cycle.total, stageCount);
     assert.ok(Math.abs(pStart - 1) < 0.01, `${stageCount}段階の開始は現代漢字(p≈1)であること`);
-    assert.ok(Math.abs(pHalf - 0) < 0.01, `${stageCount}段階の折り返しは原形(p≈0)であること`);
+    assert.ok(Math.abs(pHalf - 0) < 0.01, `${stageCount}段階の折り返しは最古段階(p≈0)であること`);
     assert.ok(Math.abs(pEnd - 1) < 0.01, `${stageCount}段階の終端は現代漢字(p≈1)であること`);
   }
 });

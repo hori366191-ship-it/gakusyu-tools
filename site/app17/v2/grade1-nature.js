@@ -558,18 +558,18 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
       ],
       illustrationSvg: KIKE_SVG
     },
-    /* 金（金属粒＋今＋土台・金文の配置に一致） */
+    /* 金（二つの金属塊＋口を伏せた鈴「今」＋青銅の斧「王」・西周金文の配置に一致） */
     {
       char: '金',
       mode: 'phono',
       components: [
-        { glyph: '今', label: '覆い・音「今」' },
-        { glyph: '土', label: '土台（土）' }
+        { glyph: '呂・王', label: '金属の塊と青銅の斧' },
+        { glyph: '今', label: 'キン（音）' }
       ],
       illustrationParts: [
         { part: '金属粒', box: { x: 14, y: 52, w: 86, h: 124 }, preserveAspectRatio: 'none' },
         { part: '今', box: { x: 78, y: 2, w: 114, h: 108 }, preserveAspectRatio: 'none' },
-        { part: '土台', box: { x: 84, y: 86, w: 108, h: 106 }, preserveAspectRatio: 'none' }
+        { part: '青銅斧', box: { x: 84, y: 84, w: 108, h: 108 }, preserveAspectRatio: 'none' }
       ]
     }
   );

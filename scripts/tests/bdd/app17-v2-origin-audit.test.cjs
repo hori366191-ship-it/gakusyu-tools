@@ -44,9 +44,9 @@ test('全1026字の Stage 0 vs Stage 1 監査スクリプトが JSON と Markdow
     assert.equal(data.summary.total, 1026, '全1026字が網羅されること');
     assert.equal(data.records.length, 1026, 'records が1026件あること');
 
-    // 単一古文字 760 + 部品古文字 266 = 1026（岩を部品古文字 山+石 へ整合）
-    assert.equal(data.summary.byStage1Kind.single, 760, '単一古文字が760字であること');
-    assert.equal(data.summary.byStage1Kind.composite, 266, '部品古文字が266字であること');
+    // 単一古文字 759 + 部品古文字 267 = 1026（岩を 山+石、練を 糸+柬 の部品古文字へ整合）
+    assert.equal(data.summary.byStage1Kind.single, 759, '単一古文字が759字であること');
+    assert.equal(data.summary.byStage1Kind.composite, 267, '部品古文字が267字であること');
 
     // 学年別件数合計 = 1026（小1:80, 小2:160, 小3:200, 小4:202, 小5:193, 小6:191）
     const expectedGrades = { 1: 80, 2: 160, 3: 200, 4: 202, 5: 193, 6: 191 };
@@ -74,11 +74,10 @@ test('全1026字の Stage 0 vs Stage 1 監査スクリプトが JSON と Markdow
       assert.ok(['single', 'composite'].includes(r.stage1Kind), `stage1Kind が妥当であること: ${r.char}`);
       assert.ok(Array.isArray(r.reasons), `reasons が配列であること: ${r.char}`);
       assert.ok(r.metrics && typeof r.metrics === 'object', `metrics があること: ${r.char}`);
-      assert.ok(r.metrics.stage1BBox && r.metrics.stage1BBox.w > 0 && r.metrics.stage1BBox.h > 0, `stage1BBox が正であること: ${r.char}`);
-
       if (r.metrics.missingOrigin) {
-        assert.equal(r.rank, 'S', `原形絵欠損は S ランクであること: ${r.char}`);
+        assert.equal(r.rank, 'S', `原形絵なし（小3〜小6または欠損）は S ランク集計となること: ${r.char}`);
       } else {
+        assert.ok(r.metrics.stage1BBox && r.metrics.stage1BBox.w > 0 && r.metrics.stage1BBox.h > 0, `stage1BBox が正であること: ${r.char}`);
         assert.ok(r.metrics.stage0BBox && r.metrics.stage0BBox.w > 0 && r.metrics.stage0BBox.h > 0, `stage0BBox が正であること: ${r.char}`);
         assert.ok(Number.isFinite(r.metrics.bboxIoU) && r.metrics.bboxIoU >= 0 && r.metrics.bboxIoU <= 1, `bboxIoU が 0..1 であること: ${r.char}`);
         assert.ok(Number.isFinite(r.metrics.outOfBounds0) && r.metrics.outOfBounds0 >= 0, `outOfBounds0 が非負有限数であること: ${r.char}`);

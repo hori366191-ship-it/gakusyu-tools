@@ -148,15 +148,15 @@ test('Scenario: 共通パーツ合成＋部品古文字ステージにより、�
     'ステージ1の解決済み glyph に compositeParts（2部品）が含まれること'
   );
 
-  // 統一方式へ刷新済みの形声文字（湖・暗）は 4 段階の統一赤青経路で描画されること
+  // 統一方式へ刷新済みの小3形声文字（湖・暗）は Stage 0 廃止後の 3 段階（古文字2時代＋現代漢字）統一赤青経路で描画されること
   for (const ch of ['湖', '暗']) {
     const otherPlan = engine.buildStagePlan(engine.getV2Entry(ch));
     assert.equal(otherPlan.isPhono, false, `刷新済みの「${ch}」は統一全体経路（isPhono=false）であること`);
     assert.equal(otherPlan.isPhonoColor, true, `刷新済みの「${ch}」は形声赤青色分け（isPhonoColor=true）であること`);
     assert.deepEqual(
       otherPlan.items.map((it) => it.kind),
-      ['origin', 'ancient', 'ancient', 'kanji'],
-      `刷新済みの「${ch}」のステージ種別が統一4段階であること`
+      ['ancient', 'ancient', 'kanji'],
+      `刷新済みの小3「${ch}」のステージ種別が Stage 0 廃止後の統一3段階（ancient×2 -> kanji）であること`
     );
   }
 });

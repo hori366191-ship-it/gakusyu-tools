@@ -209,7 +209,7 @@
   }
 
   function cycleForStageCount(n) {
-    const N = Math.max(3, n | 0);
+    const N = Math.max(2, n | 0);
     if (cycleCache[N]) return cycleCache[N];
     const segments = [];
     let t = 0;
@@ -994,7 +994,12 @@
     const phono = isPhono ? entry.phonoConfig : null;
     const isPhonoColor = !isPhono && entry.mode === 'phono';
     const items = new Array();
-    items.push({ kind: 'origin', label: '原形' });
+    // 小3以降（または skipOrigin: true）は Stage 0 原形イラストを省き、古文字⇔現代漢字で構成する
+    const v1Meta = getV1PhonoItem(entry.char);
+    const includeOrigin = entry.skipOrigin !== true && !(v1Meta && Number(v1Meta.grade) >= 3);
+    if (includeOrigin) {
+      items.push({ kind: 'origin', label: '原形' });
+    }
     // 歴史ジャンプ定義の eraOriginalForms（例: 四の甲骨文「亖」・小篆「四」）を該当時代ラベルへ反映
     const historyJump = getHistoryJump(entry.char);
     const eraOriginalForms = (historyJump && historyJump.eraOriginalForms && typeof historyJump.eraOriginalForms === 'object')
@@ -2309,15 +2314,184 @@
     }
   }
 
+  // ---------- プロシージャル Stage 0 統合ヘルパー（未登録字・Node VM では null で既存 SVG へ透過フォールバック） ----------
+
+  function getProceduralProvider() {
+    const p = window.App17Procedural;
+    if (!p || typeof p.canRender !== 'function' || typeof p.hasChar !== 'function' || typeof p.renderStage0 !== 'function') {
+      return null;
+    }
+    return p.canRender() ? p : null;
+  }
+
+  function procBBoxToGeo(bb) {
+    if (bb && Number.isFinite(bb.x) && Number.isFinite(bb.y) && Number.isFinite(bb.w) && Number.isFinite(bb.h) && bb.w > 0 && bb.h > 0) {
+      return {
+        cx: round2(bb.x + bb.w / 2),
+        cy: round2(bb.y + bb.h / 2),
+        w: round2(bb.w),
+        h: round2(bb.h)
+      };
+    }
+    return { cx: 100, cy: 100, w: 164, h: 168 };
+  }
+
+  function appendProceduralImagePair(parent, data, colorLayers, inkLayers) {
+    const bb = (data && data.inkBBox) || { x: 18, y: 16, w: 164, h: 168 };
+    svgNode('rect', {
+      class: 'proc-bbox-anchor',
+      x: round2(bb.x),
+      y: round2(bb.y),
+      width: round2(Math.max(1, bb.w)),
+      height: round2(Math.max(1, bb.h)),
+      fill: 'none',
+      stroke: 'none'
+    }, parent);
+    const colorImg = svgNode('image', {
+      class: 'proc-color-layer',
+      x: '0',
+      y: '0',
+      width: '200',
+      height: '200',
+      preserveAspectRatio: 'none',
+      opacity: '1',
+      href: data.colorDataUrl || ''
+    }, parent);
+    const inkImg = svgNode('image', {
+      class: 'proc-ink-layer',
+      x: '0',
+      y: '0',
+      width: '200',
+      height: '200',
+      preserveAspectRatio: 'none',
+      opacity: '0',
+      href: data.inkDataUrl || ''
+    }, parent);
+    colorLayers.push(colorImg);
+    inkLayers.push(inkImg);
+  }
+
+  function buildProceduralOriginCell(cellEl, char, wantPhonoParts, semanticOnly) {
+    const provider = getProceduralProvider();
+    if (!provider || !provider.hasChar(char)) return null;
+    const rendered = provider.renderStage0(char, { size: 512 });
+    if (!rendered) return null;
+
+    const colorLayers = [];
+    const inkLayers = [];
+
+    if (rendered.isPhonoParts && Array.isArray(rendered.parts) && rendered.parts.length > 0) {
+      if (semanticOnly) {
+        let semGroup = null;
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        let foundSem = false;
+        for (let i = 0; i < rendered.parts.length; i++) {
+          const part = rendered.parts[i];
+          if (part.role === 'phonetic') continue;
+          const g = svgNode('g', {
+            class: 'proc-phono-part',
+            'data-phono-role': 'semantic',
+            'data-part': part.part || ''
+          }, cellEl);
+          appendProceduralImagePair(g, part, colorLayers, inkLayers);
+          if (!semGroup) semGroup = g;
+          const bb = part && part.inkBBox;
+          if (bb && Number.isFinite(bb.x) && Number.isFinite(bb.y) && Number.isFinite(bb.w) && Number.isFinite(bb.h) && bb.w > 0 && bb.h > 0) {
+            foundSem = true;
+            if (bb.x < minX) minX = bb.x;
+            if (bb.y < minY) minY = bb.y;
+            if (bb.x + bb.w > maxX) maxX = bb.x + bb.w;
+            if (bb.y + bb.h > maxY) maxY = bb.y + bb.h;
+          }
+        }
+        if (foundSem) {
+          const semBBox = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+          return {
+            isPhonoParts: false,
+            semanticOnly: true,
+            geo: procBBoxToGeo(semBBox),
+            colorLayers: colorLayers,
+            inkLayers: inkLayers,
+            partGroups: { semantic: semGroup, phonetic: null }
+          };
+        }
+      }
+      const partGroups = { semantic: null, phonetic: null };
+      for (let i = 0; i < rendered.parts.length; i++) {
+        const part = rendered.parts[i];
+        const role = part.role === 'phonetic' ? 'phonetic' : 'semantic';
+        const g = svgNode('g', {
+          class: 'proc-phono-part',
+          'data-phono-role': role,
+          'data-part': part.part || ''
+        }, cellEl);
+        appendProceduralImagePair(g, part, colorLayers, inkLayers);
+        if (wantPhonoParts && !partGroups[role]) {
+          partGroups[role] = g;
+        }
+      }
+      return {
+        isPhonoParts: Boolean(wantPhonoParts && partGroups.semantic && partGroups.phonetic),
+        semanticOnly: false,
+        geo: procBBoxToGeo(rendered.inkBBox),
+        colorLayers: colorLayers,
+        inkLayers: inkLayers,
+        partGroups: wantPhonoParts ? partGroups : null
+      };
+    }
+
+    appendProceduralImagePair(cellEl, rendered, colorLayers, inkLayers);
+    return {
+      isPhonoParts: false,
+      semanticOnly: false,
+      geo: procBBoxToGeo(rendered.inkBBox),
+      colorLayers: colorLayers,
+      inkLayers: inkLayers,
+      partGroups: null
+    };
+  }
+
+  function updateProceduralOriginLayers(cell, activeU) {
+    const proc = cell && cell.procLayers;
+    if (!proc) return;
+    let colorOp = 1;
+    let inkOp = 0;
+    if (Number.isFinite(activeU)) {
+      if (activeU <= 0.02) {
+        colorOp = 1;
+        inkOp = 0;
+      } else if (activeU >= 0.34) {
+        colorOp = 0;
+        inkOp = 1;
+      } else {
+        const fade = smooth01((activeU - 0.02) / 0.32);
+        colorOp = 1 - fade;
+        inkOp = fade;
+      }
+    }
+    for (let i = 0; i < proc.colorLayers.length; i++) {
+      setOpacity(proc.colorLayers[i], colorOp);
+    }
+    for (let j = 0; j < proc.inkLayers.length; j++) {
+      setOpacity(proc.inkLayers[j], inkOp);
+    }
+  }
+
   function drawInkEntity(cfg) {
     const cells = cfg.cells;
     const k = cfg.k;
     const u = cfg.u;
     const N = cfg.N;
+    const hasOrigin = cfg.hasOrigin !== false;
+    const isStage0Trans = hasOrigin && k === 0;
     for (let i = 0; i < N; i++) {
       const c = cells[i];
       if (!c) continue;
-      updateLineArt(c, (i === 0 && k === 0) ? u : null);
+      updateLineArt(c, (i === 0 && isStage0Trans) ? u : null);
+      updateProceduralOriginLayers(c, (i === 0 && isStage0Trans) ? u : null);
       setOpacity(c.el, 0);
       applyCellTransform(c, 0, 0, 1, 1);
     }
@@ -2337,7 +2511,7 @@
       return;
     }
 
-    if (k === 0) {
+    if (isStage0Trans) {
       setOpacity(cF.el, fromFirstLayerOpacity(u));
       setOpacity(cT.el, toFirstLayerOpacity(u));
     } else {
@@ -2356,7 +2530,7 @@
 
     cfg.group.setAttribute('filter', 'url(#' + cfg.filter.id + ')');
     const inkMix = (cfg.inkifyK === k) ? clamp01(u / Math.max(0.04, inkTune.inkMixEnd)) : 0;
-    updateInkFilter(cfg.filter, u, cfg.inkTarget, inkMix, k === 0);
+    updateInkFilter(cfg.filter, u, cfg.inkTarget, inkMix, isStage0Trans);
   }
 
   // CSS 変数 --v2-semantic / --v2-phonetic を参照（Node VM 等ではフォールバック色）
@@ -2391,11 +2565,17 @@
     const blueFilter = createInkFilter(defs, 'ink-goo-' + uid + '-pho');
     const mergeFilter = createInkFilter(defs, 'ink-goo-' + uid + '-merge');
     const inkTintFilter = createInkTintFilter(defs, 'ink-tint-' + uid);
+    let procSemTintFilter = null;
+    let procPhoTintFilter = null;
 
     const mergeGroup = svgNode('g', { 'data-layer': 'phono-merge' }, root);
-    const inkGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'ink' }, mergeGroup);
-    const redGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'semantic' }, mergeGroup);
+    const semMergeGroup = svgNode('g', { 'data-layer': 'phono-sem-merge' }, mergeGroup);
+    const inkGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'ink' }, semMergeGroup);
+    const redGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'semantic' }, semMergeGroup);
     const blueGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'phonetic' }, mergeGroup);
+
+    const hasOrigin = Boolean(plan.items[0] && plan.items[0].kind === 'origin');
+    let keepBlueAtStage0 = false;
 
     const inkCells = new Array(N).fill(null);
     const redCells = new Array(N).fill(null);
@@ -2453,6 +2633,19 @@
     plan.items.forEach(function (item, i) {
       if (item.kind === 'origin') {
         const el = makeCell(inkGroup, item, i);
+        const stage1IsColor = Boolean(plan.items[1] && (plan.items[1].colorMode === 'composite' || plan.items[1].colorMode === 'split'));
+        const proc = buildProceduralOriginCell(el, entry.char, stage1IsColor, stage1IsColor);
+        if (proc) {
+          if (proc.semanticOnly) {
+            keepBlueAtStage0 = true;
+            procSemTintFilter = createInkTintFilter(defs, 'proc-sem-tint-' + uid);
+          } else if (proc.isPhonoParts) {
+            procSemTintFilter = createInkTintFilter(defs, 'proc-sem-tint-' + uid);
+            procPhoTintFilter = createInkTintFilter(defs, 'proc-pho-tint-' + uid);
+          }
+          inkCells[i] = { el: el, bdx: 0, bdy: 0, geo: proc.geo, lineArt: null, procLayers: proc };
+          return;
+        }
         if (typeof entry.illustrationSvg === 'string' && entry.illustrationSvg.trim()) {
           el.innerHTML = entry.illustrationSvg;
         } else if (Array.isArray(entry.illustrationParts) && entry.illustrationParts.length) {
@@ -2516,10 +2709,12 @@
     });
 
     function drawEntity(cells, group, filter, inkTarget, k, u, opts) {
+      const isStage0Trans = hasOrigin && k === 0;
       for (let i = 0; i < N; i++) {
         const c = cells[i];
         if (!c) continue;
-        updateLineArt(c, (i === 0 && k === 0) ? u : null);
+        updateLineArt(c, (i === 0 && isStage0Trans) ? u : null);
+        updateProceduralOriginLayers(c, (i === 0 && isStage0Trans) ? u : null);
         setOpacity(c.el, 0);
         applyCellTransform(c, 0, 0, 1, 1);
       }
@@ -2528,6 +2723,7 @@
       if (cF && cT) {
         drawInkEntity({
           cells: cells, group: group, filter: filter, N: N, k: k, u: u,
+          hasOrigin: hasOrigin,
           inkTarget: inkTarget, inkifyK: opts ? opts.inkifyK : -1
         });
         return;
@@ -2542,15 +2738,15 @@
       if (crossFilter) {
         group.setAttribute('filter', 'url(#' + filter.id + ')');
         const inkMix = (opts && opts.inkifyK === k) ? clamp01(u / Math.max(0.04, inkTune.inkMixEnd)) : 0;
-        updateInkFilter(filter, u, inkTarget, inkMix, k === 0);
+        updateInkFilter(filter, u, inkTarget, inkMix, isStage0Trans);
       } else {
         group.removeAttribute('filter');
       }
       if (cF) {
-        const op = (u <= 0.015) ? 1 : (k === 0 ? fromFirstLayerOpacity(u) : fromLayerOpacity(u));
+        const op = (u <= 0.015) ? 1 : (isStage0Trans ? fromFirstLayerOpacity(u) : fromLayerOpacity(u));
         setOpacity(cF.el, op);
       } else {
-        const op = (u >= 0.985) ? 1 : (k === 0 ? toFirstLayerOpacity(u) : toLayerOpacity(u));
+        const op = (u >= 0.985) ? 1 : (isStage0Trans ? toFirstLayerOpacity(u) : toLayerOpacity(u));
         setOpacity(cT.el, op);
       }
     }
@@ -2563,11 +2759,19 @@
           const c = cells[i];
           if (!c) continue;
           updateLineArt(c, null);
+          updateProceduralOriginLayers(c, null);
+          if (c.procLayers && c.procLayers.partGroups) {
+            if (c.procLayers.partGroups.semantic) c.procLayers.partGroups.semantic.removeAttribute('filter');
+            if (c.procLayers.partGroups.phonetic) c.procLayers.partGroups.phonetic.removeAttribute('filter');
+          }
           setOpacity(c.el, 0);
           applyCellTransform(c, 0, 0, 1, 1);
         }
       }
-      if (inkCells[0]) updateLineArt(inkCells[0], k === 0 ? u : null);
+      if (hasOrigin && inkCells[0]) {
+        updateLineArt(inkCells[0], k === 0 ? u : null);
+        updateProceduralOriginLayers(inkCells[0], k === 0 ? u : null);
+      }
     }
 
     function applyColorPivotTransform(rCell, bCell, pivot, t) {
@@ -2575,12 +2779,88 @@
       applyCellTransformAround(bCell, pivot, t.dx, t.dy, t.sx, t.sy);
     }
 
-    // 墨 ↔ 赤青 のクロスレイヤー遷移（案A: 色保持の親ラッパー墨メタボール）
-    function drawCrossLayerMerge(k, u) {
-      resetPhonoCells(k, u);
+    // Stage 0 意味イラスト + Stage 1 青古文字固定（非フィルタ）→ 赤側のみメタボール融合
+    function drawStage0KeepBlue(u) {
+      resetPhonoCells(0, u);
+      mergeGroup.removeAttribute('filter');
       inkGroup.removeAttribute('filter');
       redGroup.removeAttribute('filter');
       blueGroup.removeAttribute('filter');
+
+      const inkCell = inkCells[0];
+      const rCell = redCells[1];
+      const bCell = blueCells[1];
+
+      // 青古文字（Stage 1）は全域で無フィルタ・恒等transform・opacity=1 固定表示
+      if (bCell) {
+        setOpacity(bCell.el, 1);
+        applyCellTransform(bCell, 0, 0, 1, 1);
+      }
+
+      if (u <= 0.015) {
+        semMergeGroup.removeAttribute('filter');
+        if (inkCell) setOpacity(inkCell.el, 1);
+        return;
+      }
+      if (u >= 0.985) {
+        semMergeGroup.removeAttribute('filter');
+        if (rCell) setOpacity(rCell.el, 1);
+        return;
+      }
+
+      const inkGeo = inkCell ? {
+        cx: inkCell.geo.cx + (inkCell.bdx || 0),
+        cy: inkCell.geo.cy + (inkCell.bdy || 0),
+        w: inkCell.geo.w,
+        h: inkCell.geo.h
+      } : { cx: 100, cy: 100, w: 120, h: 120 };
+      const redGeo = rCell ? {
+        cx: rCell.geo.cx + (rCell.bdx || 0),
+        cy: rCell.geo.cy + (rCell.bdy || 0),
+        w: rCell.geo.w,
+        h: rCell.geo.h
+      } : inkGeo;
+
+      const phaseFrom = smooth01((u - 0.06) / 0.72);
+      const phaseTo = 1 - smooth01((u - 0.22) / 0.62);
+      const inkT = pullTransform(inkGeo, redGeo, phaseFrom);
+      const redT = pullTransform(redGeo, inkGeo, phaseTo);
+
+      if (inkCell) {
+        applyCellTransform(inkCell, inkT.dx, inkT.dy, inkT.sx, inkT.sy);
+        setOpacity(inkCell.el, fromFirstLayerOpacity(u));
+      }
+      if (rCell) {
+        applyCellTransform(rCell, redT.dx, redT.dy, redT.sx, redT.sy);
+        setOpacity(rCell.el, toFirstLayerOpacity(u));
+      }
+
+      // semMergeGroup（inkGroup + redGroup のみ）にメタボール融合を掛け、blueGroup は完全に無フィルタ維持
+      semMergeGroup.setAttribute('filter', 'url(#' + mergeFilter.id + ')');
+      const procParts = inkCell && inkCell.procLayers && inkCell.procLayers.partGroups
+        ? inkCell.procLayers.partGroups
+        : null;
+      if (procParts && procParts.semantic && procSemTintFilter) {
+        inkGroup.removeAttribute('filter');
+        const mix = clamp01(u / Math.max(0.04, inkTune.inkMixEnd));
+        procSemTintFilter.ink.setAttribute('values', inkMatrixString(mix, INK_TARGETS.semantic));
+        procParts.semantic.setAttribute('filter', 'url(#' + procSemTintFilter.id + ')');
+      } else {
+        inkGroup.setAttribute('filter', 'url(#' + inkTintFilter.id + ')');
+        inkTintFilter.ink.setAttribute('values', inkMatrixString(clamp01(u / Math.max(0.04, inkTune.inkMixEnd)), INK_TARGETS.ink));
+      }
+      updateInkFilter(mergeFilter, u, INK_TARGETS.ink, 0, true);
+    }
+
+    // 墨 ↔ 赤青 のクロスレイヤー遷移（案A: 色保持の親ラッパー墨メタボール）
+    function drawCrossLayerMerge(k, u) {
+      resetPhonoCells(k, u);
+      semMergeGroup.removeAttribute('filter');
+      inkGroup.removeAttribute('filter');
+      redGroup.removeAttribute('filter');
+      blueGroup.removeAttribute('filter');
+
+      const isStage0Trans = hasOrigin && k === 0;
 
       // 端点（静止画）は完全に無フィルターで本来のステージだけ表示
       if (u <= 0.015 || u >= 0.985) {
@@ -2594,8 +2874,8 @@
       }
 
       const hasInkF = Boolean(inkCells[k]);
-      const fromOp = (k === 0) ? fromFirstLayerOpacity(u) : fromLayerOpacity(u);
-      const toOp = (k === 0) ? toFirstLayerOpacity(u) : toLayerOpacity(u);
+      const fromOp = isStage0Trans ? fromFirstLayerOpacity(u) : fromLayerOpacity(u);
+      const toOp = isStage0Trans ? toFirstLayerOpacity(u) : toLayerOpacity(u);
 
       const inkIdx = hasInkF ? k : k + 1;
       const colorIdx = hasInkF ? k + 1 : k;
@@ -2633,13 +2913,25 @@
       mergeGroup.setAttribute('filter', 'url(#' + mergeFilter.id + ')');
 
       // 案A: 原形線画だけ墨色化し、親フィルターは恒等のまま赤青の色を保持
-      if (k === 0) {
-        inkGroup.setAttribute('filter', 'url(#' + inkTintFilter.id + ')');
-        inkTintFilter.ink.setAttribute('values', inkMatrixString(clamp01(u / Math.max(0.04, inkTune.inkMixEnd)), INK_TARGETS.ink));
+      if (isStage0Trans) {
+        const procParts = inkCells[0] && inkCells[0].procLayers && inkCells[0].procLayers.isPhonoParts
+          ? inkCells[0].procLayers.partGroups
+          : null;
+        if (procParts && procSemTintFilter && procPhoTintFilter) {
+          inkGroup.removeAttribute('filter');
+          const mix = clamp01(u / Math.max(0.04, inkTune.inkMixEnd));
+          procSemTintFilter.ink.setAttribute('values', inkMatrixString(mix, INK_TARGETS.semantic));
+          procPhoTintFilter.ink.setAttribute('values', inkMatrixString(mix, INK_TARGETS.phonetic));
+          if (procParts.semantic) procParts.semantic.setAttribute('filter', 'url(#' + procSemTintFilter.id + ')');
+          if (procParts.phonetic) procParts.phonetic.setAttribute('filter', 'url(#' + procPhoTintFilter.id + ')');
+        } else {
+          inkGroup.setAttribute('filter', 'url(#' + inkTintFilter.id + ')');
+          inkTintFilter.ink.setAttribute('values', inkMatrixString(clamp01(u / Math.max(0.04, inkTune.inkMixEnd)), INK_TARGETS.ink));
+        }
       } else {
         inkGroup.removeAttribute('filter');
       }
-      updateInkFilter(mergeFilter, u, INK_TARGETS.ink, 0, k === 0);
+      updateInkFilter(mergeFilter, u, INK_TARGETS.ink, 0, isStage0Trans);
     }
 
     function draw(pRaw) {
@@ -2648,6 +2940,11 @@
       const seg = locateStageSegment(p, plan.stops);
       const k = seg.k;
       const u = seg.u;
+
+      if (hasOrigin && keepBlueAtStage0 && k === 0) {
+        drawStage0KeepBlue(u);
+        return;
+      }
 
       const hasInkF = Boolean(inkCells[k]);
       const hasInkT = Boolean(inkCells[k + 1]);
@@ -2662,7 +2959,9 @@
       }
 
       mergeGroup.removeAttribute('filter');
-      drawEntity(inkCells, inkGroup, inkFilter, INK_TARGETS.ink, k, u, { inkifyK: 0, crossfadeFilterK: 0 });
+      semMergeGroup.removeAttribute('filter');
+      const originK = hasOrigin ? 0 : -1;
+      drawEntity(inkCells, inkGroup, inkFilter, INK_TARGETS.ink, k, u, { inkifyK: originK, crossfadeFilterK: originK });
       drawEntity(redCells, redGroup, redFilter, INK_TARGETS.semantic, k, u, { inkifyK: -1 });
       drawEntity(blueCells, blueGroup, blueFilter, INK_TARGETS.phonetic, k, u, { inkifyK: -1 });
     }
@@ -2688,13 +2987,20 @@
         const cellEl = svgNode('g', { 'data-cell': String(i), 'data-stage': String(i), 'data-kind': item.kind, opacity: '0' }, group);
         const info = { el: cellEl, bdx: 0, bdy: 0, geo: { cx: 100, cy: 100, w: 168, h: 168 } };
         if (item.kind === 'origin') {
-          if (typeof entry.illustrationSvg === 'string' && entry.illustrationSvg.trim()) {
-            cellEl.innerHTML = entry.illustrationSvg;
-          } else if (Array.isArray(entry.illustrationParts) && entry.illustrationParts.length) {
-            buildIllustrationParts(cellEl, entry.illustrationParts);
+          const proc = buildProceduralOriginCell(cellEl, entry.char, false);
+          if (proc) {
+            info.geo = proc.geo;
+            info.procLayers = proc;
+            info.lineArt = null;
+          } else {
+            if (typeof entry.illustrationSvg === 'string' && entry.illustrationSvg.trim()) {
+              cellEl.innerHTML = entry.illustrationSvg;
+            } else if (Array.isArray(entry.illustrationParts) && entry.illustrationParts.length) {
+              buildIllustrationParts(cellEl, entry.illustrationParts);
+            }
+            info.geo = measureOriginGeo(entry);
+            info.lineArt = prepareLineArt(cellEl);
           }
-          info.geo = measureOriginGeo(entry);
-          info.lineArt = prepareLineArt(cellEl);
         } else if (item.kind === 'ancient') {
           if (item.glyph) {
             if (Array.isArray(item.glyph.compositeParts) && item.glyph.compositeParts.length > 0) {
@@ -2711,6 +3017,8 @@
         cells[i] = info;
       });
 
+      const hasOrigin = Boolean(plan.items[0] && plan.items[0].kind === 'origin');
+
       function draw(pRaw) {
         const p = clamp01(pRaw);
         setOpacity(guideLayer, guideOpacity(p));
@@ -2718,7 +3026,8 @@
         drawInkEntity({
           cells: cells, group: group, filter: filter, N: N,
           k: seg.k, u: seg.u,
-          inkTarget: INK_TARGETS.ink, inkifyK: 0
+          hasOrigin: hasOrigin,
+          inkTarget: INK_TARGETS.ink, inkifyK: hasOrigin ? 0 : -1
         });
       }
       draw(0);

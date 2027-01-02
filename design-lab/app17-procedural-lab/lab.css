@@ -1,0 +1,952 @@
+/* ============================================================================
+ * app17 画風ギャラリーラボ — 全8画風一画面比較＆2枚拡大比較スタイル
+ * ----------------------------------------------------------------------------
+ * - site/app17/app.css の 3 テーマトークン（pop / 標準 / forest）に完全追従
+ * - PC (1280x900) は 4列×2段の正方形和紙カードで全8画風を一望
+ * - モバイル (390x844) は 2列×4段（拡大比較時は 1列大表示）で横はみ出し 0 を保証
+ * ============================================================================ */
+
+body.lab-page {
+  --lab-mono: 'M PLUS 1 Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --lab-washi: #fdfaf3;
+  --lab-washi-edge: rgba(140, 122, 95, 0.14);
+  --lab-ghost-accent: #b83a2b;
+  overflow-x: hidden;
+}
+
+/* ============================================================================
+ * コンパクトヘッダー
+ * ============================================================================ */
+.lab-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--k17-header-bg);
+  border-bottom: var(--k17-border);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.lab-topbar__in {
+  max-width: 1248px;
+  margin: 0 auto;
+  padding: 8px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.lab-title {
+  margin: 0;
+  font-family: var(--k17-font-title);
+  font-size: clamp(15px, 1.8vw, 19px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--k17-ink);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 5字切替ピル */
+.lab-kanji-seg {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.lab-kanji-btn {
+  appearance: none;
+  min-width: 38px;
+  height: 32px;
+  padding: 0 10px;
+  border: var(--k17-border);
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-surface);
+  color: var(--k17-ink);
+  font-family: var(--k17-font-kanji);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease;
+}
+
+.lab-kanji-btn:hover {
+  background: var(--k17-accent-soft);
+}
+
+.lab-kanji-btn.is-active {
+  background: var(--k17-accent);
+  border-color: var(--k17-line-strong);
+  color: var(--k17-accent-ink);
+}
+
+html[data-theme="pop"] .lab-kanji-btn.is-active {
+  box-shadow: -2px 2px 0 0 #383838;
+  transform: translate(1px, -1px);
+}
+
+/* 選択中漢字の公式解説チップ（1行で端的に表示） */
+.lab-memo-chip {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 6px;
+  border: 1px solid var(--k17-line);
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-surface-soft);
+  overflow: hidden;
+}
+
+.lab-memo-chip__tag {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-surface);
+  border: 1px solid var(--k17-line-strong);
+  color: var(--k17-ink);
+  font-family: var(--k17-font-ui);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.lab-memo-chip__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--k17-ink);
+}
+
+/* テーマ・レイヤー・表示モード共通セグメント */
+.lab-theme-seg,
+.lab-seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border: var(--k17-border);
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-surface-soft);
+  flex-shrink: 0;
+}
+
+.lab-seg-btn {
+  appearance: none;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--k17-radius-pill);
+  background: transparent;
+  color: var(--k17-muted);
+  font-family: var(--k17-font-ui);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.lab-seg-btn:hover {
+  color: var(--k17-ink);
+}
+
+.lab-seg-btn.is-active {
+  background: var(--k17-surface);
+  color: var(--k17-ink);
+  border-color: var(--k17-line-strong);
+}
+
+html[data-theme="pop"] .lab-seg-btn.is-active,
+html[data-theme="forest"] .lab-seg-btn.is-active {
+  background: var(--k17-accent);
+  color: var(--k17-accent-ink);
+  border-color: var(--k17-line-strong);
+}
+
+/* ============================================================================
+ * メインコンテナ
+ * ============================================================================ */
+.lab-main {
+  max-width: 1248px;
+  margin: 0 auto;
+  padding: 12px 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ============================================================================
+ * 全画風同期コントロールバー
+ * ============================================================================ */
+.lab-controls {
+  background: var(--k17-surface);
+  border: var(--k17-border);
+  border-radius: var(--k17-radius);
+  box-shadow: var(--k17-shadow);
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lab-play-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 102px;
+  height: 36px;
+  padding: 0 12px;
+  border: var(--k17-border);
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-accent);
+  color: var(--k17-accent-ink);
+  font-family: var(--k17-font-ui);
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.1s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.lab-play-btn:hover {
+  filter: brightness(0.97);
+}
+
+html[data-theme="pop"] .lab-play-btn {
+  box-shadow: -2px 2px 0 0 #383838;
+}
+
+html[data-theme="pop"] .lab-play-btn:active {
+  transform: translate(-1px, 1px);
+  box-shadow: -1px 1px 0 0 #383838;
+}
+
+.lab-play-btn__icon {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.lab-scrubber {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lab-range-wrap {
+  position: relative;
+  width: 100%;
+  height: 20px;
+  display: flex;
+  align-items: center;
+}
+
+.lab-range {
+  width: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.lab-tick-dot {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--k17-surface);
+  border: 1.5px solid var(--k17-line-strong);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.lab-ticks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.lab-tick-btn {
+  appearance: none;
+  padding: 2px 8px;
+  border: 1px solid var(--k17-line);
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-surface-soft);
+  color: var(--k17-muted);
+  font-family: var(--k17-font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.lab-tick-btn:hover {
+  color: var(--k17-ink);
+  border-color: var(--k17-line-strong);
+}
+
+.lab-tick-btn.is-active {
+  background: var(--k17-accent);
+  color: var(--k17-accent-ink);
+  border-color: var(--k17-line-strong);
+}
+
+.lab-control-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+/* 古文字透かしトグルピル */
+.lab-toggle-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border: var(--k17-border);
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-surface-soft);
+  color: var(--k17-ink);
+  font-family: var(--k17-font-ui);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.lab-toggle-pill:hover {
+  background: var(--k17-accent-soft);
+}
+
+.lab-toggle-pill__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--lab-ghost-accent);
+  background: transparent;
+  transition: background 0.14s ease;
+}
+
+.lab-toggle-pill.is-active {
+  background: #b83a2b;
+  border-color: #822217;
+  color: #fffdf8;
+}
+
+.lab-toggle-pill.is-active .lab-toggle-pill__dot {
+  border-color: #fffdf8;
+  background: #fffdf8;
+}
+
+/* ============================================================================
+ * 2枚拡大比較ペア選択バー
+ * ============================================================================ */
+.lab-compare-bar {
+  background: var(--k17-surface);
+  border: var(--k17-border);
+  border-radius: var(--k17-radius);
+  box-shadow: var(--k17-shadow);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lab-compare-bar[hidden] {
+  display: none;
+}
+
+.lab-compare-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lab-compare-slot-tag {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--k17-accent);
+  border: 1px solid var(--k17-line-strong);
+  color: var(--k17-accent-ink);
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lab-compare-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.lab-pair-pill {
+  appearance: none;
+  padding: 3px 9px;
+  border: 1px solid var(--k17-line);
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-surface-soft);
+  color: var(--k17-muted);
+  font-family: var(--k17-font-ui);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.lab-pair-pill:hover {
+  color: var(--k17-ink);
+  border-color: var(--k17-line-strong);
+}
+
+.lab-pair-pill.is-active {
+  background: var(--k17-accent);
+  color: var(--k17-accent-ink);
+  border-color: var(--k17-line-strong);
+}
+
+/* ============================================================================
+ * 全8画風ギャラリー / 2枚拡大比較グリッド
+ * ============================================================================ */
+.lab-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lab-grid[data-view-mode="compare"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.lab-card {
+  background: var(--k17-surface);
+  border: var(--k17-border);
+  border-radius: var(--k17-radius);
+  box-shadow: var(--k17-shadow);
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  transition: transform 0.12s ease, box-shadow 0.14s ease;
+}
+
+.lab-card.is-compare-hidden {
+  display: none;
+}
+
+.lab-grid[data-view-mode="compare"] .lab-card {
+  padding: 12px;
+  gap: 9px;
+}
+
+.lab-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lab-card__title {
+  margin: 0;
+  font-family: var(--k17-font-ui);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--k17-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.lab-grid[data-view-mode="compare"] .lab-card__title {
+  font-size: 15px;
+}
+
+.lab-card__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.lab-metric-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-accent-soft);
+  border: 1px solid var(--k17-line);
+  font-family: var(--lab-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--k17-ink);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.lab-zoom-btn {
+  appearance: none;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--k17-line);
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-surface-soft);
+  color: var(--k17-muted);
+  font-family: var(--k17-font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.lab-zoom-btn:hover {
+  background: var(--k17-accent);
+  color: var(--k17-accent-ink);
+  border-color: var(--k17-line-strong);
+}
+
+.lab-grid[data-view-mode="compare"] .lab-zoom-btn {
+  display: none;
+}
+
+/* 正方形の和紙ステージ */
+.lab-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--k17-radius-sm);
+  border: 1px solid var(--k17-line);
+  background:
+    radial-gradient(circle at 22% 18%, rgba(255, 255, 255, 0.72), transparent 55%),
+    radial-gradient(circle at 82% 86%, var(--lab-washi-edge), transparent 60%),
+    var(--lab-washi);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lab-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 右下の控えめな現在ステージ名チップ */
+.lab-stage-pill {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  z-index: 4;
+  padding: 1.5px 7px;
+  border-radius: var(--k17-radius-pill);
+  background: rgba(253, 250, 243, 0.86);
+  border: 1px solid rgba(58, 51, 44, 0.18);
+  color: #4f463e;
+  font-family: var(--k17-font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.lab-stage-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(253, 250, 243, 0.92);
+  color: var(--k17-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ============================================================================
+ * 下部コンパクトベンチマーク＆造形 DSL コードバー
+ * ============================================================================ */
+.lab-bench {
+  background: var(--k17-surface);
+  border: var(--k17-border);
+  border-radius: var(--k17-radius);
+  box-shadow: var(--k17-shadow);
+  overflow: hidden;
+}
+
+.lab-bench__top {
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.lab-bench__stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.lab-stat-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--k17-radius-sm);
+  background: var(--k17-surface-soft);
+  border: 1px solid var(--k17-line);
+  font-family: var(--lab-mono);
+  font-size: 11.5px;
+  color: var(--k17-ink);
+  white-space: nowrap;
+}
+
+.lab-stat-chip em {
+  font-style: normal;
+  font-family: var(--k17-font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--k17-muted);
+}
+
+.lab-stat-chip b {
+  font-weight: 700;
+}
+
+.lab-stat-chip small {
+  font-size: 10.5px;
+  color: var(--k17-muted);
+}
+
+.lab-stat-chip--accent {
+  background: var(--k17-accent-soft);
+  border-color: var(--k17-line-strong);
+}
+
+.lab-rebench-btn {
+  appearance: none;
+  padding: 5px 11px;
+  border: var(--k17-border);
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-surface);
+  color: var(--k17-ink);
+  font-family: var(--k17-font-ui);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, transform 0.1s ease;
+}
+
+.lab-rebench-btn:hover {
+  background: var(--k17-accent-soft);
+}
+
+html[data-theme="pop"] .lab-rebench-btn {
+  box-shadow: -2px 2px 0 0 #383838;
+}
+
+/* 8画風計測チップ行 */
+.lab-bench__engines {
+  padding: 0 12px 9px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.lab-engine-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--k17-radius-sm);
+  background: var(--k17-surface-soft);
+  border: 1px solid var(--k17-line);
+  font-family: var(--lab-mono);
+  font-size: 10.5px;
+  color: var(--k17-ink);
+  white-space: nowrap;
+}
+
+.lab-engine-pill em {
+  font-style: normal;
+  font-family: var(--k17-font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--k17-muted);
+}
+
+.lab-engine-pill small {
+  font-size: 9.5px;
+  color: var(--k17-muted);
+}
+
+/* 折りたたみ造形 DSL コード */
+.lab-dsl-details {
+  border-top: 1px solid var(--k17-line);
+}
+
+.lab-dsl-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--k17-ink);
+  background: var(--k17-surface-soft);
+}
+
+.lab-dsl-summary::-webkit-details-marker {
+  display: none;
+}
+
+.lab-dsl-summary__title::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: 6px;
+  transition: transform 0.16s ease;
+}
+
+.lab-dsl-details[open] .lab-dsl-summary__title::before {
+  transform: rotate(90deg);
+}
+
+.lab-dsl-summary__meta {
+  font-family: var(--lab-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--k17-muted);
+}
+
+.lab-code-pre {
+  margin: 0;
+  padding: 12px;
+  max-height: 320px;
+  overflow: auto;
+  border-top: 1px solid var(--k17-line);
+  background: var(--k17-surface);
+  color: var(--k17-ink);
+  font-family: var(--lab-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ============================================================================
+ * レスポンシブ調整（タブレット・スマホ 390x844 対応・横はみ出し 0 保証）
+ * ============================================================================ */
+@media (max-width: 1024px) {
+  .lab-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .lab-memo-chip {
+    order: 4;
+    flex-basis: 100%;
+  }
+
+  .lab-theme-seg {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .lab-topbar__in {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+
+  .lab-title {
+    font-size: 14px;
+  }
+
+  .lab-seg-btn {
+    padding: 3.5px 7px;
+    font-size: 10.5px;
+  }
+
+  .lab-kanji-seg {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .lab-kanji-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 32px;
+    padding: 0 4px;
+    font-size: 16px;
+  }
+
+  .lab-memo-chip {
+    order: 4;
+    width: 100%;
+    padding: 4px 8px 4px 5px;
+  }
+
+  .lab-memo-chip__text {
+    white-space: normal;
+    line-height: 1.35;
+    font-size: 11px;
+  }
+
+  .lab-main {
+    padding: 10px 10px 22px;
+    gap: 10px;
+  }
+
+  .lab-controls {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .lab-play-btn {
+    min-width: 92px;
+    height: 32px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+
+  .lab-scrubber {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .lab-control-tools {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .lab-toggle-pill {
+    height: 27px;
+    padding: 0 8px;
+    font-size: 10.5px;
+  }
+
+  /* モバイル 390px: 全8画風は 2列×4段で見やすく一覧 */
+  .lab-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  /* モバイル 390px: 2枚拡大比較は 1列大表示でディテールを堪能 */
+  .lab-grid[data-view-mode="compare"] {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .lab-card {
+    padding: 6px;
+    gap: 5px;
+  }
+
+  .lab-card__head {
+    gap: 4px;
+  }
+
+  .lab-card__title {
+    font-size: 11px;
+  }
+
+  .lab-metric-badge {
+    padding: 1.5px 5px;
+    font-size: 9.5px;
+  }
+
+  .lab-zoom-btn {
+    height: 20px;
+    padding: 0 5px;
+    font-size: 9.5px;
+  }
+
+  .lab-stage-pill {
+    bottom: 4px;
+    right: 4px;
+    padding: 1px 5px;
+    font-size: 9px;
+  }
+
+  .lab-compare-bar {
+    padding: 7px 8px;
+  }
+
+  .lab-compare-row {
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .lab-pair-pill {
+    padding: 2.5px 7px;
+    font-size: 10.5px;
+  }
+
+  .lab-bench__top {
+    padding: 8px 10px;
+  }
+
+  .lab-bench__engines {
+    padding: 0 10px 8px;
+  }
+
+  .lab-rebench-btn {
+    width: 100%;
+  }
+}

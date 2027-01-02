@@ -609,36 +609,59 @@ window.APP17_V2_RADICALS['指事横線'] = `
   <path d="M 100 76 L 100 86" fill="none" stroke="#3a332c" stroke-width="3.6"/>
 </g>`;
 
-/* 今（いま・キン）: 屋根の形の覆い。金の音符として使う（内側に小さな印を添える） */
+/* 今（いま・キン）: 口を下に向けた金属の鈴（口に物を含む印）。金の音符として使う */
 window.APP17_V2_RADICALS['今'] = `
 <g stroke-linecap="round" stroke-linejoin="round">
-  <!-- 覆いの屋根（A字形のキャップ） -->
-  <path d="M 100 22 C 108 22 114 28 118 38 L 174 148 C 180 160 172 172 158 168 L 100 148 L 42 168 C 28 172 20 160 26 148 L 82 38 C 86 28 92 22 100 22 Z" fill="#b58524" stroke="#3a332c" stroke-width="5.4"/>
-  <path d="M 100 30 C 106 30 110 34 113 42 L 166 148" fill="none" stroke="#fae39e" stroke-width="3.8"/>
-  <path d="M 100 30 C 94 30 90 34 87 42 L 34 148" fill="none" stroke="#6b4527" stroke-width="3.2"/>
-  <!-- 覆いの中の印 -->
-  <path d="M 84 108 C 92 104 108 104 116 108" fill="none" stroke="#3a332c" stroke-width="4.4"/>
-  <path d="M 86 110 C 94 107 106 107 114 110" fill="none" stroke="#fae39e" stroke-width="2.6"/>
-  <!-- 覆いの縁の影 -->
-  <path d="M 36 158 C 52 154 76 148 100 142 C 124 148 148 154 164 158" fill="none" stroke="#6b4527" stroke-width="3.2" opacity="0.8"/>
+  <!-- 鈴の上の吊りつまみ環 -->
+  <circle cx="100" cy="30" r="12" fill="#e8b84b" stroke="#3a332c" stroke-width="4.8"/>
+  <circle cx="100" cy="30" r="4.2" fill="#fdfaf3" stroke="#3a332c" stroke-width="2.8"/>
+  <!-- 口を下に向けた金属の鈴の胴体（釣鐘〜逆V字シルエット） -->
+  <path d="M 100 36 C 110 36 116 42 122 54 L 172 150 C 178 162 170 172 156 168 L 138 158 L 100 84 L 62 158 L 44 168 C 30 172 22 162 28 150 L 78 54 C 84 42 90 36 100 36 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5.2"/>
+  <path d="M 94 48 L 40 150" fill="none" stroke="#fae39e" stroke-width="4"/>
+  <path d="M 106 48 L 160 150" fill="none" stroke="#b58524" stroke-width="3.6"/>
+  <!-- 鈴の開口部（内側の暗い空洞） -->
+  <path d="M 60 152 L 100 82 L 140 152 Z" fill="#6b4527" stroke="#3a332c" stroke-width="4.2"/>
+  <!-- 鈴の内側の横印と舌（口に含む印） -->
+  <rect x="68" y="114" width="64" height="15" rx="6" fill="#d4ab82" stroke="#3a332c" stroke-width="4.4"/>
+  <path d="M 78 121 L 122 121" fill="none" stroke="#f4dec2" stroke-width="2.8"/>
+  <path d="M 76 146 L 124 146" fill="none" stroke="#3a332c" stroke-width="10"/>
+  <path d="M 76 146 L 124 146" fill="none" stroke="#e8b84b" stroke-width="4.8"/>
+  <circle cx="100" cy="146" r="9.5" fill="#e36846" stroke="#3a332c" stroke-width="4"/>
 </g>`;
 
-/* 金属粒（きんぞくりゅう）: 土の中から掘り出した、光る金属の粒2つ（金の左側） */
+/* 金属粒（きんぞくりゅう）: 精錬した二つの金属の塊（銅塊・「呂」の原形、金の左側） */
 window.APP17_V2_RADICALS['金属粒'] = `
 <g stroke-linecap="round" stroke-linejoin="round">
-  <!-- 上の金塊 -->
+  <!-- 上の金属塊（精錬した銅塊） -->
   <path d="M 42 58 C 40 40 56 28 76 30 C 96 32 110 46 108 64 C 106 82 90 92 70 90 C 52 88 44 74 42 58 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5.2"/>
   <path d="M 56 46 C 66 38 82 38 92 46" fill="none" stroke="#fae39e" stroke-width="4.2"/>
   <path d="M 52 76 C 64 84 84 82 96 70" fill="none" stroke="#b58524" stroke-width="3.6"/>
-  <circle cx="66" cy="47" r="4" fill="#ffffff"/>
-  <!-- 下の金塊 -->
+  <ellipse cx="68" cy="48" rx="6" ry="3.4" fill="#fff6e8" opacity="0.85"/>
+  <!-- 下の金属塊（精錬した銅塊） -->
   <path d="M 90 130 C 88 112 104 100 124 102 C 144 104 158 118 156 136 C 154 154 138 164 118 162 C 100 160 92 146 90 130 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5.2"/>
   <path d="M 104 118 C 114 110 130 110 140 118" fill="none" stroke="#fae39e" stroke-width="4.2"/>
   <path d="M 100 148 C 112 156 132 154 144 142" fill="none" stroke="#b58524" stroke-width="3.6"/>
-  <circle cx="114" cy="119" r="4" fill="#ffffff"/>
-  <!-- きらめき -->
-  <path d="M 150 34 L 152 40 L 158 42 L 152 44 L 150 50 L 148 44 L 142 42 L 148 40 Z" fill="#fae39e" stroke="#3a332c" stroke-width="2.8"/>
-  <path d="M 42 114 L 43.5 118 L 47.5 119.5 L 43.5 121 L 42 125 L 40.5 121 L 36.5 119.5 L 40.5 118 Z" fill="#fae39e" stroke="#3a332c" stroke-width="2.4"/>
+  <ellipse cx="116" cy="120" rx="6" ry="3.4" fill="#fff6e8" opacity="0.85"/>
+</g>`;
+
+/* 青銅斧（せいどうおの）: 刃を下に向けた青銅の斧（「王」と同形・金の右下） */
+window.APP17_V2_RADICALS['青銅斧'] = `
+<g stroke-linecap="round" stroke-linejoin="round">
+  <!-- 斧の本体（上部の柄軸から下端の三日月弧状の刃先へ広がる青銅の斧頭） -->
+  <path d="M 88 26 C 88 20 112 20 112 26 L 116 96 C 134 114 156 136 170 158 C 174 166 168 176 156 180 C 122 188 78 188 44 180 C 32 176 26 166 30 158 C 44 136 66 114 84 96 Z" fill="#8e9aa3" stroke="#3a332c" stroke-width="5.4"/>
+  <!-- 斧身の中央の稜線と左右の陰影 -->
+  <path d="M 100 34 L 100 166" fill="none" stroke="#5d6870" stroke-width="4"/>
+  <path d="M 88 106 C 74 124 58 142 46 160" fill="none" stroke="#cbd4db" stroke-width="4.2"/>
+  <path d="M 112 106 C 126 124 142 142 154 160" fill="none" stroke="#5d6870" stroke-width="3.4"/>
+  <!-- 下端の三日月弧状の刃先ハイライト -->
+  <path d="M 44 170 C 76 179 124 179 156 170" fill="none" stroke="#cbd4db" stroke-width="4.6"/>
+  <!-- 上端の飾り頭 -->
+  <path d="M 68 28 C 84 24 116 24 132 28 C 138 30 138 42 132 44 C 116 48 84 48 68 44 C 62 42 62 30 68 28 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.6"/>
+  <path d="M 78 34 C 92 32 108 32 122 34" fill="none" stroke="#fae39e" stroke-width="3"/>
+  <!-- 中段の横木と赤い締め具（ソケットの結び） -->
+  <path d="M 48 82 C 74 77 126 77 152 82 C 158 84 158 98 152 100 C 126 105 74 105 48 100 C 42 98 42 84 48 82 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="5"/>
+  <path d="M 58 87 C 82 84 118 84 142 87" fill="none" stroke="#d4ab82" stroke-width="3.4"/>
+  <path d="M 80 80 L 80 102 M 100 78 L 100 104 M 120 80 L 120 102" fill="none" stroke="#e36846" stroke-width="4.2"/>
 </g>`;
 
 /* 土台（どだい）: 平らな土の層と、こんもり盛った土の台（金の下部の土） */

@@ -196,6 +196,7 @@ function checkV2(options) {
   const v1Data = win.KANJI_ORIGIN_DATA || {};
   const v1Items = Array.isArray(v1Data.items) ? v1Data.items : [];
   const v1Chars = new Set(v1Items.map((it) => it && it.char).filter(Boolean));
+  const v1GradeByChar = new Map(v1Items.filter((it) => it && it.char).map((it) => [it.char, Number(it.grade)]));
 
   const seenChars = new Set();
   const checkedGlyphObjects = new WeakSet();
@@ -491,9 +492,12 @@ function checkV2(options) {
       verifyGlyph(ch, g);
     }
 
-    // 原形イラスト（1枚絵 or 部品合成）
+    const grade = v1GradeByChar.get(ch) || 0;
+    const requiresOrigin = !(grade >= 3);
+
+    // 原形イラスト（1枚絵 or 部品合成）— 小3以降は Stage 0 廃止のため免除
     const hasWhole = engine.hasWholeIllustration(entry);
-    if (!hasWhole) {
+    if (requiresOrigin && !hasWhole) {
       const legacyAllowed = allowLegacyPhono && LEGACY_PHONO_CHARS.includes(ch) && entry.mode === 'phono';
       if (!legacyAllowed) {
         err(`[${ch}] 原形イラスト（illustrationSvg / illustrationParts）が無効です`);
@@ -539,12 +543,13 @@ function checkV2(options) {
       });
     }
 
-    // ステージ計画
+    // ステージ計画（小1・小2は Stage 0 ありで N >= 3、小3以降は古文字⇔漢字で N >= 2）
+    const minStages = requiresOrigin ? 3 : 2;
     const plan = engine.buildStagePlan(entry);
     if (!plan || plan.hasGlyph !== true) {
       err(`[${ch}] buildStagePlan.hasGlyph が true ではありません`);
-    } else if (!(plan.N >= 3)) {
-      err(`[${ch}] buildStagePlan.N が 3 未満です: ${plan.N}`);
+    } else if (!(plan.N >= minStages)) {
+      err(`[${ch}] buildStagePlan.N が ${minStages} 未満です: ${plan.N}`);
     } else if (!Array.isArray(plan.stops) || plan.stops.length !== plan.N) {
       err(`[${ch}] buildStagePlan.stops の長さが N と一致しません`);
     } else {

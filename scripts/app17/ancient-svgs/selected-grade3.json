@@ -2920,12 +2920,56 @@
   },
   {
     "key": "練",
-    "file": "u7df4-seal.svg",
-    "script": "seal",
-    "scriptLabel": "小篆",
-    "originalForm": "鍊",
-    "sourceTitle": "File:鍊-seal.svg",
-    "license": "Public domain"
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）の単体小篆が別字（鍊・金へん）だったため、構成部品（糸・柬）の古文字を合成しています。",
+    "parts": [
+      {
+        "glyphRef": "糸",
+        "box": {
+          "x": 6,
+          "y": 18,
+          "w": 64,
+          "h": 164
+        }
+      },
+      {
+        "glyphRef": "柬",
+        "box": {
+          "x": 84,
+          "y": 12,
+          "w": 110,
+          "h": 176
+        }
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "糸",
+            "box": {
+              "x": 6,
+              "y": 18,
+              "w": 64,
+              "h": 164
+            }
+          },
+          {
+            "glyphRef": "柬",
+            "box": {
+              "x": 84,
+              "y": 12,
+              "w": 110,
+              "h": 176
+            }
+          }
+        ]
+      }
+    ]
   },
   {
     "key": "農",

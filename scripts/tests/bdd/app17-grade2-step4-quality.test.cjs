@@ -353,8 +353,8 @@ test('Scenario 5: 小 2 二大原則総改修（ご指摘 8 字＋カテゴリ A
   assert.ok(shoPart && seiPart, '「星」に晶と生のパーツがあること');
   assert.ok(shoPart.box.y < seiPart.box.y, `「星」は上＝晶(y=${shoPart.box.y})・下＝生(y=${seiPart.box.y}) の配置であること`);
 
-  // 6. 画・台・雪・地・間は小篆開始＋甲骨文/金文の ? 補足図版（figure）収録
-  for (const ch of ['画', '台', '雪', '地', '間']) {
+  // 6. 画・台・雪・地・間・羽は小篆開始＋甲骨文/金文の ? 補足図版（figure）収録
+  for (const ch of ['画', '台', '雪', '地', '間', '羽']) {
     const g = engine.getAncientGlyph(ch);
     assert.ok(g, `「${ch}」の古文字が存在すること`);
     const stage1 = Array.isArray(g.eras) && g.eras.length > 0 ? g.eras[0] : g;
@@ -375,10 +375,10 @@ test('Scenario 5: 小 2 二大原則総改修（ご指摘 8 字＋カテゴリ A
   const mugiText = [itemsByChar.get('麦').memo || '', JSON.stringify(notes['麦'] || {})].join('\n');
   assert.ok(/來/.test(mugiText) && /夊|足/.test(mugiText) && /小篆/.test(mugiText), '「麦」の解説・補足に甲骨文「來」から小篆で足「夊」が加わり「麥」になった経緯が明記されていること');
 
-  // 9. selected-grade2.json が小篆開始 9 字と岩 composite と同期していること
+  // 9. selected-grade2.json が小篆開始 10 字と岩 composite と同期していること
   const selectedG2 = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'app17', 'ancient-svgs', 'selected-grade2.json'), 'utf8'));
   const selMap = new Map((selectedG2.items || selectedG2).map((e) => [e.key || e.char, e]));
-  for (const ch of ['黒', '声', '新', '帰', '画', '台', '雪', '地', '間']) {
+  for (const ch of ['黒', '声', '新', '帰', '画', '台', '雪', '地', '間', '羽']) {
     const entry = selMap.get(ch);
     assert.ok(entry, `selected-grade2.json に「${ch}」が存在すること`);
     const firstScript = Array.isArray(entry.eras) && entry.eras.length > 0 ? entry.eras[0].script : entry.script;

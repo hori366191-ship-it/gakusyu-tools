@@ -948,8 +948,17 @@ const SKIP_SPLITS = {
   雑: ['seal']
 };
 
+// 自動分割（lr / tb / paths）では境界の隙間不足等で一部ストロークが誤分類される時代の明示オーバーライド
+const EXPLICIT_ERA_SPLITS = {
+  // 小篆「雲」: 雨かんむり（サブパス 2,3,4,5）と「云」の上横棒（サブパス 1）の隙間が狭く tb 分割だと上横棒が赤側に含まれるため、サブパス単位で明示指定
+  雲: {
+    0: { type: 'paths', semantic: [2, 3, 4, 5] }
+  }
+};
+
 const EXPLICIT_COMPOSITE_ROLES = {
-  数: { 米: 'phonetic', 女: 'phonetic', 攵: 'semantic' },
+  数: { 中: 'phonetic', 女: 'phonetic', 攵: 'semantic' },
+  理: { 玉: 'semantic', 里: 'phonetic' },
   姉: { 女: 'semantic', 姉: 'phonetic' },
   語: { 言: 'semantic', 五: 'phonetic', 口: 'phonetic' },
   様: { 木: 'semantic', 羊: 'phonetic', 永: 'phonetic' },
@@ -1112,7 +1121,10 @@ function analyze(opts) {
         reportLines.push(`  [${item.label}] ink (skip: ${era.script})`);
         continue;
       }
-      const def = decideSplit(glyph.markup, glyph.viewBox || g.viewBox || '0 0 300 300', layout);
+      const explicitEra = EXPLICIT_ERA_SPLITS[ch] && (EXPLICIT_ERA_SPLITS[ch][i] || EXPLICIT_ERA_SPLITS[ch][String(i)]);
+      const def = explicitEra
+        ? JSON.parse(JSON.stringify(explicitEra))
+        : decideSplit(glyph.markup, glyph.viewBox || g.viewBox || '0 0 300 300', layout);
       if (def) {
         stats.split++;
         stats.byType[def.type] = (stats.byType[def.type] || 0) + 1;
@@ -1207,6 +1219,7 @@ module.exports = {
   decideSplit,
   modernLayout,
   deriveCompositeRoles,
+  EXPLICIT_ERA_SPLITS,
   EXPLICIT_COMPOSITE_ROLES,
   normalizeRadical,
   sameRadical

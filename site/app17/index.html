@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>漢字の成り立ち</title>
-<meta name="description" content="原形イラスト・古代文字・現代漢字の3段階往復モーフィングで漢字の成り立ちを眺める図鑑です。">
+<meta name="description" content="小学1〜6年の教育漢字 全1,026字の成り立ちを、古文字（甲骨文・金文・小篆）から現代漢字への往復モーフィングと解説で学べる図鑑です（1・2年は原形イラスト付き）。">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="manifest" href="../pwa/app17/manifest.webmanifest">
 <link rel="apple-touch-icon" href="../pwa/icons/app17-180.png">
@@ -32,25 +32,34 @@
       </a>
       <h1 class="k17-title">漢字の成り立ち</h1>
     </div>
-    <div class="k17-search">
-      <svg class="k17-search__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-        <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.8"/>
-        <path d="M13.2 13.2 L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-      </svg>
-      <input
-        id="searchInput"
-        class="k17-search__input"
-        type="search"
-        inputmode="search"
-        autocomplete="off"
-        spellcheck="false"
-        placeholder="漢字・よみ"
-        aria-label="漢字や読みで検索"
-      >
-      <button id="searchClear" class="k17-search__clear" type="button" aria-label="検索をクリア" hidden>
-        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M4 4 L12 12 M12 4 L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    <div class="k17-header__tools">
+      <div class="k17-search">
+        <svg class="k17-search__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M13.2 13.2 L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
+        <input
+          id="searchInput"
+          class="k17-search__input"
+          type="search"
+          inputmode="search"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="漢字・よみ"
+          aria-label="漢字や読みで検索"
+        >
+        <button id="searchClear" class="k17-search__clear" type="button" aria-label="検索をクリア" hidden>
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4 4 L12 12 M12 4 L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <button class="k17-style-btn k17-style-btn--header" id="headerStyleBtn" type="button" aria-haspopup="dialog" aria-label="画風を選ぶ">
+        <svg class="k17-style-btn__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M14.8 3.6a2.1 2.1 0 0 1 2.9 2.9l-7.5 7.5-3.4.9.9-3.4 7.1-7.9Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M4.2 16.5c1.3 0 2.3-.7 2.5-1.9.1-.8-.6-1.4-1.4-1.3-1.1.2-1.7 1.1-1.7 2.2 0 .5.2 1 .6 1Z" fill="currentColor"/>
+        </svg>
+        <span class="k17-style-btn__label">水彩・毛筆</span>
       </button>
     </div>
   </div>
@@ -70,11 +79,20 @@
   <div class="k17-dialog" role="dialog" aria-modal="true" aria-labelledby="dialogReadings" tabindex="-1">
     <div class="k17-dialog__top">
       <div class="k17-readings" id="dialogReadings"></div>
-      <button class="k17-icon-btn k17-close-btn" id="closeModalBtn" type="button" aria-label="閉じる">
-        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
-        </svg>
-      </button>
+      <div class="k17-dialog__actions">
+        <button class="k17-style-btn k17-style-btn--dialog" id="dialogStyleBtn" type="button" aria-haspopup="dialog" aria-label="画風を選ぶ">
+          <svg class="k17-style-btn__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M14.8 3.6a2.1 2.1 0 0 1 2.9 2.9l-7.5 7.5-3.4.9.9-3.4 7.1-7.9Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M4.2 16.5c1.3 0 2.3-.7 2.5-1.9.1-.8-.6-1.4-1.4-1.3-1.1.2-1.7 1.1-1.7 2.2 0 .5.2 1 .6 1Z" fill="currentColor"/>
+          </svg>
+          <span class="k17-style-btn__label">水彩・毛筆</span>
+        </button>
+        <button class="k17-icon-btn k17-close-btn" id="closeModalBtn" type="button" aria-label="閉じる">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="k17-stage-row">
@@ -163,6 +181,21 @@
       </button>
     </div>
     <div class="k17-note-dialog__body" id="noteDialogBody"></div>
+  </div>
+</div>
+
+<div class="k17-style-modal" id="styleModal" hidden>
+  <div class="k17-style-modal__backdrop" data-style-close="true"></div>
+  <div class="k17-style-dialog" role="dialog" aria-modal="true" aria-labelledby="styleDialogTitle" tabindex="-1">
+    <div class="k17-style-dialog__top">
+      <h2 class="k17-style-dialog__title" id="styleDialogTitle">画風</h2>
+      <button class="k17-icon-btn k17-style-close-btn" id="closeStyleModalBtn" type="button" aria-label="画風設定を閉じる">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="k17-style-grid" id="styleGrid" role="group" aria-label="画風を選択"></div>
   </div>
 </div>
 
@@ -413,6 +446,23 @@
 <script src="./v2/grade6-8.js"></script>
 <script src="./v2/phono-splits.js"></script>
 <script src="./v2/history-jumps.js"></script>
+<script src="./procedural/styles/watercolor-engine.js"></script>
+<script src="./procedural/styles/styles-sumie-woodblock.js"></script>
+<script src="./procedural/styles/styles-pencil-botanical.js"></script>
+<script src="./procedural/styles/styles-chigirie-mural.js"></script>
+<script src="./procedural/styles/clay-webgl-engine.js"></script>
+<script src="./procedural/rig-core.js"></script>
+<script src="./procedural/g1-nature.js"></script>
+<script src="./procedural/g1-living.js"></script>
+<script src="./procedural/g1-numbers.js"></script>
+<script src="./procedural/g1-life.js"></script>
+<script src="./procedural/g2-radicals.js"></script>
+<script src="./procedural/g2-nature.js"></script>
+<script src="./procedural/g2-living.js"></script>
+<script src="./procedural/g2-body.js"></script>
+<script src="./procedural/g2-life.js"></script>
+<script src="./procedural/g2-motion.js"></script>
+<script src="./procedural/g2-state.js"></script>
 <script src="./v2/engine.js"></script>
 <script src="./app.js"></script>
 </body>

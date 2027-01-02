@@ -39,10 +39,10 @@ window.APP17_V2_PHONO_SPLITS = {
     },
     "場": {
       "土": "semantic",
-      "易": "phonetic"
+      "昜": "phonetic"
     },
     "数": {
-      "米": "phonetic",
+      "中": "phonetic",
       "女": "phonetic",
       "攵": "semantic"
     },
@@ -67,7 +67,7 @@ window.APP17_V2_PHONO_SPLITS = {
       "翟": "phonetic"
     },
     "理": {
-      "王": "semantic",
+      "玉": "semantic",
       "里": "phonetic"
     },
     "昭": {
@@ -389,6 +389,10 @@ window.APP17_V2_PHONO_SPLITS = {
     "結": {
       "糸": "semantic",
       "吉": "phonetic"
+    },
+    "練": {
+      "糸": "semantic",
+      "柬": "phonetic"
     },
     "群": {
       "君": "phonetic",
@@ -1005,7 +1009,16 @@ window.APP17_V2_PHONO_SPLITS = {
       "言": "semantic",
       "五": "phonetic",
       "口": "phonetic"
-    }
+    },
+    "営": [
+      "phonetic",
+      "semantic"
+    ],
+    "術": [
+      "semantic",
+      "phonetic",
+      "semantic"
+    ]
   },
   eras: {
     "草": {
@@ -1166,7 +1179,8 @@ window.APP17_V2_PHONO_SPLITS = {
           0,
           1,
           2,
-          3
+          3,
+          4
         ]
       },
       "1": {
@@ -1185,7 +1199,6 @@ window.APP17_V2_PHONO_SPLITS = {
         "type": "paths",
         "semantic": [
           0,
-          2,
           3,
           4
         ]
@@ -1232,19 +1245,20 @@ window.APP17_V2_PHONO_SPLITS = {
     },
     "雲": {
       "0": {
-        "type": "tb",
-        "y": 0.571,
-        "semantic": "top"
+        "type": "paths",
+        "semantic": [
+          2,
+          3,
+          4,
+          5
+        ]
       }
     },
     "広": {
       "0": {
         "type": "paths",
         "semantic": [
-          1,
-          2,
-          3,
-          4
+          0
         ]
       }
     },
@@ -1313,10 +1327,9 @@ window.APP17_V2_PHONO_SPLITS = {
     },
     "新": {
       "0": {
-        "type": "paths",
-        "semantic": [
-          2
-        ]
+        "type": "lr",
+        "x": 0.536,
+        "semantic": "right"
       }
     },
     "親": {
@@ -1400,8 +1413,6 @@ window.APP17_V2_PHONO_SPLITS = {
       "0": {
         "type": "paths",
         "semantic": [
-          0,
-          3,
           4,
           5
         ]
@@ -1420,7 +1431,14 @@ window.APP17_V2_PHONO_SPLITS = {
         "semantic": [
           0,
           3,
-          4
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
         ]
       }
     },
@@ -1481,9 +1499,13 @@ window.APP17_V2_PHONO_SPLITS = {
     },
     "道": {
       "0": {
-        "type": "lr",
-        "x": 0.663,
-        "semantic": "left"
+        "type": "paths",
+        "semantic": [
+          4,
+          5,
+          6,
+          7
+        ]
       },
       "1": {
         "type": "lr",
@@ -1918,13 +1940,6 @@ window.APP17_V2_PHONO_SPLITS = {
       "0": {
         "type": "lr",
         "x": 0.465,
-        "semantic": "left"
-      }
-    },
-    "練": {
-      "0": {
-        "type": "lr",
-        "x": 0.486,
         "semantic": "left"
       }
     },
@@ -3570,3 +3585,16 @@ window.APP17_V2_PHONO_SPLITS = {
     }
   }
 };
+/* Node VM 等の異なるレルム間でも Array.prototype を統一するための正規化 */
+if (typeof Array !== 'undefined' && typeof Array.from === 'function' && window.APP17_V2_PHONO_SPLITS && window.APP17_V2_PHONO_SPLITS.eras) {
+  Object.keys(window.APP17_V2_PHONO_SPLITS.eras).forEach(function (ch) {
+    var entry = window.APP17_V2_PHONO_SPLITS.eras[ch];
+    if (!entry || typeof entry !== 'object') return;
+    Object.keys(entry).forEach(function (k) {
+      var def = entry[k];
+      if (def && Array.isArray(def.semantic)) {
+        def.semantic = Array.from(def.semantic);
+      }
+    });
+  });
+}

@@ -121,8 +121,8 @@ test('Aランク一括整合により中心ズレ・極端な大小ズレが解�
     const oobChars = data.records.filter((r) => !r.metrics.missingOrigin && r.metrics.outOfBounds0 > 4);
     assert.equal(oobChars.length, 0, `枠外はみ出し(>4px)は0件であること: ${oobChars.map((r) => r.char).join(',')}`);
 
-    // 中心ズレ代表字がすべて 10px 未満に収まっていること
-    for (const ch of ['下', '知', '坂', '谷', '直', '語', '町']) {
+    // 中心ズレ代表字（小1・小2：原形イラストあり学年）がすべて 10px 未満に収まっていること
+    for (const ch of ['下', '知', '谷', '直', '語', '町']) {
       const rec = byChar.get(ch);
       assert.ok(rec, `${ch} のレコードがあること`);
       assert.ok(rec.metrics.centerDist < 10, `${ch} の中心ズレが <10px であること（実測: ${rec.metrics.centerDist}）`);

@@ -8,6 +8,7 @@
 
   // v2（多時代古文字・メタボール墨変身）は代表字のみ本番移行済み。未移行字は v1 へ自動フォールバック
   const V2 = window.APP17V2Engine || null;
+  const PROC = window.App17Procedural || null;
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,6 +41,13 @@
   const noteDialogBodyEl = document.getElementById('noteDialogBody');
   const closeNoteModalBtn = document.getElementById('closeNoteModalBtn');
 
+  const headerStyleBtn = document.getElementById('headerStyleBtn');
+  const dialogStyleBtn = document.getElementById('dialogStyleBtn');
+  const styleModalEl = document.getElementById('styleModal');
+  const styleDialogEl = styleModalEl ? styleModalEl.querySelector('.k17-style-dialog') : null;
+  const styleGridEl = document.getElementById('styleGrid');
+  const closeStyleModalBtn = document.getElementById('closeStyleModalBtn');
+
   const morphStageEl = modalEl.querySelector('.k17-stage');
   const morphSvgEl = document.getElementById('morphSvg');
   const guideLayerEl = document.getElementById('guideLayer');
@@ -47,10 +55,15 @@
   const auxLayerEl = document.getElementById('auxLayer');
   const strokeLayerEl = document.getElementById('strokeLayer');
 
-  // 公開済み学年（小 1・小 2 公開。小 3〜6 は検品未了のため「準備中」）
-  const PUBLISHED_GRADES = [1, 2];
+  // 公開済み学年（全6学年公開。未公開学年用「準備中」分岐は互換のため保持）
+  const PUBLISHED_GRADES = [1, 2, 3, 4, 5, 6];
   function isPublishedGrade(grade) {
     return PUBLISHED_GRADES.indexOf(Number(grade)) >= 0;
+  }
+
+  // 原形イラスト・画風切替に対応するのは小1・小2のみ（小3〜6は古文字⇔現代漢字）
+  function supportsArtStyle(grade) {
+    return Number(grade) <= 2;
   }
 
   // 状態
@@ -63,11 +76,14 @@
     p: 1.0,
     playing: false,
     noteSuspended: false,
+    styleSuspended: false,
     rafId: 0,
     elapsedMs: 0,
     lastFrameTime: 0,
     lastTriggerEl: null,
     lastNoteTriggerEl: null,
+    lastStyleTriggerEl: null,
+    stylePreviewChar: null,
     renderMode: 'v1',
     v2Entry: null,
     v2Plan: null,
@@ -416,6 +432,7 @@
     const items = getFilteredItems();
     state.visibleList = items;
     renderGyoPills(items);
+    syncHeaderStyleBtnVisibility();
     catalogEl.innerHTML = '';
 
     if (items.length === 0) {
@@ -904,10 +921,15 @@
     morphSvgEl.setAttribute('aria-label', item.char + 'の成り立ちアニメーション');
   }
 
+  // 重ね小ダイアログ（補足・画風設定）表示中かどうかを判定
+  function isOverlaySuspended() {
+    return Boolean(state.noteSuspended || state.styleSuspended);
+  }
+
   // 補足小ダイアログ表示中のみ背後アニメーションを独立して停止・再開する（既存の再生状態・ボタン表示は変更しない）
   function suspendForNote(suspended) {
     state.noteSuspended = Boolean(suspended);
-    if (state.noteSuspended) {
+    if (isOverlaySuspended()) {
       if (state.rafId) {
         cancelAnimationFrame(state.rafId);
         state.rafId = 0;
@@ -917,6 +939,182 @@
     if (state.playing && state.currentItem && !state.rafId) {
       state.lastFrameTime = performance.now();
       state.rafId = requestAnimationFrame(tick);
+    }
+  }
+
+  // 画風設定ダイアログ表示中のみ背後アニメーションを一時停止・再開する
+  function suspendForStyle(suspended) {
+    state.styleSuspended = Boolean(suspended);
+    if (isOverlaySuspended()) {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = 0;
+      }
+      return;
+    }
+    if (state.playing && state.currentItem && !state.rafId) {
+      state.lastFrameTime = performance.now();
+      state.rafId = requestAnimationFrame(tick);
+    }
+  }
+
+  function canShowHeaderStyleBtn() {
+    if (!PROC || typeof PROC.getStyleMeta !== 'function') return false;
+    if (normalizeQuery(state.query)) {
+      return state.visibleList.some(function (it) { return supportsArtStyle(it.grade); });
+    }
+    return supportsArtStyle(state.grade);
+  }
+
+  function syncHeaderStyleBtnVisibility() {
+    if (!headerStyleBtn) return;
+    headerStyleBtn.hidden = !canShowHeaderStyleBtn();
+  }
+
+  function syncDialogStyleBtnVisibility() {
+    if (!dialogStyleBtn) return;
+    const hasProc = Boolean(PROC && typeof PROC.getStyleMeta === 'function');
+    const canShow = hasProc && Boolean(state.currentItem && supportsArtStyle(state.currentItem.grade));
+    dialogStyleBtn.hidden = !canShow;
+  }
+
+  // 画風トリガーボタンのラベルを現在の画風へ同期する（表示可否は学年別に制御）
+  function syncStyleTriggerLabels() {
+    const btns = [headerStyleBtn, dialogStyleBtn];
+    if (!PROC || typeof PROC.getStyleMeta !== 'function') {
+      for (let i = 0; i < btns.length; i++) {
+        if (btns[i]) btns[i].hidden = true;
+      }
+      return;
+    }
+    const meta = PROC.getStyleMeta();
+    const label = meta ? meta.label : '水彩・毛筆';
+    for (let i = 0; i < btns.length; i++) {
+      const btn = btns[i];
+      if (!btn) continue;
+      const lbl = btn.querySelector('.k17-style-btn__label');
+      if (lbl) lbl.textContent = label;
+      btn.setAttribute('aria-label', '画風: ' + label);
+    }
+    syncHeaderStyleBtnVisibility();
+    syncDialogStyleBtnVisibility();
+  }
+
+  // 画風設定ダイアログの選択中状態を同期する
+  function syncStyleCardsActive() {
+    if (!styleGridEl || !PROC) return;
+    const activeId = PROC.getActiveStyleId();
+    const cards = styleGridEl.querySelectorAll('.k17-style-card');
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      const active = card.getAttribute('data-style-id') === activeId;
+      card.classList.toggle('is-active', active);
+      card.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  // 画風切替を保存し、開いているモーダルを現在の進捗 p・再生状態のまま即再描画する
+  function applySelectedArtStyle(styleId) {
+    if (!PROC) return;
+    PROC.setActiveStyleId(styleId);
+    syncStyleTriggerLabels();
+    syncStyleCardsActive();
+
+    if (!modalEl.hidden && state.currentItem && state.renderMode === 'v2' && state.v2Entry && V2 && PROC.hasChar(state.currentItem.char)) {
+      const savedP = state.p;
+      state.v2Renderer = V2.createStageRenderer(morphSvgEl, state.v2Entry, state.currentItem);
+      drawFrame(savedP);
+    }
+  }
+
+  // 画風設定ダイアログの 8 画風カード（サムネイル＋画風名）を構築・更新する
+  function ensureStyleModalCards(previewChar) {
+    if (!styleGridEl || !PROC || !Array.isArray(PROC.STYLES)) return;
+    const needBuild = styleGridEl.children.length !== PROC.STYLES.length;
+    if (needBuild) {
+      styleGridEl.innerHTML = '';
+      for (let i = 0; i < PROC.STYLES.length; i++) {
+        (function (st) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'k17-style-card';
+          btn.setAttribute('data-style-id', st.id);
+          btn.setAttribute('aria-pressed', 'false');
+
+          const thumb = document.createElement('span');
+          thumb.className = 'k17-style-card__thumb';
+          const canvas = document.createElement('canvas');
+          canvas.className = 'k17-style-card__canvas';
+          canvas.width = 128;
+          canvas.height = 128;
+          canvas.setAttribute('aria-hidden', 'true');
+          thumb.appendChild(canvas);
+
+          const label = document.createElement('span');
+          label.className = 'k17-style-card__label';
+          label.textContent = st.label;
+
+          btn.appendChild(thumb);
+          btn.appendChild(label);
+          btn.addEventListener('click', function () {
+            applySelectedArtStyle(st.id);
+          });
+          styleGridEl.appendChild(btn);
+        })(PROC.STYLES[i]);
+      }
+      state.stylePreviewChar = null;
+    }
+
+    if (state.stylePreviewChar !== previewChar) {
+      state.stylePreviewChar = previewChar;
+      const cards = styleGridEl.querySelectorAll('.k17-style-card');
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i];
+        const sid = card.getAttribute('data-style-id');
+        const dst = card.querySelector('.k17-style-card__canvas');
+        if (!dst || !sid) continue;
+        const ctx = dst.getContext && dst.getContext('2d');
+        if (!ctx) continue;
+        ctx.clearRect(0, 0, dst.width, dst.height);
+        const src = PROC.renderThumbnailCanvas(previewChar, sid, 128);
+        if (src) {
+          ctx.drawImage(src, 0, 0, dst.width, dst.height);
+        }
+      }
+    }
+
+    syncStyleCardsActive();
+  }
+
+  function openStyleDialog(triggerEl) {
+    if (!PROC || !styleModalEl || !styleDialogEl) return;
+    if (!modalEl.hidden && state.currentItem && !supportsArtStyle(state.currentItem.grade)) return;
+    if (modalEl.hidden && !canShowHeaderStyleBtn()) return;
+    state.lastStyleTriggerEl = triggerEl || null;
+    suspendForStyle(true);
+    const previewChar = (!modalEl.hidden && state.currentItem && PROC.hasChar(state.currentItem.char))
+      ? state.currentItem.char
+      : '木';
+    ensureStyleModalCards(previewChar);
+    styleModalEl.hidden = false;
+    requestAnimationFrame(function () {
+      styleDialogEl.focus({ preventScroll: true });
+    });
+  }
+
+  function closeStyleDialog(opts) {
+    if (!styleModalEl || styleModalEl.hidden) return;
+    const options = opts || {};
+    styleModalEl.hidden = true;
+    const trigger = state.lastStyleTriggerEl;
+    state.lastStyleTriggerEl = null;
+    if (options.resume === false) {
+      state.styleSuspended = false;
+    } else {
+      suspendForStyle(false);
+    }
+    if (options.restoreFocus !== false && trigger && typeof trigger.focus === 'function') {
+      trigger.focus({ preventScroll: true });
     }
   }
 
@@ -940,13 +1138,13 @@
     state.playing = true;
     state.lastFrameTime = performance.now();
     syncPlayButton();
-    if (!state.rafId && !state.noteSuspended) {
+    if (!state.rafId && !isOverlaySuspended()) {
       state.rafId = requestAnimationFrame(tick);
     }
   }
 
   function tick(now) {
-    if (!state.playing || state.noteSuspended) {
+    if (!state.playing || isOverlaySuspended()) {
       state.rafId = 0;
       return;
     }
@@ -1110,8 +1308,10 @@
 
   // ダイアログを開く
   function openDialog(item, opts) {
+    closeStyleDialog({ restoreFocus: false, resume: false });
     closeNoteDialog({ restoreFocus: false, resume: false });
     state.noteSuspended = false;
+    state.styleSuspended = false;
     const options = opts || {};
     const list = getNavList();
     const idx = list.findIndex(function (it) { return it.char === item.char; });
@@ -1119,6 +1319,7 @@
     state.currentIndex = idx >= 0 ? idx : 0;
 
     renderDialogMeta(item);
+    syncDialogStyleBtnVisibility();
 
     // v2 データがある字は v2 表現、未移行字は現行 v1 へ自動フォールバック
     const v2Entry = V2 && typeof V2.getV2Entry === 'function' ? V2.getV2Entry(item.char) : null;
@@ -1153,8 +1354,10 @@
 
   // ダイアログを閉じる
   function closeDialog() {
+    closeStyleDialog({ restoreFocus: false, resume: false });
     closeNoteDialog({ restoreFocus: false, resume: false });
     state.noteSuspended = false;
+    state.styleSuspended = false;
     stopAnimation();
     clearHistoryJumpFx();
     state.historyJump = null;
@@ -1208,6 +1411,35 @@
     }
   });
 
+  if (headerStyleBtn) {
+    headerStyleBtn.addEventListener('click', function () {
+      openStyleDialog(headerStyleBtn);
+    });
+  }
+  if (dialogStyleBtn) {
+    dialogStyleBtn.addEventListener('click', function () {
+      openStyleDialog(dialogStyleBtn);
+    });
+  }
+  if (closeStyleModalBtn) {
+    closeStyleModalBtn.addEventListener('click', function () {
+      closeStyleDialog();
+    });
+  }
+  if (styleModalEl) {
+    styleModalEl.addEventListener('click', function (e) {
+      if (e.target && e.target.getAttribute('data-style-close') === 'true') {
+        closeStyleDialog();
+      }
+    });
+  }
+  if (PROC && typeof PROC.onStyleChange === 'function') {
+    PROC.onStyleChange(function () {
+      syncStyleTriggerLabels();
+      syncStyleCardsActive();
+    });
+  }
+
   prevKanjiBtn.addEventListener('click', function () { moveKanji(-1); });
   nextKanjiBtn.addEventListener('click', function () { moveKanji(1); });
 
@@ -1235,8 +1467,17 @@
     drawFrame(p);
   });
 
-  // キーボード操作（小ダイアログ優先で Esc、← → Space は背後誤作動を防止）
+  // キーボード操作（重ね小ダイアログ優先で Esc、← → Space は背後誤作動を防止）
   document.addEventListener('keydown', function (e) {
+    if (styleModalEl && !styleModalEl.hidden) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeStyleDialog();
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+      }
+      return;
+    }
     if (!noteModalEl.hidden) {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -1440,7 +1681,8 @@
         const plan = V2.buildStagePlan(v2Entry);
         const total = plan.items.length;
         for (let k = 0; k < total; k++) {
-          const kind = k === 0 ? 'origin' : (k === total - 1 ? 'modern' : 'mid');
+          const itemKind = plan.items[k] && plan.items[k].kind;
+          const kind = itemKind === 'origin' ? 'origin' : (k === total - 1 ? 'modern' : 'mid');
           const cell = document.createElement('div');
           cell.className = 'k17-inspect-cell k17-inspect-cell--' + kind;
           const cap = document.createElement('span');
@@ -1530,6 +1772,7 @@
     }
   }
 
+  syncStyleTriggerLabels();
   initInkTunePanel();
   applyInitialQuery();
 })();

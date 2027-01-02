@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="pop">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>app17 画風ギャラリーラボ</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=M+PLUS+1+Code:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../site/themes/pop.css">
+<link rel="stylesheet" href="../../site/themes/forest.css">
+<link rel="stylesheet" href="../../site/app17/app.css">
+<link rel="stylesheet" href="./lab.css">
+<script>
+/* ラボ内テーマ切替専用: theme.js は読み込まず ?theme= クエリだけを早期反映（初期値は pop） */
+(function () {
+  try {
+    var t = new URLSearchParams(location.search).get('theme');
+    if (t === 'standard' || t === 'default') {
+      document.documentElement.removeAttribute('data-theme');
+    } else if (t === 'forest' || t === 'pop') {
+      document.documentElement.setAttribute('data-theme', t);
+    } else {
+      document.documentElement.setAttribute('data-theme', 'pop');
+    }
+  } catch (e) { /* 無視 */ }
+})();
+</script>
+</head>
+<body class="k17-app lab-page">
+
+<!-- コンパクトヘッダー: タイトル + 5字切替 + 公式解説チップ + テーマ切替 -->
+<header class="lab-topbar" role="banner">
+  <div class="lab-topbar__in">
+    <h1 class="lab-title">app17 画風ラボ</h1>
+
+    <nav class="lab-kanji-seg" id="kanjiSeg" aria-label="漢字を選択">
+      <button type="button" class="lab-kanji-btn is-active" data-kanji="木" aria-pressed="true">木</button>
+      <button type="button" class="lab-kanji-btn" data-kanji="火" aria-pressed="false">火</button>
+      <button type="button" class="lab-kanji-btn" data-kanji="休" aria-pressed="false">休</button>
+      <button type="button" class="lab-kanji-btn" data-kanji="鳥" aria-pressed="false">鳥</button>
+      <button type="button" class="lab-kanji-btn" data-kanji="曜" aria-pressed="false">曜</button>
+    </nav>
+
+    <div class="lab-memo-chip" id="memoChip" aria-live="polite">
+      <span class="lab-memo-chip__tag" id="memoStageTag">甲骨文</span>
+      <span class="lab-memo-chip__text" id="memoText"></span>
+    </div>
+
+    <div class="lab-theme-seg" id="themeSeg" role="group" aria-label="テーマ切替">
+      <button type="button" class="lab-seg-btn is-active" data-theme="pop" aria-pressed="true">ポップ</button>
+      <button type="button" class="lab-seg-btn" data-theme="standard" aria-pressed="false">標準</button>
+      <button type="button" class="lab-seg-btn" data-theme="forest" aria-pressed="false">フォレスト</button>
+    </div>
+  </div>
+</header>
+
+<main class="lab-main">
+  <!-- 全画風同期コントロールバー -->
+  <section class="lab-controls" aria-label="全画風同期コントロール">
+    <button type="button" class="lab-play-btn" id="playBtn" aria-pressed="false">
+      <span class="lab-play-btn__icon" id="playBtnIcon" aria-hidden="true">▶</span>
+      <span id="playBtnText">変身再生</span>
+    </button>
+
+    <div class="lab-scrubber">
+      <div class="lab-range-wrap" id="rangeWrap">
+        <input
+          id="timelineSlider"
+          class="k17-range lab-range"
+          type="range"
+          min="0"
+          max="1"
+          step="0.001"
+          value="0"
+          aria-label="変身進行度"
+        >
+      </div>
+      <div class="lab-ticks" id="stageTicks" role="group" aria-label="段階ジャンプ"></div>
+    </div>
+
+    <div class="lab-control-tools">
+      <div class="lab-seg-group" id="layerSeg" role="group" aria-label="レイヤー切替">
+        <button type="button" class="lab-seg-btn is-active" data-layer="color" aria-pressed="true">彩色</button>
+        <button type="button" class="lab-seg-btn" data-layer="ink" aria-pressed="false">墨骨格</button>
+      </div>
+
+      <button type="button" class="lab-toggle-pill" id="ghostToggleBtn" aria-pressed="false">
+        <span class="lab-toggle-pill__dot" aria-hidden="true"></span>
+        <span>古文字透かし</span>
+      </button>
+
+      <div class="lab-seg-group" id="viewSeg" role="group" aria-label="表示モード">
+        <button type="button" class="lab-seg-btn is-active" data-view="grid" aria-pressed="true">全8画風</button>
+        <button type="button" class="lab-seg-btn" data-view="compare" aria-pressed="false">2枚拡大比較</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2枚拡大比較用ペア選択バー（2枚拡大比較モード時のみ表示） -->
+  <section class="lab-compare-bar" id="compareBar" hidden aria-label="2枚拡大比較の画風選択">
+    <div class="lab-compare-row">
+      <span class="lab-compare-slot-tag">左</span>
+      <div class="lab-compare-pills" id="compareLeftPills" role="group" aria-label="左カードの画風"></div>
+    </div>
+    <div class="lab-compare-row">
+      <span class="lab-compare-slot-tag">右</span>
+      <div class="lab-compare-pills" id="compareRightPills" role="group" aria-label="右カードの画風"></div>
+    </div>
+  </section>
+
+  <!-- 全8画風ギャラリー / 2枚拡大比較グリッド（DOM は lab.js で構築） -->
+  <section class="lab-grid" id="galleryGrid" data-view-mode="grid" aria-label="全8画風比較ギャラリー"></section>
+
+  <!-- 下部コンパクトベンチマーク＆造形 DSL コードバー -->
+  <section class="lab-bench" aria-label="描画パフォーマンスと造形 DSL">
+    <div class="lab-bench__top">
+      <div class="lab-bench__stats">
+        <span class="lab-stat-chip">
+          <em>Canvas 2D 平均</em>
+          <b id="statC2dAvg">-- ms</b>
+        </span>
+        <span class="lab-stat-chip">
+          <em>2.5D クレイ</em>
+          <b id="statClayAvg">-- ms</b>
+        </span>
+        <span class="lab-stat-chip lab-stat-chip--accent">
+          <em>DSL (<span id="statCharLabel">木</span>)</em>
+          <b id="statDslLines">-- 行</b>
+          <small id="statDslBytes">-- B</small>
+        </span>
+      </div>
+      <button type="button" class="lab-rebench-btn" id="rebenchBtn">↻ 再計測</button>
+    </div>
+
+    <div class="lab-bench__engines" id="benchEngineList" aria-label="全8画風の計測一覧"></div>
+
+    <details class="lab-dsl-details" id="dslDetails">
+      <summary class="lab-dsl-summary">
+        <span class="lab-dsl-summary__title">造形 DSL（<span id="codeCharLabel">木</span>）</span>
+        <span class="lab-dsl-summary__meta" id="codeSummaryMeta">--</span>
+      </summary>
+      <pre class="lab-code-pre"><code id="codeDslBody"></code></pre>
+    </details>
+  </section>
+</main>
+
+<!-- 既存 site/app17 データ＆エンジン（5字動作の最小セット） -->
+<script src="../../site/app17/data/core.js"></script>
+<script src="../../site/app17/data/primitives.js"></script>
+<script src="../../site/app17/data/grade1-nature.js"></script>
+<script src="../../site/app17/data/grade1-living.js"></script>
+<script src="../../site/app17/data/grade2.js"></script>
+<script src="../../site/app17/data/grade2-nature.js"></script>
+<script src="../../site/app17/data/grade2-living.js"></script>
+<script src="../../site/app17/kanji-data.js"></script>
+<script src="../../site/app17/morph.js"></script>
+
+<script src="../../site/app17/v2/radicals.js"></script>
+<script src="../../site/app17/v2/radicals-extra.js"></script>
+<script src="../../site/app17/v2/ancient-glyphs.js"></script>
+<script src="../../site/app17/v2/ancient-glyphs-g1.js"></script>
+<script src="../../site/app17/v2/ancient-glyphs-g2.js"></script>
+<script src="../../site/app17/v2/ideograph.js"></script>
+<script src="../../site/app17/v2/grade1-nature.js"></script>
+<script src="../../site/app17/v2/grade2-nature.js"></script>
+<script src="../../site/app17/v2/grade2-living.js"></script>
+<script src="../../site/app17/v2/phono-splits.js"></script>
+<script src="../../site/app17/v2/engine.js"></script>
+
+<!-- 次世代プロシージャル描画ラボ 全8画風モジュール -->
+<script src="./rig-dsl.js"></script>
+<script src="./watercolor-engine.js"></script>
+<script src="./styles-sumie-woodblock.js"></script>
+<script src="./styles-pencil-botanical.js"></script>
+<script src="./styles-chigirie-mural.js"></script>
+<script src="./clay-webgl-engine.js"></script>
+<script src="./lab.js"></script>
+</body>
+</html>

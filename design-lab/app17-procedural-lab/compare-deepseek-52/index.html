@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小2後半52字 三者比較（古文字・旧版DeepSeek・新版AGY）</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./compare.css">
+</head>
+<body class="cmp-page">
+
+<header class="cmp-topbar" role="banner">
+  <div class="cmp-topbar__in">
+    <div class="cmp-topbar__row cmp-topbar__row--main">
+      <h1 class="cmp-title">小2後半52字 比較</h1>
+
+      <nav class="cmp-seg" id="catSeg" aria-label="カテゴリ切替">
+        <button type="button" class="cmp-seg__btn is-active" data-cat="all" aria-pressed="true">全52字</button>
+        <button type="button" class="cmp-seg__btn" data-cat="motion" aria-pressed="false">うごき26字</button>
+        <button type="button" class="cmp-seg__btn" data-cat="state" aria-pressed="false">ようす26字</button>
+      </nav>
+
+      <button type="button" class="cmp-toggle" id="ghostToggle" aria-pressed="false">
+        <span class="cmp-toggle__dot" aria-hidden="true"></span>
+        <span>古文字重ね</span>
+      </button>
+
+      <div class="cmp-counts" id="statusCounts" aria-live="polite"></div>
+    </div>
+
+    <div class="cmp-topbar__row cmp-topbar__row--styles">
+      <div class="cmp-style-bar" id="styleBar" role="group" aria-label="画風切替"></div>
+    </div>
+  </div>
+</header>
+
+<main class="cmp-main">
+  <section class="cmp-grid" id="compareGrid" aria-label="小2後半52字 三者比較一覧"></section>
+</main>
+
+<!-- 成り立ち・部品の補足ダイアログ -->
+<div class="cmp-note-modal" id="cmpNoteModal" hidden>
+  <div class="cmp-note-modal__backdrop" data-note-close="true"></div>
+  <div class="cmp-note-dialog" role="dialog" aria-modal="true" aria-labelledby="cmpNoteTitle" tabindex="-1">
+    <div class="cmp-note-dialog__top">
+      <h2 class="cmp-note-dialog__title" id="cmpNoteTitle"></h2>
+      <button class="cmp-note-close-btn" id="cmpNoteCloseBtn" type="button" aria-label="補足を閉じる">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="cmp-note-dialog__body" id="cmpNoteBody"></div>
+  </div>
+</div>
+
+<!-- 1. app17 v1 データ（本番 site/app17/index.html と同一の正本読込順：部品補足 originNotes の完全一致のため全学年読込） -->
+<script src="../../../site/app17/data/core.js"></script>
+<script src="../../../site/app17/data/primitives.js"></script>
+<script src="../../../site/app17/data/grade1-nature.js"></script>
+<script src="../../../site/app17/data/grade1-living.js"></script>
+<script src="../../../site/app17/data/grade1-numbers.js"></script>
+<script src="../../../site/app17/data/grade1-life.js"></script>
+<script src="../../../site/app17/data/grade2.js"></script>
+<script src="../../../site/app17/data/grade2-nature.js"></script>
+<script src="../../../site/app17/data/grade2-living.js"></script>
+<script src="../../../site/app17/data/grade2-body.js"></script>
+<script src="../../../site/app17/data/grade2-life.js"></script>
+<script src="../../../site/app17/data/grade2-motion.js"></script>
+<script src="../../../site/app17/data/grade2-state.js"></script>
+<script src="../../../site/app17/data/kvg-grade3.js"></script>
+<script src="../../../site/app17/data/grade3-nature.js"></script>
+<script src="../../../site/app17/data/grade3-body.js"></script>
+<script src="../../../site/app17/data/grade3-people.js"></script>
+<script src="../../../site/app17/data/grade3-life.js"></script>
+<script src="../../../site/app17/data/grade3-learn.js"></script>
+<script src="../../../site/app17/data/grade3-motion.js"></script>
+<script src="../../../site/app17/data/grade3-action.js"></script>
+<script src="../../../site/app17/data/grade3-state.js"></script>
+<script src="../../../site/app17/data/kvg-grade4.js"></script>
+<script src="../../../site/app17/data/grade4-1.js"></script>
+<script src="../../../site/app17/data/grade4-2.js"></script>
+<script src="../../../site/app17/data/grade4-3.js"></script>
+<script src="../../../site/app17/data/grade4-4.js"></script>
+<script src="../../../site/app17/data/grade4-5.js"></script>
+<script src="../../../site/app17/data/grade4-6.js"></script>
+<script src="../../../site/app17/data/grade4-7.js"></script>
+<script src="../../../site/app17/data/grade4-8.js"></script>
+<script src="../../../site/app17/data/kvg-grade5.js"></script>
+<script src="../../../site/app17/data/grade5-1.js"></script>
+<script src="../../../site/app17/data/grade5-2.js"></script>
+<script src="../../../site/app17/data/grade5-3.js"></script>
+<script src="../../../site/app17/data/grade5-4.js"></script>
+<script src="../../../site/app17/data/grade5-5.js"></script>
+<script src="../../../site/app17/data/grade5-6.js"></script>
+<script src="../../../site/app17/data/grade5-7.js"></script>
+<script src="../../../site/app17/data/grade5-8.js"></script>
+<script src="../../../site/app17/data/kvg-grade6.js"></script>
+<script src="../../../site/app17/data/grade6-1.js"></script>
+<script src="../../../site/app17/data/grade6-2.js"></script>
+<script src="../../../site/app17/data/grade6-3.js"></script>
+<script src="../../../site/app17/data/grade6-4.js"></script>
+<script src="../../../site/app17/data/grade6-5.js"></script>
+<script src="../../../site/app17/data/grade6-6.js"></script>
+<script src="../../../site/app17/data/grade6-7.js"></script>
+<script src="../../../site/app17/data/grade6-8.js"></script>
+<script src="../../../site/app17/kanji-data.js"></script>
+<script src="../../../site/app17/morph.js"></script>
+
+<!-- 2. app17 v2 古文字・部品・形声赤青分割データ -->
+<script src="../../../site/app17/v2/radicals.js"></script>
+<script src="../../../site/app17/v2/radicals-extra.js"></script>
+<script src="../../../site/app17/v2/ancient-glyphs.js"></script>
+<script src="../../../site/app17/v2/ancient-glyphs-g1.js"></script>
+<script src="../../../site/app17/v2/ancient-glyphs-g2.js"></script>
+<script src="../../../site/app17/v2/pictograph.js"></script>
+<script src="../../../site/app17/v2/ideograph.js"></script>
+<script src="../../../site/app17/v2/phono.js"></script>
+<script src="../../../site/app17/v2/grade2-motion.js"></script>
+<script src="../../../site/app17/v2/grade2-state.js"></script>
+<script src="../../../site/app17/v2/phono-splits.js"></script>
+<script src="../../../site/app17/v2/history-jumps.js"></script>
+
+<!-- 3. 全8画風エンジン ＆ プロシージャル基盤 -->
+<script src="../../../site/app17/procedural/styles/watercolor-engine.js"></script>
+<script src="../../../site/app17/procedural/styles/styles-sumie-woodblock.js"></script>
+<script src="../../../site/app17/procedural/styles/styles-pencil-botanical.js"></script>
+<script src="../../../site/app17/procedural/styles/styles-chigirie-mural.js"></script>
+<script src="../../../site/app17/procedural/styles/clay-webgl-engine.js"></script>
+<script src="../../../site/app17/procedural/rig-core.js"></script>
+<script src="../../../site/app17/procedural/g2-radicals.js"></script>
+
+<!-- 4. registerChar フック開始：旧版（DeepSeek退避）を独立辞書へ収集 -->
+<script>
+(function () {
+  'use strict';
+  var P = window.App17Procedural;
+  if (!P || typeof P.registerChar !== 'function') return;
+  var origRegisterChar = P.registerChar;
+  var store = {
+    mode: 'old',
+    origRegisterChar: origRegisterChar,
+    old: Object.create(null),
+    current: Object.create(null)
+  };
+  window.__COMPARE52_STORE__ = store;
+  P.registerChar = function (ch, spec) {
+    if (typeof ch !== 'string' || !ch) return;
+    if (store.mode === 'old') {
+      store.old[ch] = spec;
+    } else if (store.mode === 'current') {
+      store.current[ch] = spec;
+    } else {
+      origRegisterChar.call(P, ch, spec);
+    }
+  };
+})();
+</script>
+
+<!-- 4a. 旧版（DeepSeek 退避版・無改変） -->
+<script src="./g2-motion.deepseek.js"></script>
+<script src="./g2-state.deepseek.js"></script>
+
+<!-- 4b. フックを本番（新版 AGY）収集モードへ切替 -->
+<script>
+(function () {
+  'use strict';
+  if (window.__COMPARE52_STORE__) {
+    window.__COMPARE52_STORE__.mode = 'current';
+  }
+})();
+</script>
+
+<!-- 4c. 新版（本番 site/app17/procedural/g2-*.js） -->
+<script src="../../../site/app17/procedural/g2-motion.js"></script>
+<script src="../../../site/app17/procedural/g2-state.js"></script>
+
+<!-- 4d. フック解除・通常の registerChar へ復元 -->
+<script>
+(function () {
+  'use strict';
+  var P = window.App17Procedural;
+  var store = window.__COMPARE52_STORE__;
+  if (P && store && typeof store.origRegisterChar === 'function') {
+    store.mode = 'direct';
+    P.registerChar = store.origRegisterChar;
+  }
+})();
+</script>
+
+<!-- 5. v2 エンジン（Stage 1 古文字・形声赤青実描画用）＆ 比較ビューア制御 -->
+<script src="../../../site/app17/v2/engine.js"></script>
+<script src="./compare.js"></script>
+</body>
+</html>
