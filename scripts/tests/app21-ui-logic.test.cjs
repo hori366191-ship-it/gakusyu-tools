@@ -1106,3 +1106,223 @@ test('formatWorldRegionBadge が南アメリカ州・オセアニア州の重複
   assert.equal(pure.formatWorldRegionBadge('アジア州', '南アジア'), 'アジア州 · 南アジア');
   assert.equal(pure.formatWorldRegionBadge('北アメリカ州', ''), '北アメリカ州');
 });
+
+test('全画面ボタン契約: 2種SVGアイコン・全画面解除ラベル・モバイル短縮表示・ネイティブ全画面時の強制表示ガード', () => {
+  // HTML: #btn-fs に拡大/縮小 2 種 SVG と PC/モバイル向けラベルが存在すること
+  const btnFsMatch = /<button\s+id="btn-fs"[\s\S]*?<\/button>/.exec(templateHtml);
+  assert.ok(btnFsMatch, '#btn-fs ボタンが存在すること');
+  const btnFsHtml = btnFsMatch[0];
+  assert.match(btnFsHtml, /class="icon-btn is-compact"/);
+  assert.match(btnFsHtml, /aria-pressed="false"/);
+  assert.match(btnFsHtml, /aria-label="全画面表示"/);
+  assert.match(btnFsHtml, /title="全画面表示"/);
+  assert.match(btnFsHtml, /id="icon-fs-enter"\s+class="ico-fs-enter"/);
+  assert.match(btnFsHtml, /id="icon-fs-exit"\s+class="ico-fs-exit"[^>]*style="display:none"/);
+  assert.match(btnFsHtml, /class="btn-fs-lbl btn-fs-lbl-full"[^>]*>全画面解除<\/span>/);
+  assert.match(btnFsHtml, /class="btn-fs-lbl btn-fs-lbl-short"[^>]*>解除<\/span>/);
+
+  // CSS: PC 幅で「全画面解除」、<= 640px モバイル幅で「解除」短縮表示に切り替わること
+  assert.match(templateHtml, /#btn-fs\.is-fs-active\s+\.btn-fs-lbl-full\s*\{[^}]*display:\s*inline;/);
+  const mobileMediaMatch = /@media\s*\(max-width:\s*640px\)\s*\{([\s\S]*?)\n  \}/.exec(templateHtml);
+  assert.ok(mobileMediaMatch, '@media (max-width: 640px) ルールが存在すること');
+  assert.match(mobileMediaMatch[1], /#btn-fs\.is-fs-active\s+\.btn-fs-lbl-full\s*\{[^}]*display:\s*none;/);
+  assert.match(mobileMediaMatch[1], /#btn-fs\.is-fs-active\s+\.btn-fs-lbl-short\s*\{[^}]*display:\s*inline;/);
+
+  // メインスクリプト: shouldHideFullscreenButton() の先頭に isNativeFullscreen() 強制表示ガードがあること
+  assert.match(
+    templateHtml,
+    /function\s+shouldHideFullscreenButton\s*\(\)\s*\{\s*if\s*\(\s*isNativeFullscreen\(\)\s*\)\s*return\s+false;/
+  );
+
+  // 純粋ロジック検証: ネイティブ全画面中は (display-mode: fullscreen) 一致時でも hidden=false を維持
+  assert.equal(
+    pure.shouldHideFullscreenButton({
+      nativeFullscreen: true,
+      fullscreenDisplayMode: true,
+      appleStandaloneMode: false,
+      canNativeFullscreen: true,
+    }),
+    false,
+    'isNativeFullscreen && (display-mode: fullscreen) でもボタンを絶対に非表示にしないこと'
+  );
+  assert.equal(
+    pure.shouldHideFullscreenButton({
+      nativeFullscreen: false,
+      fullscreenDisplayMode: true,
+      appleStandaloneMode: false,
+      canNativeFullscreen: true,
+    }),
+    true,
+    '非ネイティブ全画面の display-mode: fullscreen（PWA 等）では非表示であること'
+  );
+  assert.equal(
+    pure.shouldHideFullscreenButton({
+      nativeFullscreen: false,
+      fullscreenDisplayMode: false,
+      appleStandaloneMode: true,
+      canNativeFullscreen: true,
+    }),
+    true,
+    'iOS standalone モードでは非表示であること'
+  );
+  assert.equal(
+    pure.shouldHideFullscreenButton({
+      nativeFullscreen: false,
+      fullscreenDisplayMode: false,
+      appleStandaloneMode: false,
+      canNativeFullscreen: false,
+    }),
+    true,
+    'Fullscreen API 非対応時は非表示であること'
+  );
+});
+
+test('全画面ボタン実コード回帰: display-mode: fullscreen 一致時も解除 UI へ切り替わりクリックで exitFullscreen が呼ばれる', async () => {
+  // template.html 本番スクリプトから全画面制御ブロックを抽出してモック DOM 環境で検証する
+  const fsBlockMatch = /(\/\/ ---- 全画面表示制御[\s\S]*?async function toggleFullscreen\(\)[\s\S]*?\n  \})/.exec(templateHtml);
+  assert.ok(fsBlockMatch, 'template.html に全画面表示制御ブロックが存在すること');
+
+  function makeClassList(initial) {
+    const set = new Set(initial);
+    return {
+      contains: (c) => set.has(c),
+      add: (c) => set.add(c),
+      remove: (c) => set.delete(c),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (set.has(c)) { set.delete(c); return false; }
+          set.add(c); return true;
+        }
+        if (force) set.add(c);
+        else set.delete(c);
+        return !!force;
+      },
+    };
+  }
+
+  function makeMockButton() {
+    const attrs = new Map([
+      ['aria-pressed', 'false'],
+      ['aria-label', '全画面表示'],
+      ['title', '全画面表示'],
+    ]);
+    return {
+      hidden: false,
+      classList: makeClassList(['icon-btn', 'is-compact']),
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+    };
+  }
+
+  const btnFs = makeMockButton();
+  const iconFsEnter = { style: { display: '' } };
+  const iconFsExit = { style: { display: 'none' } };
+
+  let displayModeFullscreen = false;
+  let requestCalls = 0;
+  let exitCalls = 0;
+  let wakeCalls = 0;
+
+  const mockDoc = {
+    fullscreenElement: null,
+    webkitFullscreenElement: null,
+    fullscreenEnabled: true,
+    webkitFullscreenEnabled: true,
+    documentElement: {
+      requestFullscreen(opts) {
+        requestCalls += 1;
+        assert.deepEqual(opts, { navigationUI: 'hide' });
+        mockDoc.fullscreenElement = mockDoc.documentElement;
+        // ブラウザ実挙動を再現: Fullscreen API 成功と同時に (display-mode: fullscreen) が true になる
+        displayModeFullscreen = true;
+        return Promise.resolve();
+      },
+    },
+    exitFullscreen() {
+      exitCalls += 1;
+      mockDoc.fullscreenElement = null;
+      displayModeFullscreen = false;
+      return Promise.resolve();
+    },
+  };
+
+  const mockWin = {
+    navigator: { standalone: false },
+    matchMedia(query) {
+      if (query === '(display-mode: fullscreen)') return { matches: displayModeFullscreen };
+      return { matches: false };
+    },
+  };
+
+  const factory = new Function(
+    'window', 'document', 'navigator', 'hostWebgl', 'pure',
+    'btnFs', 'iconFsEnter', 'iconFsExit', 'fsNotice', 'fsNoticeText', 'wakeLoop',
+    `let fsNoticeOpen = false;
+     let sizeDirty = false;
+     ${fsBlockMatch[1]}
+     return {
+       shouldHideFullscreenButton,
+       syncFullscreenUi,
+       toggleFullscreen,
+       isNativeFullscreen,
+       isFullscreenDisplayMode,
+     };`
+  );
+
+  const fsCtrl = factory(
+    mockWin,
+    mockDoc,
+    mockWin.navigator,
+    { isAppleTouchDevice: () => false },
+    pure,
+    btnFs,
+    iconFsEnter,
+    iconFsExit,
+    null,
+    null,
+    () => { wakeCalls += 1; }
+  );
+
+  // 1. 初期状態（非全画面）
+  fsCtrl.syncFullscreenUi();
+  assert.equal(btnFs.hidden, false);
+  assert.equal(btnFs.classList.contains('is-compact'), true);
+  assert.equal(btnFs.classList.contains('is-fs-active'), false);
+  assert.equal(btnFs.getAttribute('aria-pressed'), 'false');
+  assert.equal(btnFs.getAttribute('aria-label'), '全画面表示');
+  assert.equal(btnFs.getAttribute('title'), '全画面表示');
+  assert.equal(iconFsEnter.style.display, '');
+  assert.equal(iconFsExit.style.display, 'none');
+
+  // 2. ボタンクリックで全画面突入（(display-mode: fullscreen) === true も同時に発火）
+  await fsCtrl.toggleFullscreen();
+  assert.equal(requestCalls, 1);
+  assert.equal(fsCtrl.isNativeFullscreen(), true);
+  assert.equal(fsCtrl.isFullscreenDisplayMode(), true);
+  assert.equal(fsCtrl.shouldHideFullscreenButton(), false, '全画面突入後に shouldHideFullscreenButton() が false を返すこと');
+
+  // fullscreenchange 相当の再同期でもボタンが消えないこと
+  fsCtrl.syncFullscreenUi();
+  assert.equal(btnFs.hidden, false, '全画面突入後も #btn-fs が表示され続けること');
+  assert.equal(btnFs.classList.contains('is-compact'), false, '全画面中は .is-compact が外れてラベル表示枠になること');
+  assert.equal(btnFs.classList.contains('is-fs-active'), true, '全画面中は .is-fs-active が付与されること');
+  assert.equal(btnFs.getAttribute('aria-pressed'), 'true');
+  assert.equal(btnFs.getAttribute('aria-label'), '全画面を解除');
+  assert.equal(btnFs.getAttribute('title'), '全画面を解除');
+  assert.equal(iconFsEnter.style.display, 'none', '全画面中は拡大アイコンが非表示であること');
+  assert.equal(iconFsExit.style.display, '', '全画面中は内向き縮小アイコンが表示されること');
+
+  // 3. 再度クリックで exitFullscreen が呼ばれ、非全画面 UI へ戻ること
+  await fsCtrl.toggleFullscreen();
+  assert.equal(exitCalls, 1, '全画面中のクリックで document.exitFullscreen が呼ばれること');
+  assert.equal(fsCtrl.isNativeFullscreen(), false);
+  assert.equal(btnFs.hidden, false);
+  assert.equal(btnFs.classList.contains('is-compact'), true);
+  assert.equal(btnFs.classList.contains('is-fs-active'), false);
+  assert.equal(btnFs.getAttribute('aria-pressed'), 'false');
+  assert.equal(btnFs.getAttribute('aria-label'), '全画面表示');
+  assert.equal(btnFs.getAttribute('title'), '全画面表示');
+  assert.equal(iconFsEnter.style.display, '');
+  assert.equal(iconFsExit.style.display, 'none');
+  assert.ok(wakeCalls >= 2);
+});

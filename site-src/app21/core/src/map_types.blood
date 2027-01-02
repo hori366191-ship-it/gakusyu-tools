@@ -65,6 +65,7 @@ pub struct BoardMeta {
     pub num_pieces: u32
     pub num_subcourses: u32
     pub has_heightmap: bool
+    pub heightmap_size: u32
     pub board_min_x: f32
     pub board_min_z: f32
     pub board_max_x: f32
@@ -115,6 +116,7 @@ pub fn japan_board_meta() -> BoardMeta {
         num_pieces: NUM_PREFS,
         num_subcourses: 6,
         has_heightmap: false,
+        heightmap_size: 0,
         board_min_x: app21.map_data.BOARD_MIN_X,
         board_min_z: app21.map_data.BOARD_MIN_Z,
         board_max_x: app21.map_data.BOARD_MAX_X,

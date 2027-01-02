@@ -208,11 +208,15 @@ test('1. world_boards_b64.json の構造・6 州完備・サイズ予算チェ�
     EXPECTED_BOARDS.map((b) => b.boardId),
   );
   const stat = fs.statSync(BOARDS_B64_PATH);
-  assert.ok(stat.size >= 150 * 1024 && stat.size <= 500 * 1024, `サイズ範囲外: ${stat.size} bytes`);
+  assert.ok(
+    stat.size >= 800 * 1024 && stat.size <= 1700 * 1024,
+    `Phase 6 高精細バンドルサイズ範囲外: ${stat.size} bytes`,
+  );
 });
 
-test('2. 全 6 州 WBD1 バイナリのヘッダ Magic・バイト長・合計 197 カ国整合', () => {
+test('2. 全 6 州 WBD1 バイナリのヘッダ Magic・バイト長・512×512 標高・高精細頂点下限・合計 197 カ国整合', () => {
   let totalPieces = 0;
+  let totalVerts = 0;
   for (const exp of EXPECTED_BOARDS) {
     const { raw, parsed } = decodedBoards[exp.boardId];
     const h = parsed.header;
@@ -222,15 +226,15 @@ test('2. 全 6 州 WBD1 バイナリのヘッダ Magic・バイト長・合計 1
     assert.ok(h.numPieces >= 1 && h.numPieces <= 64, `${exp.boardId}: num_pieces 上限超過`);
     assert.equal(h.numSubcourses, exp.numSubcourses, `${exp.boardId}: num_subcourses 不一致`);
     assert.equal(h.numInsets, exp.insets, `${exp.boardId}: num_insets 不一致`);
-    assert.equal(h.heightmapSize, 256, `${exp.boardId}: heightmap_size は 256 必須`);
+    assert.equal(h.heightmapSize, 512, `${exp.boardId}: heightmap_size は 512 必須`);
     assert.equal(h.numTriIndices % 3, 0, `${exp.boardId}: num_tri_indices は 3 の倍数`);
     assert.equal(h.numBgTriIndices % 3, 0, `${exp.boardId}: num_bg_tri_indices は 3 の倍数`);
-    assert.ok(h.numVerts <= 16384, `${exp.boardId}: num_verts 上限超過: ${h.numVerts}`);
-    assert.ok(h.numTriIndices <= 65536, `${exp.boardId}: num_tri_indices 上限超過`);
-    assert.ok(h.numRings <= 1024, `${exp.boardId}: num_rings 上限超過`);
-    assert.ok(h.numRingVerts <= 24576, `${exp.boardId}: num_ring_verts 上限超過`);
+    assert.ok(h.numVerts <= 65536, `${exp.boardId}: num_verts 上限超過: ${h.numVerts}`);
+    assert.ok(h.numTriIndices <= 262144, `${exp.boardId}: num_tri_indices 上限超過: ${h.numTriIndices}`);
+    assert.ok(h.numRings <= 4096, `${exp.boardId}: num_rings 上限超過: ${h.numRings}`);
+    assert.ok(h.numRingVerts <= 98304, `${exp.boardId}: num_ring_verts 上限超過: ${h.numRingVerts}`);
     assert.equal(parsed.parsedBytes, raw.length, `${exp.boardId}: WBD1 バイト長が 1 バイトもズレてはならない`);
-    assert.ok(raw.length < 1048576, `${exp.boardId}: WASM 1MB バッファ超過: ${raw.length}`);
+    assert.ok(raw.length < 4194304, `${exp.boardId}: WASM 4MiB バッファ超過: ${raw.length}`);
 
     // 座標・ハイトマップ検証
     for (const v of [
@@ -241,7 +245,7 @@ test('2. 全 6 州 WBD1 バイナリのヘッダ Magic・バイト長・合計 1
     }
     assert.ok(h.boardMaxX > h.boardMinX && h.boardMaxZ > h.boardMinZ);
     assert.ok(h.sdfSpan > 10.0);
-    assert.equal(parsed.heightmap.length, 65536);
+    assert.equal(parsed.heightmap.length, 262144, `${exp.boardId}: 512×512 ハイトマップ長不一致`);
     let hmMin = 255;
     let hmMax = 0;
     for (let i = 0; i < parsed.heightmap.length; i++) {
@@ -251,8 +255,10 @@ test('2. 全 6 州 WBD1 バイナリのヘッダ Magic・バイト長・合計 1
     }
     assert.ok(hmMax >= 200 && hmMax > hmMin, `${exp.boardId}: ハイトマップ起伏不足 (${hmMin}..${hmMax})`);
     totalPieces += h.numPieces;
+    totalVerts += h.numVerts;
   }
   assert.equal(totalPieces, 197, '6 州合計ピース数は厳密に 197 であること');
+  assert.ok(totalVerts >= 40000, `6 州合計頂点数が Phase 6 下限（40,000）未満: ${totalVerts}`);
 });
 
 test('3. 全 197 カ国の幾何不変条件（面積正・裏返り法線ゼロ・インデックス範囲・5樹種彩色・インセット非重複）', () => {
@@ -372,9 +378,16 @@ test('4. world_cards.json のコース編成・197 カ国網羅・WBD1 同期・
     assert.ok(byIso.has(mustHave), `必須国/地域が欠落: ${mustHave}`);
   }
   assert.equal(byIso.has('CYN'), false, '北キプロス(CYN)はキプロス(CYP)に統合すること');
+  assert.equal(byIso.has('CNM'), false, 'キプロス緩衝地帯(CNM)はキプロス(CYP)に統合すること');
+  assert.equal(byIso.has('ESB'), false, 'デケリア基地(ESB)はキプロス(CYP)に統合すること');
+  assert.equal(byIso.has('WSB'), false, 'アクロティリ基地(WSB)はキプロス(CYP)に統合すること');
+  assert.equal(byIso.has('KAB'), false, 'バイコヌール(KAB)はカザフスタン(KAZ)に統合すること');
   assert.equal(byIso.has('SOL'), false, 'ソマリランド(SOL)はソマリア(SOM)に統合すること');
   assert.equal(byIso.get('RUS').boardId, 'europe');
   assert.equal(byIso.get('CYP').boardId, 'europe');
+  // キプロス（CYP+CYN+CNM+ESB+WSB）が隙間なく 1 枚のピースへ融合されていること
+  const cypPiece = decodedBoards.europe.parsed.pieces[byIso.get('CYP').code - 1];
+  assert.equal(cypPiece.ringCount, 1, `キプロス島が単一リングへ融合されていません: ringCount=${cypPiece.ringCount}`);
   for (const cauc of ['GEO', 'ARM', 'AZE']) {
     assert.equal(byIso.get(cauc).boardId, 'asia');
   }

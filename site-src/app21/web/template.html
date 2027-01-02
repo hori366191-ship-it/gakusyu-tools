@@ -105,7 +105,7 @@
 
   .top-left {
     flex: 0 1 auto;
-    max-width: calc(100% - 140px);
+    min-width: 0;
   }
 
   .top-right {
@@ -277,6 +277,24 @@
   .icon-btn.is-compact {
     padding: 5px;
     width: 36px;
+  }
+
+  #btn-fs .btn-fs-lbl {
+    display: none;
+    line-height: 1;
+  }
+
+  #btn-fs.is-fs-active {
+    width: auto;
+    padding: 5px 10px;
+    gap: 5px;
+    color: #fff3cf;
+    border-color: var(--brass-bright);
+    box-shadow: 0 4px 16px rgba(7, 16, 25, 0.48), 0 0 0 1px rgba(230, 201, 137, 0.32);
+  }
+
+  #btn-fs.is-fs-active .btn-fs-lbl-full {
+    display: inline;
   }
 
   /* 音色試聴フローティングパレット（右上直下・説明文なし） */
@@ -1417,15 +1435,17 @@
     }
 
     .course-pill {
-      padding: 4px 8px;
-      gap: 5px;
+      padding: 4px 7px;
+      gap: 4px;
       min-height: 32px;
+      min-width: 0;
       max-width: 100%;
+      overflow: hidden;
       font-size: 11px;
     }
 
     .course-pill-name {
-      min-width: 2.5em;
+      min-width: 0;
       max-width: 82px;
     }
 
@@ -1448,6 +1468,20 @@
 
     .icon-btn .btn-lbl {
       display: none;
+    }
+
+    #btn-fs.is-fs-active {
+      width: auto;
+      padding: 4px 7px;
+      gap: 3px;
+    }
+
+    #btn-fs.is-fs-active .btn-fs-lbl-full {
+      display: none;
+    }
+
+    #btn-fs.is-fs-active .btn-fs-lbl-short {
+      display: inline;
     }
 
     .board-pref-label {
@@ -1722,8 +1756,11 @@
       <svg id="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9.5 9.5 0 0 1 0 14"/></svg>
       <svg id="icon-sound-off" viewBox="0 0 24 24" aria-hidden="true" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
     </button>
-    <button id="btn-fs" class="icon-btn is-compact" type="button" aria-pressed="false" aria-label="全画面切替" title="全画面切替">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+    <button id="btn-fs" class="icon-btn is-compact" type="button" aria-pressed="false" aria-label="全画面表示" title="全画面表示">
+      <svg id="icon-fs-enter" class="ico-fs-enter" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      <svg id="icon-fs-exit" class="ico-fs-exit" viewBox="0 0 24 24" aria-hidden="true" style="display:none"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      <span class="btn-fs-lbl btn-fs-lbl-full" aria-hidden="true">全画面解除</span>
+      <span class="btn-fs-lbl btn-fs-lbl-short" aria-hidden="true">解除</span>
     </button>
     <button id="btn-diag" class="icon-btn is-compact" type="button" aria-pressed="false" aria-label="診断HUD" title="診断HUD">
       <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
@@ -3236,6 +3273,56 @@
     };
   }
 
+  // ---- 全画面ボタン表示・UI 状態解決（純粋ロジック） ----
+  function shouldHideFullscreenButton(env) {
+    const e = env || {};
+    // ネイティブ全画面中は (display-mode: fullscreen) が true になるため、解除手段を絶対に隠さない
+    if (e.nativeFullscreen) return false;
+    return !!(e.fullscreenDisplayMode || e.appleStandaloneMode || !e.canNativeFullscreen);
+  }
+
+  function resolveFullscreenButtonState(env) {
+    const e = env || {};
+    const active = !!e.nativeFullscreen;
+    const hidden = shouldHideFullscreenButton(e);
+    return {
+      hidden,
+      active,
+      compact: !active,
+      ariaPressed: active ? 'true' : 'false',
+      ariaLabel: active ? '全画面を解除' : '全画面表示',
+      title: active ? '全画面を解除' : '全画面表示',
+      labelFull: active ? '全画面解除' : '',
+      labelShort: active ? '解除' : '',
+      showEnterIcon: !active,
+      showExitIcon: active,
+    };
+  }
+
+  function applyFullscreenButtonUi(elements, state) {
+    const els = elements || {};
+    const st = state || resolveFullscreenButtonState({});
+    if (els.btn) {
+      els.btn.hidden = !!st.hidden;
+      if (els.btn.classList && typeof els.btn.classList.toggle === 'function') {
+        els.btn.classList.toggle('is-compact', !!st.compact);
+        els.btn.classList.toggle('is-fs-active', !!st.active);
+      }
+      if (typeof els.btn.setAttribute === 'function') {
+        els.btn.setAttribute('aria-pressed', st.ariaPressed);
+        els.btn.setAttribute('aria-label', st.ariaLabel);
+        els.btn.setAttribute('title', st.title);
+      }
+    }
+    if (els.iconEnter && els.iconEnter.style) {
+      els.iconEnter.style.display = st.showEnterIcon ? '' : 'none';
+    }
+    if (els.iconExit && els.iconExit.style) {
+      els.iconExit.style.display = st.showExitIcon ? '' : 'none';
+    }
+    return st;
+  }
+
   const api = {
     NUM_PREFS,
     MAX_PIECES,
@@ -3299,6 +3386,9 @@
     parsePrefAnchors,
     parseTrayAnchors,
     shouldHideBoardLabels,
+    shouldHideFullscreenButton,
+    resolveFullscreenButtonState,
+    applyFullscreenButtonUi,
     resolveInitialBootAction,
     resolveBoardLabelPositions,
     createEmptyHintStat,
@@ -3397,6 +3487,8 @@
   const iconSoundOn = document.getElementById('icon-sound-on');
   const iconSoundOff = document.getElementById('icon-sound-off');
   const btnFs = document.getElementById('btn-fs');
+  const iconFsEnter = document.getElementById('icon-fs-enter');
+  const iconFsExit = document.getElementById('icon-fs-exit');
   const btnDiag = document.getElementById('btn-diag');
 
   const trayLabelsEl = document.getElementById('tray-labels');
@@ -5329,15 +5421,27 @@
   }
 
   function shouldHideFullscreenButton() {
-    return isFullscreenDisplayMode() || isAppleStandaloneMode() || !canNativeFullscreen();
+    if (isNativeFullscreen()) return false;
+    return pure.shouldHideFullscreenButton({
+      nativeFullscreen: false,
+      fullscreenDisplayMode: isFullscreenDisplayMode(),
+      appleStandaloneMode: isAppleStandaloneMode(),
+      canNativeFullscreen: canNativeFullscreen(),
+    });
   }
 
   function syncFullscreenUi() {
     if (!btnFs) return;
-    btnFs.hidden = shouldHideFullscreenButton();
-    const active = isNativeFullscreen();
-    btnFs.setAttribute('aria-pressed', active ? 'true' : 'false');
-    btnFs.setAttribute('aria-label', active ? '全画面を解除' : '全画面表示');
+    const state = pure.resolveFullscreenButtonState({
+      nativeFullscreen: isNativeFullscreen(),
+      fullscreenDisplayMode: isFullscreenDisplayMode(),
+      appleStandaloneMode: isAppleStandaloneMode(),
+      canNativeFullscreen: canNativeFullscreen(),
+    });
+    pure.applyFullscreenButtonUi(
+      { btn: btnFs, iconEnter: iconFsEnter, iconExit: iconFsExit },
+      state
+    );
   }
 
   function showFsNotice(msg) {
@@ -6062,6 +6166,8 @@
           supported: canNativeFullscreen(),
           active: isNativeFullscreen(),
           buttonHidden: !!(btnFs && btnFs.hidden),
+          buttonLabel: btnFs ? (btnFs.getAttribute('aria-label') || '') : '',
+          buttonTitle: btnFs ? (btnFs.getAttribute('title') || '') : '',
           noticeOpen: fsNoticeOpen,
         };
       },

@@ -8,19 +8,20 @@ pub const WBD1_HEADER_BYTES: u64 = 96
 pub const WBD1_PIECE_WORDS: u32 = 18
 pub const WBD1_INSET_FLOATS: u32 = 6
 
-pub const MAX_UPLOAD_BYTES: u32 = 1048576
+pub const MAX_UPLOAD_BYTES: u32 = 4194304
 pub const MAX_BOARD_NUM: u32 = 6
 pub const MAX_SUBCOURSES: u32 = 6
-pub const MAX_VERTS: u32 = 32768
-pub const MAX_TRI_INDICES: u32 = 131072
-pub const MAX_RINGS: u32 = 2048
-pub const MAX_RING_VERTS: u32 = 49152
-pub const MAX_BG_VERTS: u32 = 16384
-pub const MAX_BG_TRI_INDICES: u32 = 65536
-pub const MAX_BG_RINGS: u32 = 1024
-pub const MAX_BG_RING_VERTS: u32 = 32768
+pub const MAX_VERTS: u32 = 65536
+pub const MAX_TRI_INDICES: u32 = 262144
+pub const MAX_RINGS: u32 = 4096
+pub const MAX_RING_VERTS: u32 = 98304
+pub const MAX_BG_VERTS: u32 = 32768
+pub const MAX_BG_TRI_INDICES: u32 = 131072
+pub const MAX_BG_RINGS: u32 = 2048
+pub const MAX_BG_RING_VERTS: u32 = 65536
 pub const MAX_INSETS: u32 = 16
 pub const HEIGHTMAP_RES: u32 = 256
+pub const HEIGHTMAP_RES_HD: u32 = 512
 
 // 真鍮拡大インセット枠（1 枠 = 6 floats）
 @derive(Copy)
@@ -165,7 +166,7 @@ pub fn parse_wbd1(bytes: [u8]) -> Option<DynamicBoard> {
     if num_insets > MAX_INSETS {
         return .None
     }
-    if heightmap_size != 0 && heightmap_size != HEIGHTMAP_RES {
+    if heightmap_size != 0 && heightmap_size != HEIGHTMAP_RES && heightmap_size != HEIGHTMAP_RES_HD {
         return .None
     }
 
@@ -416,11 +417,13 @@ pub fn parse_wbd1(bytes: [u8]) -> Option<DynamicBoard> {
 
     let focus_x = (board_min_x + board_max_x) * 0.5
     let focus_z = (board_min_z + board_max_z) * 0.5 + 0.35
+    let has_hm = heightmap_size == HEIGHTMAP_RES || heightmap_size == HEIGHTMAP_RES_HD
     let meta = app21.map_types.BoardMeta {
         board_num: board_num,
         num_pieces: num_pieces,
         num_subcourses: num_subcourses,
-        has_heightmap: heightmap_size == HEIGHTMAP_RES,
+        has_heightmap: has_hm,
+        heightmap_size: if has_hm { heightmap_size } else { 0 },
         board_min_x: board_min_x,
         board_min_z: board_min_z,
         board_max_x: board_max_x,
@@ -550,16 +553,17 @@ pub fn point_in_piece(board_box: u64, code: u32, px: f32, pz: f32) -> bool {
     }) ?? false
 }
 
-// 256x256 R8 ハイトマップを WebGL2 gl_image 用 RGBA8 バイト列へ展開する
+// 256x256 / 512x512 R8 ハイトマップを WebGL2 gl_image 用 RGBA8 バイト列へ展開する
 pub fn build_heightmap_rgba(board_box: u64) -> Vec<u8> {
     if board_box == 0 {
         return Vec.new<u8>()
     }
     std.hot.try_with_box<DynamicBoard, Vec<u8>>(board_box, |b: DynamicBoard| -> Vec<u8> {
-        if b.heightmap_size != HEIGHTMAP_RES {
+        let sz = b.heightmap_size
+        if sz != HEIGHTMAP_RES && sz != HEIGHTMAP_RES_HD {
             return Vec.new<u8>()
         }
-        let n = (HEIGHTMAP_RES * HEIGHTMAP_RES).to_u64()
+        let n = sz.to_u64() * sz.to_u64()
         if b.heightmap_r8.len() < n {
             return Vec.new<u8>()
         }

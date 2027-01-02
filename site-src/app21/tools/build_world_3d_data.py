@@ -8,8 +8,7 @@ Natural Earth（Public Domain）から世界 6 州・全 197 カ国・地域の
 および日本語図鑑カルテ JSON をオフライン・決定論的・冪等に生成するスクリプト。
 
 入力（OS 一時領域キャッシュへ自動取得）:
-  - ne_50m_admin_0_countries.geojson
-  - ne_10m_admin_0_countries.geojson（極小国インセット用）
+  - ne_10m_admin_0_countries.geojson（全 6 州・全 197 カ国・外周ガイド大陸・リーフ・インセット全面統一）
 
 出力:
   - site-src/app21/data/world_boards_b64.json
@@ -54,7 +53,7 @@ NE_URLS = {
 }
 
 WBD1_MAGIC = 0x31444257  # ASCII "WBD1" リトルエンディアン
-HEIGHTMAP_SIZE = 256
+HEIGHTMAP_SIZE = 512
 
 Point = Tuple[float, float]
 
@@ -162,12 +161,50 @@ def signed_dist_to_ring(px: float, py: float, ring: Sequence[Point]) -> float:
     return min_d if point_in_ring(px, py, ring) else -min_d
 
 
+def _precompute_ring_np(ring: Sequence[Point]) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """リング辺を NumPy 配列へ事前変換する（pole_of_inaccessibility 高速化用）"""
+    arr = np.asarray(ring, dtype=np.float64)
+    ax = arr[:, 0]
+    ay = arr[:, 1]
+    bx = np.roll(ax, -1)
+    by = np.roll(ay, -1)
+    dx = bx - ax
+    dy = by - ay
+    l2 = dx * dx + dy * dy
+    l2_safe = np.where(l2 > 1e-18, l2, 1.0)
+    return ax, ay, bx, by, dx, dy, l2_safe
+
+
+def _signed_dist_np(
+    px: float,
+    py: float,
+    precomp: Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+) -> float:
+    """事前計算済み NumPy 辺配列に対する符号付き最短距離（内部 > 0、外部 < 0）"""
+    ax, ay, bx, by, dx, dy, l2_safe = precomp
+    t = np.clip(((px - ax) * dx + (py - ay) * dy) / l2_safe, 0.0, 1.0)
+    hx = ax + t * dx
+    hy = ay + t * dy
+    min_d = float(np.sqrt(np.min((px - hx) ** 2 + (py - hy) ** 2)))
+    cond = (ay > py) != (by > py)
+    if np.any(cond):
+        cy_a = ay[cond]
+        cy_b = by[cond]
+        cx_a = ax[cond]
+        cx_b = bx[cond]
+        x_int = (cx_b - cx_a) * (py - cy_a) / (cy_b - cy_a) + cx_a
+        inside = bool(int(np.count_nonzero(px < x_int)) & 1)
+    else:
+        inside = False
+    return min_d if inside else -min_d
+
+
 def pole_of_inaccessibility(
     ring: Sequence[Point],
     holes: Sequence[Sequence[Point]] = (),
     precision: float = 2e-3,
 ) -> Tuple[float, float, float]:
-    """Polylabel 方式による内接最大円中心（視覚中心）を決定論的に算出（穴考慮対応）"""
+    """Polylabel 方式による内接最大円中心（視覚中心）を決定論的に算出（穴考慮・NumPy 高速化）"""
     xs = [p[0] for p in ring]
     ys = [p[1] for p in ring]
     min_x, max_x = min(xs), max(xs)
@@ -178,11 +215,14 @@ def pole_of_inaccessibility(
     if cell_size <= 1e-9:
         return (min_x + max_x) * 0.5, (min_y + max_y) * 0.5, 0.0
 
+    outer_pre = _precompute_ring_np(ring)
+    holes_pre = [_precompute_ring_np(h) for h in holes]
+
     def eval_dist(px: float, py: float) -> float:
-        d = signed_dist_to_ring(px, py, ring)
-        if d > 0.0 and holes:
-            for h in holes:
-                dh = signed_dist_to_ring(px, py, h)
+        d = _signed_dist_np(px, py, outer_pre)
+        if d > 0.0 and holes_pre:
+            for hp in holes_pre:
+                dh = _signed_dist_np(px, py, hp)
                 # 穴の内部なら負、外部なら穴境界までの距離でクランプ
                 d = min(d, -dh)
         return d
@@ -310,11 +350,12 @@ def segs_strictly_intersect(a: Point, b: Point, c: Point, d: Point, eps: float =
     return False
 
 
-def ring_has_self_intersection(ring: Sequence[Point]) -> bool:
-    """閉リングに非隣接辺の自己交差があるか判定（大規模リングは空間グリッドで高速化）"""
+def _find_self_intersection_pairs(ring: Sequence[Point], limit: int = 8) -> List[Tuple[int, int]]:
+    """閉リング内の非隣接辺自己交差ペア (i, j) (i < j) を空間グリッドで高速検出する"""
     n = len(ring)
     if n < 4:
-        return False
+        return []
+    found: List[Tuple[int, int]] = []
     if n <= 48:
         for i in range(n):
             a = ring[i]
@@ -322,17 +363,17 @@ def ring_has_self_intersection(ring: Sequence[Point]) -> bool:
             for j in range(i + 2, n):
                 if i == 0 and j == n - 1:
                     continue
-                c = ring[j]
-                d = ring[(j + 1) % n]
-                if segs_strictly_intersect(a, b, c, d):
-                    return True
-        return False
+                if segs_strictly_intersect(a, b, ring[j], ring[(j + 1) % n]):
+                    found.append((i, j))
+                    if len(found) >= limit:
+                        return found
+        return found
 
-    # 空間ハッシュによる O(N) 近傍辺交差判定
     xs = [p[0] for p in ring]
     ys = [p[1] for p in ring]
     span = max(max(xs) - min(xs), max(ys) - min(ys), 1e-4)
     cell = max(span / max(8.0, math.sqrt(n)), 1e-4)
+    inv_cell = 1.0 / cell
     grid: Dict[Tuple[int, int], List[int]] = defaultdict(list)
     bboxes: List[Tuple[float, float, float, float]] = []
     for i in range(n):
@@ -341,17 +382,20 @@ def ring_has_self_intersection(ring: Sequence[Point]) -> bool:
         mnx, mxx = (a[0], b[0]) if a[0] <= b[0] else (b[0], a[0])
         mny, mxy = (a[1], b[1]) if a[1] <= b[1] else (b[1], a[1])
         bboxes.append((mnx, mny, mxx, mxy))
-        gx0 = int(math.floor(mnx / cell))
-        gx1 = int(math.floor(mxx / cell))
-        gy0 = int(math.floor(mny / cell))
-        gy1 = int(math.floor(mxy / cell))
-        # 極長辺が多数セルを跨ぐ場合のメモリ保護
+        gx0 = int(math.floor(mnx * inv_cell))
+        gx1 = int(math.floor(mxx * inv_cell))
+        gy0 = int(math.floor(mny * inv_cell))
+        gy1 = int(math.floor(mxy * inv_cell))
         if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) > 64:
             for j in range(n):
                 if j == i or j == (i + 1) % n or i == (j + 1) % n:
                     continue
                 if segs_strictly_intersect(a, b, ring[j], ring[(j + 1) % n]):
-                    return True
+                    pair = (i, j) if i < j else (j, i)
+                    if pair not in found:
+                        found.append(pair)
+                        if len(found) >= limit:
+                            return found
             continue
         for gx in range(gx0, gx1 + 1):
             for gy in range(gy0, gy1 + 1):
@@ -379,8 +423,87 @@ def ring_has_self_intersection(ring: Sequence[Point]) -> bool:
                 if mxx1 < mnx2 - 1e-9 or mxx2 < mnx1 - 1e-9 or mxy1 < mny2 - 1e-9 or mxy2 < mny1 - 1e-9:
                     continue
                 if segs_strictly_intersect(a, b, ring[j], ring[(j + 1) % n]):
-                    return True
-    return False
+                    found.append(pair)
+                    if len(found) >= limit:
+                        return found
+    return found
+
+
+def _find_self_intersection_pair(ring: Sequence[Point]) -> Optional[Tuple[int, int]]:
+    """閉リング内の最初の非隣接辺自己交差ペア (i, j) (i < j) を空間グリッドで高速検出する"""
+    pairs = _find_self_intersection_pairs(ring, limit=1)
+    return pairs[0] if pairs else None
+
+
+def ring_has_self_intersection(ring: Sequence[Point]) -> bool:
+    """閉リングに非隣接辺の自己交差があるか判定（大規模リングは空間グリッドで高速化）"""
+    return _find_self_intersection_pair(ring) is not None
+
+
+def _seg_intersection_point(a: Point, b: Point, c: Point, d: Point) -> Point:
+    """交差する線分 ab と cd の交点座標を返す（共線時は中点）"""
+    ax, ay = a
+    bx, by = b
+    cx, cy = c
+    dx, dy = d
+    r_x, r_y = bx - ax, by - ay
+    s_x, s_y = dx - cx, dy - cy
+    denom = r_x * s_y - r_y * s_x
+    if abs(denom) > 1e-14:
+        t = ((cx - ax) * s_y - (cy - ay) * s_x) / denom
+        t = max(0.0, min(1.0, t))
+        return quantize_pt((ax + t * r_x, ay + t * r_y), 4)
+    return quantize_pt(((bx + cx) * 0.5, (by + cy) * 0.5), 4)
+
+
+def repair_ring_self_intersections(ring: Sequence[Point], max_iters: int = 32) -> List[Point]:
+    """
+    ne_10m 細密海岸線や丸め処理で生じる微小ピンチ・折り返し自己交差を、
+    交点分割＋主ループ採用により安全かつ決定論的に単純閉リングへ修復する。
+    """
+    pts = clean_ring(ring, eps=1e-4)
+    if len(pts) < 4:
+        return pts
+
+    # まず重複頂点（8 の字接触）があれば最大面積ループへ分離
+    if len(pts) != len(set(pts)):
+        loops = split_self_touching_ring(pts)
+        if loops:
+            pts = max(loops, key=lambda r: abs(ring_signed_area(r)))
+
+    for _ in range(max_iters):
+        pair = _find_self_intersection_pair(pts)
+        if pair is None:
+            break
+        i, j = pair
+        n = len(pts)
+        a, b = pts[i], pts[(i + 1) % n]
+        c, d = pts[j], pts[(j + 1) % n]
+        ip = _seg_intersection_point(a, b, c, d)
+
+        # 交点分割による 2 ループ（ショートカット版も候補に含め、ピンチループを確実に切除）
+        cand_a = clean_ring([ip] + pts[i + 1 : j + 1], eps=1e-4)
+        cand_b = clean_ring([ip] + pts[j + 1 :] + pts[: i + 1], eps=1e-4)
+        # 面積の大きい主ループを選ぶ（微小ピンチ側を捨てる）
+        area_a = abs(ring_signed_area(cand_a)) if len(cand_a) >= 3 else 0.0
+        area_b = abs(ring_signed_area(cand_b)) if len(cand_b) >= 3 else 0.0
+        nxt = cand_a if area_a >= area_b else cand_b
+        if len(nxt) < 3 or nxt == pts:
+            # 交点を含めると同一点に縮退する共線重複時はショートカット切除
+            sc_a = clean_ring(pts[i + 1 : j + 1], eps=1e-4)
+            sc_b = clean_ring(pts[j + 1 :] + pts[: i + 1], eps=1e-4)
+            nxt = sc_a if abs(ring_signed_area(sc_a)) >= abs(ring_signed_area(sc_b)) else sc_b
+            if len(nxt) < 3 or nxt == pts:
+                break
+        pts = nxt
+        if len(pts) != len(set(pts)):
+            loops = split_self_touching_ring(pts)
+            if loops:
+                pts = max(loops, key=lambda r: abs(ring_signed_area(r)))
+
+    if len(pts) >= 3 and ring_signed_area(pts) > 0.0:
+        pts.reverse()
+    return pts
 
 
 def dp_simplify_open(pts: Sequence[Point], eps: float) -> List[Point]:
@@ -558,15 +681,41 @@ def split_self_touching_ring(ring: Sequence[Point]) -> List[List[Point]]:
     return loops
 
 
-def dissolve_adjacent_rings(rings: List[List[Point]], snap_eps: float = 0.008) -> List[List[Point]]:
+def remove_contained_rings(rings: List[List[Point]]) -> List[List[Point]]:
     """
-    北キプロス＋キプロスやソマリランド＋ソマリアのように共有国境で接する複数ポリゴンを
-    有向辺の相殺により単一外周リングへ統合する。
+    同国内の複数リングのうち、より面積の大きいリング内部に完全に包含される
+    小リング（例: KAZ 内の KAB 穴飛び地、ESB 内の CYP 飛び地）を除去する。
     """
     if len(rings) <= 1:
         return rings
+    ordered = sorted(rings, key=lambda r: abs(ring_signed_area(r)), reverse=True)
+    kept: List[List[Point]] = []
+    kept_bboxes: List[Tuple[float, float, float, float]] = []
+    for r in ordered:
+        rb = ring_bbox(r)
+        is_inside = False
+        # 代表サンプル点（最大 8 点）が既存大リング内に完全に含まれるか判定
+        step = max(1, len(r) // 8)
+        samples = r[::step]
+        for kr, kb in zip(kept, kept_bboxes):
+            if rb[0] < kb[0] - 1e-6 or rb[2] > kb[2] + 1e-6 or rb[1] < kb[1] - 1e-6 or rb[3] > kb[3] + 1e-6:
+                continue
+            in_cnt = sum(1 for pt in samples if point_in_ring(pt[0], pt[1], kr))
+            if in_cnt * 2 > len(samples):
+                is_inside = True
+                break
+        if not is_inside:
+            kept.append(r)
+            kept_bboxes.append(rb)
+    return kept
 
-    # 1. 近接頂点スナップ
+
+def _dissolve_component(rings: List[List[Point]], snap_eps: float) -> List[List[Point]]:
+    """近接連結成分内の複数リングを空間グリッド高速化付き有向辺相殺で単一外周へ融合する"""
+    if len(rings) <= 1:
+        return rings
+
+    # 1. 空間グリッドによる高速近接頂点スナップ
     entries: List[Tuple[int, int, float, float]] = []
     for ri, r in enumerate(rings):
         for vi, (x, y) in enumerate(r):
@@ -580,37 +729,61 @@ def dissolve_adjacent_rings(rings: List[List[Point]], snap_eps: float = 0.008) -
             i = parent[i]
         return i
 
+    cell = max(snap_eps * 2.0, 1e-3)
+    inv_cell = 1.0 / cell
+    grid: Dict[Tuple[int, int], List[int]] = defaultdict(list)
+    for idx, (_, _, xi, yi) in enumerate(entries):
+        grid[(int(math.floor(xi * inv_cell)), int(math.floor(yi * inv_cell)))].append(idx)
+
     eps2 = snap_eps * snap_eps
-    for i in range(n_ent):
-        ri, _, xi, yi = entries[i]
-        for j in range(i + 1, n_ent):
-            rj, _, xj, yj = entries[j]
-            if ri == rj:
-                continue
-            if (xi - xj) ** 2 + (yi - yj) ** 2 <= eps2:
-                a, b = find(i), find(j)
-                if a != b:
-                    parent[max(a, b)] = min(a, b)
+    for (gx, gy), idxs in sorted(grid.items()):
+        cand: List[int] = []
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                cand.extend(grid.get((gx + dx, gy + dy), ()))
+        for i in idxs:
+            ri, _, xi, yi = entries[i]
+            for j in cand:
+                if j <= i:
+                    continue
+                rj, _, xj, yj = entries[j]
+                if ri == rj:
+                    continue
+                if (xi - xj) ** 2 + (yi - yj) ** 2 <= eps2:
+                    a, b = find(i), find(j)
+                    if a != b:
+                        parent[max(a, b)] = min(a, b)
 
     clusters: Dict[int, List[int]] = defaultdict(list)
     for i in range(n_ent):
         clusters[find(i)].append(i)
     pos: Dict[int, Point] = {}
     for root, mems in clusters.items():
-        sx = sum(entries[m][2] for m in mems) / len(mems)
-        sy = sum(entries[m][3] for m in mems) / len(mems)
-        pos[root] = quantize_pt((sx, sy), 4)
+        if len(mems) == 1:
+            pos[root] = quantize_pt((entries[mems[0]][2], entries[mems[0]][3]), 4)
+        else:
+            sx = sum(entries[m][2] for m in mems) / len(mems)
+            sy = sum(entries[m][3] for m in mems) / len(mems)
+            pos[root] = quantize_pt((sx, sy), 4)
 
     snapped: List[List[Point]] = [[(0.0, 0.0)] * len(r) for r in rings]
     for i, (ri, vi, _, _) in enumerate(entries):
         snapped[ri][vi] = pos[find(i)]
 
-    # T-junction 挿入（相互の境界辺上に相手頂点を挿入）
+    # 空間グリッドによる高速 T-junction 挿入（相互の境界辺上に相手頂点を挿入）
+    t_eps = snap_eps * 1.4
+    vcell = max(t_eps * 4.0, 0.02)
+    inv_vcell = 1.0 / vcell
+    vert_grid: Dict[Tuple[int, int], List[Tuple[int, Point]]] = defaultdict(list)
+    for rj, r in enumerate(snapped):
+        seen_r: Set[Point] = set()
+        for pt in r:
+            if pt in seen_r:
+                continue
+            seen_r.add(pt)
+            vert_grid[(int(math.floor(pt[0] * inv_vcell)), int(math.floor(pt[1] * inv_vcell)))].append((rj, pt))
+
     for ri in range(len(snapped)):
-        other_pts: Set[Point] = set()
-        for rj in range(len(snapped)):
-            if rj != ri:
-                other_pts.update(snapped[rj])
         new_r: List[Point] = []
         r = snapped[ri]
         nr = len(r)
@@ -618,19 +791,28 @@ def dissolve_adjacent_rings(rings: List[List[Point]], snap_eps: float = 0.008) -
             a = r[ei]
             b = r[(ei + 1) % nr]
             new_r.append(a)
-            hits: List[Tuple[float, Point]] = []
-            for pt in other_pts:
-                if pt == a or pt == b:
-                    continue
-                t, d = point_seg_project(pt, a, b)
-                if 0.005 < t < 0.995 and d <= snap_eps * 1.4:
-                    hits.append((t, pt))
-            for _, pt in sorted(hits, key=lambda kv: kv[0]):
-                new_r.append(pt)
+            gx0 = int(math.floor((min(a[0], b[0]) - t_eps) * inv_vcell))
+            gx1 = int(math.floor((max(a[0], b[0]) + t_eps) * inv_vcell))
+            gy0 = int(math.floor((min(a[1], b[1]) - t_eps) * inv_vcell))
+            gy1 = int(math.floor((max(a[1], b[1]) + t_eps) * inv_vcell))
+            hits: Dict[Point, float] = {}
+            for gx in range(gx0, gx1 + 1):
+                for gy in range(gy0, gy1 + 1):
+                    for rj, pt in vert_grid.get((gx, gy), ()):
+                        if rj == ri or pt == a or pt == b:
+                            continue
+                        t, d = point_seg_project(pt, a, b)
+                        if 0.005 < t < 0.995 and d <= t_eps:
+                            if pt not in hits:
+                                hits[pt] = t
+            if hits:
+                for pt, _ in sorted(hits.items(), key=lambda kv: (kv[1], kv[0][0], kv[0][1])):
+                    new_r.append(pt)
         cleaned = clean_ring(new_r, eps=1e-5)
-        if ring_signed_area(cleaned) > 0.0:
-            cleaned.reverse()
-        snapped[ri] = cleaned
+        if len(cleaned) >= 3:
+            if ring_signed_area(cleaned) > 0.0:
+                cleaned.reverse()
+            snapped[ri] = cleaned
 
     # 2. 有向辺（すべて signed_area < 0 統一）をカウントし、逆向きペア (u->v) と (v->u) を相殺
     dir_edges: Dict[Tuple[Point, Point], int] = defaultdict(int)
@@ -665,7 +847,7 @@ def dissolve_adjacent_rings(rings: List[List[Point]], snap_eps: float = 0.008) -
         loop: List[Point] = [start]
         curr = adj[start].pop(0)
         guard = 0
-        while curr != start and guard < 10000:
+        while curr != start and guard < 100000:
             guard += 1
             loop.append(curr)
             if not adj[curr]:
@@ -679,8 +861,57 @@ def dissolve_adjacent_rings(rings: List[List[Point]], snap_eps: float = 0.008) -
 
     if not merged:
         return rings
+    merged = remove_contained_rings(merged)
     merged.sort(key=lambda r: abs(ring_signed_area(r)), reverse=True)
     return merged
+
+
+def dissolve_adjacent_rings(rings: List[List[Point]], snap_eps: float = 0.008) -> List[List[Point]]:
+    """
+    キプロス（CYP+CYN+CNM+ESB+WSB）やソマリア（SOM+SOL）、係争地統合国のように
+    共有国境で接する複数ポリゴンを有向辺相殺により滑らかな単一外周へ統合する。
+    互いに BBox が近接する連結成分のみを融合し、無関係な離島は高速にそのまま保持する。
+    """
+    rings = remove_contained_rings(rings)
+    if len(rings) <= 1:
+        return rings
+
+    k = len(rings)
+    bboxes = [ring_bbox(r) for r in rings]
+    pad = snap_eps * 2.5
+    parent = list(range(k))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i in range(k):
+        bi = bboxes[i]
+        for j in range(i + 1, k):
+            bj = bboxes[j]
+            if bi[2] + pad < bj[0] or bj[2] + pad < bi[0] or bi[3] + pad < bj[1] or bj[3] + pad < bi[1]:
+                continue
+            ri, rj = find(i), find(j)
+            if ri != rj:
+                parent[max(ri, rj)] = min(ri, rj)
+
+    comps: Dict[int, List[List[Point]]] = defaultdict(list)
+    for i in range(k):
+        comps[find(i)].append(rings[i])
+
+    out: List[List[Point]] = []
+    for root in sorted(comps.keys()):
+        comp = comps[root]
+        if len(comp) == 1:
+            out.append(comp[0])
+        else:
+            out.extend(_dissolve_component(comp, snap_eps))
+
+    out = remove_contained_rings(out)
+    out.sort(key=lambda r: abs(ring_signed_area(r)), reverse=True)
+    return out
 
 
 # ---------------- 耳切り三角形分割 ＆ 穴ブリッジ（ZAF/LSO 対応） ----------------
@@ -702,7 +933,9 @@ def point_in_tri_cw(p: Point, a: Point, b: Point, c: Point, eps: float = 1e-11) 
 
 def ear_clip_triangulate(ring_indices: Sequence[int], coords: Sequence[Point]) -> List[Tuple[int, int, int]]:
     """
-    外周リング（ring_signed_area < 0、+Y 法線反時計回り）を Ear-Clipping で三角形分割する。
+    外周リング（ring_signed_area < 0、+Y 法線反時計回り）を高速 Ear-Clipping で三角形分割する。
+    双方向連結配列 ＋ 静的空間ハッシュグリッド ＋ 局所凹頂点増分更新 ＋ 品質優先ヒープにより
+    4,000 頂点超の高精細リングでも O(m log m) で厳密 +Y 法線三角形分割を完了する。
     出力三角形 (i0, i1, i2) はすべて tri_det2d < 0 を満たす。
     """
     n = len(ring_indices)
@@ -715,93 +948,243 @@ def ear_clip_triangulate(ring_indices: Sequence[int], coords: Sequence[Point]) -
             return []
         return [(i0, i1, i2)] if det < 0.0 else [(i0, i2, i1)]
 
-    rem = list(ring_indices)
+    vids = list(ring_indices)
+    pts = [coords[v] for v in vids]
+    prev_n = [(i - 1) % n for i in range(n)]
+    next_n = [(i + 1) % n for i in range(n)]
+    alive = [True] * n
+    is_reflex = [False] * n
+    reflex_set: Set[int] = set()
+    ver = [0] * n
+    blocked_by: Dict[int, List[int]] = defaultdict(list)
+
+    for i in range(n):
+        if tri_det2d(pts[prev_n[i]], pts[i], pts[next_n[i]]) >= -1e-12:
+            is_reflex[i] = True
+            reflex_set.add(i)
+
+    # 静的空間ハッシュグリッド（頂点座標は不変のため 1 回だけ構築）
+    use_grid = n > 32
+    inv_cell = 1.0
+    node_grid: Dict[Tuple[int, int], List[int]] = defaultdict(list)
+    if use_grid:
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        span = max(max(xs) - min(xs), max(ys) - min(ys), 1e-4)
+        cell = max(span / max(8.0, math.sqrt(n)), 1e-4)
+        inv_cell = 1.0 / cell
+        for i, (px, py) in enumerate(pts):
+            node_grid[(int(math.floor(px * inv_cell)), int(math.floor(py * inv_cell)))].append(i)
+
+    def find_blocker(i_p: int, i_c: int, i_n: int, tri_eps: float, check_all: bool) -> int:
+        """三角形 (i_p, i_c, i_n) 内に含まれる他頂点インデックスを返す（なければ -1）"""
+        pp = pts[i_p]
+        pc = pts[i_c]
+        pn = pts[i_n]
+        vp = vids[i_p]
+        vc = vids[i_c]
+        vn = vids[i_n]
+
+        t_min_x = (pp[0] if pp[0] < pc[0] else pc[0])
+        if pn[0] < t_min_x:
+            t_min_x = pn[0]
+        t_max_x = (pp[0] if pp[0] > pc[0] else pc[0])
+        if pn[0] > t_max_x:
+            t_max_x = pn[0]
+        t_min_y = (pp[1] if pp[1] < pc[1] else pc[1])
+        if pn[1] < t_min_y:
+            t_min_y = pn[1]
+        t_max_y = (pp[1] if pp[1] > pc[1] else pc[1])
+        if pn[1] > t_max_y:
+            t_max_y = pn[1]
+        t_min_x -= 1e-7
+        t_max_x += 1e-7
+        t_min_y -= 1e-7
+        t_max_y += 1e-7
+
+        if use_grid:
+            gx0 = int(math.floor(t_min_x * inv_cell))
+            gx1 = int(math.floor(t_max_x * inv_cell))
+            gy0 = int(math.floor(t_min_y * inv_cell))
+            gy1 = int(math.floor(t_max_y * inv_cell))
+            if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) <= 64:
+                for gx in range(gx0, gx1 + 1):
+                    for gy in range(gy0, gy1 + 1):
+                        bucket = node_grid.get((gx, gy))
+                        if not bucket:
+                            continue
+                        for j in bucket:
+                            if not alive[j]:
+                                continue
+                            if (not check_all) and (not is_reflex[j]):
+                                continue
+                            if j == i_p or j == i_c or j == i_n:
+                                continue
+                            vj = vids[j]
+                            if vj == vp or vj == vc or vj == vn:
+                                continue
+                            pj = pts[j]
+                            px, py = pj
+                            if px < t_min_x or px > t_max_x or py < t_min_y or py > t_max_y:
+                                continue
+                            if pj == pp or pj == pc or pj == pn:
+                                continue
+                            if point_in_tri_cw(pj, pp, pc, pn, eps=tri_eps):
+                                return j
+                return -1
+
+        cand_iter = (j for j in range(n) if alive[j]) if check_all else reflex_set
+        for j in cand_iter:
+            if j == i_p or j == i_c or j == i_n:
+                continue
+            vj = vids[j]
+            if vj == vp or vj == vc or vj == vn:
+                continue
+            pj = pts[j]
+            px, py = pj
+            if px < t_min_x or px > t_max_x or py < t_min_y or py > t_max_y:
+                continue
+            if pj == pp or pj == pc or pj == pn:
+                continue
+            if point_in_tri_cw(pj, pp, pc, pn, eps=tri_eps):
+                return j
+        return -1
+
+    heap: List[Tuple[float, int, int]] = []
+
+    def push_if_convex(i: int, area_eps: float = 1e-10) -> None:
+        if not alive[i]:
+            return
+        p = prev_n[i]
+        nx = next_n[i]
+        pp, pc, pn = pts[p], pts[i], pts[nx]
+        det = tri_det2d(pp, pc, pn)
+        if det < -area_eps:
+            perim2 = dist_sq(pp, pc) + dist_sq(pc, pn) + dist_sq(pn, pp)
+            quality = (-det) / (perim2 if perim2 > 1e-18 else 1e-18)
+            heapq.heappush(heap, (-quality, i, ver[i]))
+
+    for i in range(n):
+        if not is_reflex[i]:
+            push_if_convex(i, 1e-10)
+
+    def clip_node(i: int) -> None:
+        nonlocal rem_cnt
+        p = prev_n[i]
+        nx = next_n[i]
+        det = tri_det2d(pts[p], pts[i], pts[nx])
+        if abs(det) > 1e-12:
+            if det < 0.0:
+                tris.append((vids[p], vids[i], vids[nx]))
+            else:
+                tris.append((vids[p], vids[nx], vids[i]))
+        alive[i] = False
+        if is_reflex[i]:
+            is_reflex[i] = False
+            reflex_set.discard(i)
+        next_n[p] = nx
+        prev_n[nx] = p
+        rem_cnt -= 1
+
+        # i にブロックされていた候補を再投入
+        woke = blocked_by.pop(i, None)
+        if woke:
+            for w in woke:
+                if alive[w]:
+                    push_if_convex(w, 1e-10)
+
+        # 隣接 2 頂点 (p, nx) の凹フラグ・品質を増分更新
+        for u in (p, nx):
+            if not alive[u]:
+                continue
+            was_ref = is_reflex[u]
+            now_ref = tri_det2d(pts[prev_n[u]], pts[u], pts[next_n[u]]) >= -1e-12
+            is_reflex[u] = now_ref
+            if was_ref and not now_ref:
+                reflex_set.discard(u)
+                woke_u = blocked_by.pop(u, None)
+                if woke_u:
+                    for w in woke_u:
+                        if alive[w]:
+                            push_if_convex(w, 1e-10)
+            elif (not was_ref) and now_ref:
+                reflex_set.add(u)
+            ver[u] += 1
+            if not now_ref:
+                push_if_convex(u, 1e-10)
+
     tris: List[Tuple[int, int, int]] = []
+    rem_cnt = n
+    head_hint = 0
 
-    while len(rem) > 3:
-        m = len(rem)
-        best_ear_pos = -1
-        best_quality = -1.0
+    while rem_cnt > 3:
+        clipped = False
+        while heap:
+            _, i, v = heapq.heappop(heap)
+            if not alive[i] or ver[i] != v:
+                continue
+            p = prev_n[i]
+            nx = next_n[i]
+            det = tri_det2d(pts[p], pts[i], pts[nx])
+            if det >= -1e-10:
+                continue
+            blk = find_blocker(p, i, nx, 1e-11, False)
+            if blk != -1:
+                blocked_by[blk].append(i)
+                continue
+            clip_node(i)
+            clipped = True
+            break
 
-        # 凹頂点（reflex）のみを抽出し、耳内包テストを大幅高速化
-        reflex_coords: List[Tuple[int, float, float]] = []
-        for j in range(m):
-            jp = coords[rem[(j - 1) % m]]
-            jc = coords[rem[j]]
-            jn = coords[rem[(j + 1) % m]]
-            if tri_det2d(jp, jc, jn) >= -1e-12:
-                reflex_coords.append((rem[j], jc[0], jc[1]))
+        if clipped:
+            continue
 
+        # 厳密フェーズで切れる耳がない場合、段階緩和 (relax 0再検証 / 1 / 2 / 最小面積フォールバック)
+        while not alive[head_hint]:
+            head_hint = (head_hint + 1) % n
+        rem_nodes: List[int] = []
+        cur = head_hint
+        for _ in range(rem_cnt):
+            rem_nodes.append(cur)
+            cur = next_n[cur]
+
+        best_node = -1
+        best_q = -1.0
         for relax in (0, 1, 2):
             area_eps = 1e-10 if relax == 0 else (1e-14 if relax == 1 else -1e-12)
             tri_eps = 1e-11 if relax == 0 else (-1e-9 if relax == 1 else -1e-6)
-            test_list = reflex_coords if relax < 2 else [(ij, coords[ij][0], coords[ij][1]) for ij in rem]
-
-            for k in range(m):
-                i_prev = rem[(k - 1) % m]
-                i_curr = rem[k]
-                i_next = rem[(k + 1) % m]
-                p_prev = coords[i_prev]
-                p_curr = coords[i_curr]
-                p_next = coords[i_next]
-
-                det = tri_det2d(p_prev, p_curr, p_next)
+            chk_all = relax == 2
+            for u in rem_nodes:
+                p = prev_n[u]
+                nx = next_n[u]
+                pp, pc, pn = pts[p], pts[u], pts[nx]
+                det = tri_det2d(pp, pc, pn)
                 if det >= -area_eps:
                     continue
-
-                t_min_x = min(p_prev[0], p_curr[0], p_next[0]) - 1e-7
-                t_max_x = max(p_prev[0], p_curr[0], p_next[0]) + 1e-7
-                t_min_y = min(p_prev[1], p_curr[1], p_next[1]) - 1e-7
-                t_max_y = max(p_prev[1], p_curr[1], p_next[1]) + 1e-7
-
-                has_inside = False
-                for ij, px, py in test_list:
-                    if ij == i_prev or ij == i_curr or ij == i_next:
-                        continue
-                    if px < t_min_x or px > t_max_x or py < t_min_y or py > t_max_y:
-                        continue
-                    pj = (px, py)
-                    if pj == p_prev or pj == p_curr or pj == p_next:
-                        continue
-                    if point_in_tri_cw(pj, p_prev, p_curr, p_next, eps=tri_eps):
-                        has_inside = True
-                        break
-                if has_inside:
+                if find_blocker(p, u, nx, tri_eps, chk_all) != -1:
                     continue
-
-                perim2 = dist_sq(p_prev, p_curr) + dist_sq(p_curr, p_next) + dist_sq(p_next, p_prev)
-                quality = (-det) / max(perim2, 1e-18)
-                if quality > best_quality:
-                    best_quality = quality
-                    best_ear_pos = k
-            if best_ear_pos != -1:
+                perim2 = dist_sq(pp, pc) + dist_sq(pc, pn) + dist_sq(pn, pp)
+                q = (-det) / (perim2 if perim2 > 1e-18 else 1e-18)
+                if q > best_q:
+                    best_q = q
+                    best_node = u
+            if best_node != -1:
                 break
 
-        if best_ear_pos == -1:
-            best_ear_pos = min(
-                range(m),
-                key=lambda k: abs(
-                    tri_det2d(
-                        coords[rem[(k - 1) % m]],
-                        coords[rem[k]],
-                        coords[rem[(k + 1) % m]],
-                    )
-                ),
+        if best_node == -1:
+            best_node = min(
+                rem_nodes,
+                key=lambda u: abs(tri_det2d(pts[prev_n[u]], pts[u], pts[next_n[u]])),
             )
+        clip_node(best_node)
 
-        i_prev = rem[(best_ear_pos - 1) % m]
-        i_curr = rem[best_ear_pos]
-        i_next = rem[(best_ear_pos + 1) % m]
-        det = tri_det2d(coords[i_prev], coords[i_curr], coords[i_next])
-        if abs(det) > 1e-12:
-            if det < 0.0:
-                tris.append((i_prev, i_curr, i_next))
-            else:
-                tris.append((i_prev, i_next, i_curr))
-        rem.pop(best_ear_pos)
-
-    if len(rem) == 3:
-        i0, i1, i2 = rem[0], rem[1], rem[2]
+    if rem_cnt == 3:
+        while not alive[head_hint]:
+            head_hint = (head_hint + 1) % n
+        a = head_hint
+        b = next_n[a]
+        c = next_n[b]
+        i0, i1, i2 = vids[a], vids[b], vids[c]
         det = tri_det2d(coords[i0], coords[i1], coords[i2])
         if abs(det) > 1e-12:
             tris.append((i0, i1, i2) if det < 0.0 else (i0, i2, i1))
@@ -949,8 +1332,9 @@ def weld_board_topology(
                     cleaned.reverse()
                 country_rings[iso][ri] = cleaned
 
-    # T-junction 頂点挿入（2 パス）
-    vcell = 0.25
+    # T-junction 頂点挿入（2 パス、高密度 10m 向けに細分化グリッドで高速化）
+    vcell = max(tjunc_eps * 8.0, 0.025)
+    inv_vcell = 1.0 / vcell
     for _pass in range(2):
         vert_grid: Dict[Tuple[int, int], List[Tuple[str, Point]]] = defaultdict(list)
         for iso in isos:
@@ -960,7 +1344,7 @@ def weld_board_topology(
                     if pt in seen_v:
                         continue
                     seen_v.add(pt)
-                    vert_grid[(int(math.floor(pt[0] / vcell)), int(math.floor(pt[1] / vcell)))].append((iso, pt))
+                    vert_grid[(int(math.floor(pt[0] * inv_vcell)), int(math.floor(pt[1] * inv_vcell)))].append((iso, pt))
 
         inserted_total = 0
         for iso in isos:
@@ -971,10 +1355,10 @@ def weld_board_topology(
                     a = ring[ei]
                     b = ring[(ei + 1) % nr]
                     new_ring.append(a)
-                    gx0 = int(math.floor((min(a[0], b[0]) - tjunc_eps) / vcell))
-                    gx1 = int(math.floor((max(a[0], b[0]) + tjunc_eps) / vcell))
-                    gy0 = int(math.floor((min(a[1], b[1]) - tjunc_eps) / vcell))
-                    gy1 = int(math.floor((max(a[1], b[1]) + tjunc_eps) / vcell))
+                    gx0 = int(math.floor((min(a[0], b[0]) - tjunc_eps) * inv_vcell))
+                    gx1 = int(math.floor((max(a[0], b[0]) + tjunc_eps) * inv_vcell))
+                    gy0 = int(math.floor((min(a[1], b[1]) - tjunc_eps) * inv_vcell))
+                    gy1 = int(math.floor((max(a[1], b[1]) + tjunc_eps) * inv_vcell))
                     hits: Dict[Point, float] = {}
                     for gx in range(gx0, gx1 + 1):
                         for gy in range(gy0, gy1 + 1):
@@ -1000,10 +1384,11 @@ def weld_board_topology(
 
 def find_cross_ring_intersections(
     rebuilt: Dict[Tuple[str, int], List[Point]]
-) -> Set[Tuple[str, int]]:
-    """複数リング間で共有辺・端点共有以外の厳密交差を検出する"""
-    cell = 0.5
-    edges: List[Tuple[Tuple[str, int], Point, Point, float, float, float, float]] = []
+) -> Set[Tuple[Tuple[str, int], int]]:
+    """複数リング間で共有辺・端点共有以外の厳密交差を検出し、(rid, edge_idx) 集合を返す"""
+    cell = 0.15
+    inv_cell = 1.0 / cell
+    edges: List[Tuple[Tuple[str, int], int, Point, Point, float, float, float, float]] = []
     grid: Dict[Tuple[int, int], List[int]] = defaultdict(list)
 
     for rid, ring in sorted(rebuilt.items()):
@@ -1014,16 +1399,16 @@ def find_cross_ring_intersections(
             mnx, mxx = (a[0], b[0]) if a[0] <= b[0] else (b[0], a[0])
             mny, mxy = (a[1], b[1]) if a[1] <= b[1] else (b[1], a[1])
             eid = len(edges)
-            edges.append((rid, a, b, mnx, mxx, mny, mxy))
-            gx0 = int(math.floor(mnx / cell))
-            gx1 = int(math.floor(mxx / cell))
-            gy0 = int(math.floor(mny / cell))
-            gy1 = int(math.floor(mxy / cell))
+            edges.append((rid, i, a, b, mnx, mxx, mny, mxy))
+            gx0 = int(math.floor(mnx * inv_cell))
+            gx1 = int(math.floor(mxx * inv_cell))
+            gy0 = int(math.floor(mny * inv_cell))
+            gy1 = int(math.floor(mxy * inv_cell))
             for gx in range(gx0, gx1 + 1):
                 for gy in range(gy0, gy1 + 1):
                     grid[(gx, gy)].append(eid)
 
-    bad_rings: Set[Tuple[str, int]] = set()
+    bad_edges: Set[Tuple[Tuple[str, int], int]] = set()
     checked: Set[Tuple[int, int]] = set()
     for eids in grid.values():
         m = len(eids)
@@ -1031,10 +1416,10 @@ def find_cross_ring_intersections(
             continue
         for ia in range(m):
             e1 = eids[ia]
-            rid1, a1, b1, mnx1, mxx1, mny1, mxy1 = edges[e1]
+            rid1, idx1, a1, b1, mnx1, mxx1, mny1, mxy1 = edges[e1]
             for ib in range(ia + 1, m):
                 e2 = eids[ib]
-                rid2, a2, b2, mnx2, mxx2, mny2, mxy2 = edges[e2]
+                rid2, idx2, a2, b2, mnx2, mxx2, mny2, mxy2 = edges[e2]
                 if rid1 == rid2:
                     continue
                 pair = (e1, e2) if e1 < e2 else (e2, e1)
@@ -1046,9 +1431,9 @@ def find_cross_ring_intersections(
                 if a1 == a2 or a1 == b2 or b1 == a2 or b1 == b2:
                     continue
                 if segs_strictly_intersect(a1, b1, a2, b2, eps=1e-7):
-                    bad_rings.add(rid1)
-                    bad_rings.add(rid2)
-    return bad_rings
+                    bad_edges.add((rid1, idx1))
+                    bad_edges.add((rid2, idx2))
+    return bad_edges
 
 
 def simplify_shared_arcs(
@@ -1058,7 +1443,8 @@ def simplify_shared_arcs(
 ) -> None:
     """
     共有国境アークは 1 回だけ簡略化し、隣接両国へ完全同一頂点列を戻す。
-    自己交差・異国交差が出たアークのみ局所的にトレランスを縮小して安全解消する。
+    長大アークは対称サブアーク（約 80 頂点単位）へ分割し、自己交差・異国交差が出た
+    局所サブアークのみトレランスを縮小することで、1 箇所のピンチによる国全体の頂点肥大を防ぐ。
     """
     isos = sorted(country_rings.keys())
     edge_owners: Dict[Tuple[Point, Point], Set[str]] = defaultdict(set)
@@ -1087,15 +1473,50 @@ def simplify_shared_arcs(
     ArcKey = Tuple[Point, ...]
     arc_is_shared: Dict[ArcKey, bool] = {}
     ring_arcs: Dict[Tuple[str, int], List[Tuple[ArcKey, bool]]] = {}
+    closed_island_keys: Set[ArcKey] = set()
+
+    MAX_SUBARC_LEN = 80
+
+    def split_open_chain_symmetric(norm_chain: ArcKey, shared: bool, is_rev: bool) -> List[Tuple[ArcKey, bool]]:
+        """正規化済み開アークを対称サブアーク列へ分割する（共有両国で 100% 同一頂点列を保証）"""
+        n_pts = len(norm_chain)
+        if n_pts <= MAX_SUBARC_LEN + 16:
+            arc_is_shared[norm_chain] = arc_is_shared.get(norm_chain, False) or shared
+            return [(norm_chain, is_rev)]
+        n_seg = max(2, (n_pts - 1 + MAX_SUBARC_LEN - 1) // MAX_SUBARC_LEN)
+        cuts = [int(round(k * (n_pts - 1) / n_seg)) for k in range(n_seg + 1)]
+        sub_list: List[Tuple[ArcKey, bool]] = []
+        for k in range(n_seg):
+            s0, s1 = cuts[k], cuts[k + 1]
+            if s1 <= s0:
+                continue
+            sub = norm_chain[s0 : s1 + 1]
+            rev_sub = tuple(reversed(sub))
+            if sub <= rev_sub:
+                sk, srev = sub, False
+            else:
+                sk, srev = rev_sub, True
+            arc_is_shared[sk] = arc_is_shared.get(sk, False) or shared
+            sub_list.append((sk, srev))
+        if is_rev:
+            return [(sk, not srev) for sk, srev in reversed(sub_list)]
+        return sub_list
 
     for iso in isos:
         for ri, ring in enumerate(country_rings[iso]):
             n = len(ring)
             node_indices = [i for i, pt in enumerate(ring) if pt in topo_nodes]
             if not node_indices:
-                key = tuple(ring)
-                arc_is_shared[key] = False
-                ring_arcs[(iso, ri)] = [(key, False)]
+                if n <= MAX_SUBARC_LEN + 16:
+                    key = tuple(ring)
+                    arc_is_shared[key] = False
+                    closed_island_keys.add(key)
+                    ring_arcs[(iso, ri)] = [(key, False)]
+                else:
+                    # 巨大単独島（豪州本土・アイスランド・バフィン島等）も決定論的に開サブアークへ分割
+                    min_i = min(range(n), key=lambda idx: (ring[idx][0], ring[idx][1]))
+                    rot_closed = tuple(ring[min_i:]) + tuple(ring[:min_i]) + (ring[min_i],)
+                    ring_arcs[(iso, ri)] = split_open_chain_symmetric(rot_closed, False, False)
                 continue
 
             arcs_for_ring: List[Tuple[ArcKey, bool]] = []
@@ -1121,16 +1542,8 @@ def simplify_shared_arcs(
                 else:
                     key = tuple(rev_chain)
                     is_rev = True
-                arc_is_shared[key] = arc_is_shared.get(key, False) or shared
-                arcs_for_ring.append((key, is_rev))
+                arcs_for_ring.extend(split_open_chain_symmetric(key, shared, is_rev))
             ring_arcs[(iso, ri)] = arcs_for_ring
-
-    closed_island_keys: Set[ArcKey] = set()
-    for (_, _), arc_list in ring_arcs.items():
-        if len(arc_list) == 1 and not arc_list[0][1]:
-            k0 = arc_list[0][0]
-            if k0[0] != k0[-1] and k0[0] not in topo_nodes:
-                closed_island_keys.add(k0)
 
     arc_eps: Dict[ArcKey, float] = {}
     for key, shared in arc_is_shared.items():
@@ -1148,36 +1561,120 @@ def simplify_shared_arcs(
         out[-1] = quantize_pt(key[-1], 4)
         return out
 
-    rebuilt: Dict[Tuple[str, int], List[Point]] = {}
-    for _iter in range(12):
-        simp_cache = {k: simplify_key(k, arc_eps[k]) for k in arc_is_shared}
-        bad_keys: Set[ArcKey] = set()
-        rebuilt = {}
+    def clean_ring_with_keys(
+        items: List[Tuple[Point, ArcKey]],
+        eps: float = 1e-4,
+    ) -> Tuple[List[Point], List[ArcKey]]:
+        """clean_ring と同じ重複・スパイク除去を行いながら各辺の由来アークキーを厳密保持する"""
+        eps2 = eps * eps
+        cur = list(items)
+        changed = True
+        while changed and len(cur) >= 3:
+            changed = False
+            dedup: List[Tuple[Point, ArcKey]] = []
+            for it in cur:
+                if not dedup or dist_sq(dedup[-1][0], it[0]) > eps2:
+                    dedup.append(it)
+            if len(dedup) >= 2 and dist_sq(dedup[0][0], dedup[-1][0]) <= eps2:
+                dedup.pop()
+            if len(dedup) != len(cur):
+                cur = dedup
+                changed = True
+            if len(cur) < 3:
+                break
+            out: List[Tuple[Point, ArcKey]] = []
+            n = len(cur)
+            for i in range(n):
+                prev_p = cur[(i - 1) % n][0]
+                next_p = cur[(i + 1) % n][0]
+                if dist_sq(prev_p, next_p) <= eps2:
+                    changed = True
+                    continue
+                out.append(cur[i])
+            if len(out) != len(cur):
+                cur = out
+        return [p for p, _ in cur], [k for _, k in cur]
 
-        for (iso, ri), arc_list in ring_arcs.items():
+    rebuilt: Dict[Tuple[str, int], List[Point]] = {}
+    rebuilt_edge_keys: Dict[Tuple[str, int], List[ArcKey]] = {}
+    simp_cache: Dict[ArcKey, List[Point]] = {}
+    dirty_keys: Set[ArcKey] = set(arc_is_shared.keys())
+    dirty_rings: Set[Tuple[str, int]] = set(ring_arcs.keys())
+    self_bad_keys_by_ring: Dict[Tuple[str, int], Set[ArcKey]] = {}
+
+    arc_to_rings: Dict[ArcKey, List[Tuple[str, int]]] = defaultdict(list)
+    for rid, arc_list in ring_arcs.items():
+        for key, _ in arc_list:
+            arc_to_rings[key].append(rid)
+
+    def add_edge_and_neighbors(rid: Tuple[str, int], edge_idx: int, dest: Set[ArcKey]) -> None:
+        ekeys = rebuilt_edge_keys.get(rid)
+        if not ekeys:
+            for key, _ in ring_arcs[rid]:
+                dest.add(key)
+            return
+        m = len(ekeys)
+        dest.add(ekeys[edge_idx % m])
+        dest.add(ekeys[(edge_idx - 1) % m])
+        dest.add(ekeys[(edge_idx + 1) % m])
+
+    for _iter in range(16):
+        for k in dirty_keys:
+            simp_cache[k] = simplify_key(k, arc_eps[k])
+
+        for rid in dirty_rings:
+            arc_list = ring_arcs[rid]
             if len(arc_list) == 1 and arc_list[0][0] in closed_island_keys:
-                ring = clean_ring(simp_cache[arc_list[0][0]], eps=1e-4)
+                k0 = arc_list[0][0]
+                ring = clean_ring(simp_cache[k0], eps=1e-4)
+                ekeys = [k0] * len(ring)
             else:
-                pts: List[Point] = []
+                pts_k: List[Tuple[Point, ArcKey]] = []
                 for key, is_rev in arc_list:
                     seg = list(reversed(simp_cache[key])) if is_rev else list(simp_cache[key])
-                    pts.extend(seg[:-1])
-                ring = clean_ring(pts, eps=1e-4)
+                    for p in seg[:-1]:
+                        pts_k.append((p, key))
+                ring, ekeys = clean_ring_with_keys(pts_k, eps=1e-4)
 
-            if len(ring) < 3 or abs(ring_signed_area(ring)) < 1e-4 or ring_has_self_intersection(ring):
+            rebuilt[rid] = ring
+            rebuilt_edge_keys[rid] = ekeys
+
+            local_bad: Set[ArcKey] = set()
+            if len(ring) < 3 or abs(ring_signed_area(ring)) < 1e-4:
                 for key, _ in arc_list:
-                    bad_keys.add(key)
-            rebuilt[(iso, ri)] = ring
+                    local_bad.add(key)
+            else:
+                si_pairs = _find_self_intersection_pairs(ring, limit=12)
+                for ei, ej in si_pairs:
+                    add_edge_and_neighbors(rid, ei, local_bad)
+                    add_edge_and_neighbors(rid, ej, local_bad)
+            if local_bad:
+                self_bad_keys_by_ring[rid] = local_bad
+            else:
+                self_bad_keys_by_ring.pop(rid, None)
+
+        bad_keys: Set[ArcKey] = set()
+        for ks in self_bad_keys_by_ring.values():
+            bad_keys.update(ks)
 
         cross_bad = find_cross_ring_intersections(rebuilt)
-        for rid in cross_bad:
-            for key, _ in ring_arcs[rid]:
-                bad_keys.add(key)
+        for rid, edge_idx in cross_bad:
+            add_edge_and_neighbors(rid, edge_idx, bad_keys)
 
         if not bad_keys:
             break
+        dirty_keys = set()
+        dirty_rings = set()
         for key in bad_keys:
-            arc_eps[key] = arc_eps[key] * 0.62 if arc_eps[key] > 0.004 else 0.0
+            old_e = arc_eps[key]
+            new_e = old_e * 0.62 if old_e > 0.0008 else 0.0
+            if new_e != old_e:
+                arc_eps[key] = new_e
+                dirty_keys.add(key)
+                for rid in arc_to_rings[key]:
+                    dirty_rings.add(rid)
+        if not dirty_keys:
+            break
 
     for (iso, ri), ring in rebuilt.items():
         if len(ring) >= 3:
@@ -1190,15 +1687,22 @@ def simplify_single_ring_safe(ring: Sequence[Point], eps: float) -> List[Point]:
     """単独閉リング（インセット国・ガイド大陸）を自己交差ゼロで安全簡略化する"""
     e = eps
     best = clean_ring([quantize_pt(p, 4) for p in ring], eps=1e-4)
+    if ring_has_self_intersection(best):
+        best = repair_ring_self_intersections(best)
     if ring_signed_area(best) > 0.0:
         best.reverse()
-    for _ in range(8):
+    base_area = abs(ring_signed_area(best))
+    for _ in range(10):
         cand = clean_ring([quantize_pt(p, 4) for p in dp_simplify_closed_ring(best, e)], eps=1e-4)
+        if len(cand) >= 3 and ring_has_self_intersection(cand):
+            repaired = repair_ring_self_intersections(cand)
+            if len(repaired) >= 3 and abs(ring_signed_area(repaired)) >= base_area * 0.92:
+                cand = repaired
         if len(cand) >= 3 and abs(ring_signed_area(cand)) >= 1e-4 and not ring_has_self_intersection(cand):
             if ring_signed_area(cand) > 0.0:
                 cand.reverse()
             return cand
-        e = e * 0.4 if e > 0.002 else 0.0
+        e = e * 0.5 if e > 0.001 else 0.0
     return best
 
 
@@ -2423,13 +2927,13 @@ def choose_inset_boxes(
         # 東カリブ 7 枠: 小アンティル諸島ピン列の東〜北東側大西洋海域に階段状弧で配置し、
         # 7! = 5040 順列全探索で「交差0・他枠貫通0・陸地横断0・南米ガイド大陸非干渉・最短距離」を確定
         nam_slots = [
-            (5.45, 2.55, 1.04, 1.04),
-            (6.75, 2.00, 1.04, 1.04),
-            (8.00, 2.00, 1.04, 1.04),
-            (9.22, 2.75, 1.04, 1.04),
-            (9.45, 3.98, 1.04, 1.04),
-            (9.62, 5.20, 1.04, 1.04),
-            (9.82, 6.42, 1.04, 1.04),
+            (5.35, 2.15, 1.04, 1.04),
+            (6.60, 1.45, 1.04, 1.04),
+            (7.85, 1.15, 1.04, 1.04),
+            (9.10, 1.40, 1.04, 1.04),
+            (9.65, 2.60, 1.04, 1.04),
+            (9.85, 3.80, 1.04, 1.04),
+            (10.15, 5.00, 1.04, 1.04),
         ]
         slot_boxes = slots_to_boxes(nam_slots)
         if not all(rect_clear_of_rings(b_, 0.14) for b_ in slot_boxes):
@@ -2493,7 +2997,7 @@ def choose_inset_boxes(
     raise RuntimeError(f"未定義のインセット配置対象ボードです: {board_id}")
 
 
-# ---------------- 256x256 標高ハイトマップ＆頂点標高計算 ----------------
+# ---------------- 512x512 標高ハイトマップ＆頂点標高計算 ----------------
 
 def eval_elevation_latlon_grid(
     board_id: str,
@@ -2522,7 +3026,9 @@ def eval_elevation_latlon_grid(
         dx = plon - t * sx
         dy = plat - t * sy
         d2 = dx * dx + dy * dy
-        val = amp * np.exp(-d2 / (2.0 * sigma * sigma))
+        d = np.sqrt(d2)
+        # 512x512 高解像度を活かし、裾野の広がりと鋭い尾根筋クレストを両立
+        val = amp * (0.68 * np.exp(-d2 / (2.0 * sigma * sigma)) + 0.32 * np.exp(-d / (0.65 * sigma)))
         ridge_max = np.maximum(ridge_max, val)
         ridge_sum += val
 
@@ -2533,8 +3039,13 @@ def eval_elevation_latlon_grid(
         q = ((lat_deg - plat) / slat) ** 2 + (dlon / slon) ** 2
         h += amp * np.exp(-0.5 * q)
 
-    # 低周波の自然な大陸地形うねり（gzip 圧縮を悪化させない滑らかな周期）
-    h += 0.05 * (0.5 + 0.5 * np.sin(np.radians(lat_deg * 4.5 + lon_deg * 2.5)))
+    # 低周波の大陸うねり＋山岳帯限定の繊細な尾根起伏（512解像度向け）
+    h += 0.045 * (0.5 + 0.5 * np.sin(np.radians(lat_deg * 4.5 + lon_deg * 2.5)))
+    mtn_mask = np.clip((ridge_max - 0.12) * 2.0, 0.0, 1.0)
+    h += 0.028 * mtn_mask * (
+        np.sin(np.radians(lat_deg * 11.5 - lon_deg * 7.5))
+        * np.cos(np.radians(lat_deg * 6.5 + lon_deg * 9.5))
+    )
 
     for blat, blon, slat, slon, sup in prof["basins"]:
         dlon = ((lon_deg - blon + 180.0) % 360.0) - 180.0
@@ -2551,11 +3062,11 @@ def build_board_heightmap_r8(
     reef_world_rings: Dict[str, List[List[Point]]],
     inset_boxes: Dict[str, Tuple[float, float, float, float]],
 ) -> bytes:
-    """256x256 R8 標高ハイトマップ（65,536 bytes）を生成する"""
+    """512x512 R8 標高ハイトマップ（262,144 bytes）を生成する"""
     bmin_x, bmin_z, bmax_x, bmax_z = board_bounds
     xs = np.linspace(bmin_x, bmax_x, HEIGHTMAP_SIZE, dtype=np.float64)
     zs = np.linspace(bmin_z, bmax_z, HEIGHTMAP_SIZE, dtype=np.float64)
-    wx, wz = np.meshgrid(xs, zs)  # shape (256, 256): row=iz, col=ix
+    wx, wz = np.meshgrid(xs, zs)  # shape (512, 512): row=iz, col=ix
 
     lat_deg, lon_deg = proj.inverse_world_grid(wx, wz)
     h = eval_elevation_latlon_grid(board_id, lat_deg, lon_deg)
@@ -2707,7 +3218,7 @@ def find_compass_position(
 def build_single_board(
     board_cfg: Dict[str, object],
     board_countries: List[Dict[str, object]],
-    ne50_features: List[Dict[str, object]],
+    ne10_features: List[Dict[str, object]],
     ne10_by_iso: Dict[str, List[Dict[str, object]]],
 ) -> Tuple[bytes, Dict[str, object], Dict[str, Dict[str, object]]]:
     """
@@ -2728,12 +3239,13 @@ def build_single_board(
     reef_isos = [str(c["iso"]) for c in board_countries if int(c["pieceKind"]) == 1]
     inset_isos = [str(c["iso"]) for c in board_countries if int(c["pieceKind"]) == 2]
 
-    # 1. ne_50m から各国のポリゴンを収集（CYN->CYP, SOL->SOM, ALD->FIN 統合含む）
-    ne50_by_iso: Dict[str, List[Tuple[List[Point], List[List[Point]]]]] = defaultdict(list)
+    # 1. ne_10m から各国のポリゴンを収集（CYP+CYN+CNM+ESB+WSB, SOM+SOL, KAZ+KAB, IND+KAS, EGY+BRT, CHL+SPI 統合含む）
+    ne10_polys_by_iso: Dict[str, List[Tuple[List[Point], List[List[Point]]]]] = defaultdict(list)
     all_bg_raw_polys: List[Tuple[str, List[Point]]] = []
 
-    for feat in ne50_features:
+    for feat in ne10_features:
         pr = feat["properties"]
+        raw_adm = str(pr.get("ADM0_A3") or "").strip()
         iso = resolve_ne_iso(pr)
         polys = extract_geojson_polygons(feat)
         if not polys:
@@ -2749,11 +3261,11 @@ def build_single_board(
                     lats = [p[1] for p in outer]
                     if max(lons) >= 19.0 and min(lons) <= 75.0 and max(lats) >= 41.0 and min(lats) <= 72.0:
                         kept.append((outer, holes))
-                ne50_by_iso[iso].extend(kept if kept else polys[:1])
+                ne10_polys_by_iso[iso].extend(kept if kept else polys[:1])
             else:
                 geo_filter = master.COUNTRY_GEO_FILTERS.get(iso)
                 kept = filter_polys_by_geo_bbox(polys, geo_filter)
-                ne50_by_iso[iso].extend(kept)
+                ne10_polys_by_iso[iso].extend(kept)
                 # フィルタで除外された海外領土（仏領ギアナ等）は別州のガイド大陸になり得る
                 if geo_filter is not None:
                     lon_a, lat_a, lon_b, lat_b = geo_filter
@@ -2762,6 +3274,9 @@ def build_single_board(
                         if not (lon_a <= cx <= lon_b and lat_a <= cy <= lat_b):
                             all_bg_raw_polys.append((iso + "_OVS", outer))
         else:
+            # 極小係争・中州地物（BG_EXCLUDE_ADMS）は外周ガイド大陸へ誤流出させない
+            if raw_adm in master.BG_EXCLUDE_ADMS:
+                continue
             # プレイ対象外の国・地域は外周ガイド彫刻大陸候補へ
             for outer, _ in polys:
                 all_bg_raw_polys.append((iso or "BG", outer))
@@ -2769,9 +3284,9 @@ def build_single_board(
     # 2. 通常ピース（piece_kind == 0）の生 LAEA 座標を投影し、ボード等方スケールを決定
     raw_normal_rings: Dict[str, List[List[Point]]] = {}
     for iso in normal_isos:
-        polys = ne50_by_iso.get(iso, [])
+        polys = ne10_polys_by_iso.get(iso, [])
         if not polys:
-            raise RuntimeError(f"ne_50m にポリゴンが見つかりません: board={board_id}, iso={iso}")
+            raise RuntimeError(f"ne_10m にポリゴンが見つかりません: board={board_id}, iso={iso}")
         rings_raw: List[List[Point]] = []
         for outer, _ in polys:
             r = [proj.project_raw(lon, lat) for lon, lat in outer]
@@ -2825,7 +3340,13 @@ def build_single_board(
     # 3. 通常ピースをワールド座標へ変換（統合・クリップ・ゴミ島除外）
     # ボードの主要クリップ枠（ロシア東端など）
     world_clip_box = (-target_hx - 0.15, -target_hz - 0.15, target_hx + 0.15, target_hz + 0.15)
-    min_island_area_w = 0.015 if board_id != "europe" else 0.010
+    min_island_area_w = 0.0028 if board_id == "europe" else 0.0040
+    max_rings_per_country = 20
+    merge_targets = set(master.MERGE_INTO_COUNTRY.values())
+
+    def ring_perimeter(r: Sequence[Point]) -> float:
+        n = len(r)
+        return sum(dist(r[i], r[(i + 1) % n]) for i in range(n))
 
     normal_world_rings: Dict[str, List[List[Point]]] = {}
     for iso in normal_isos:
@@ -2849,21 +3370,76 @@ def build_single_board(
                         rw.reverse()
                     w_rings.append(rw)
 
-        # キプロス（CYP+CYN）、ソマリア（SOM+SOL）など統合対象は共有辺相殺で一体化
-        if iso in ("CYP", "SOM") and len(w_rings) >= 2:
-            w_rings = dissolve_adjacent_rings(w_rings, snap_eps=0.018)
+        # 同国内の完全内包リング（KAZ 内 KAB、ESB 内 CYP 飛び地等）を事前除去
+        w_rings = remove_contained_rings(w_rings)
+        # 統合対象国（CYP, SOM, KAZ, IND, EGY, CHL, CUB, CHN, ESP, FIN 等）は共有辺相殺で一体化
+        if iso in merge_targets and len(w_rings) >= 2:
+            w_rings = dissolve_adjacent_rings(w_rings, snap_eps=0.002)
+
+        # ne_10m 細密海岸線の 0.0001 丸め由来ピンチ自己交差を事前修復
+        repaired_rings: List[List[Point]] = []
+        for r in w_rings:
+            if ring_has_self_intersection(r):
+                r = repair_ring_self_intersections(r)
+            if len(r) >= 3 and abs(ring_signed_area(r)) > 1e-5:
+                if ring_signed_area(r) > 0.0:
+                    r.reverse()
+                repaired_rings.append(r)
+        w_rings = repaired_rings
 
         w_rings.sort(key=lambda r: abs(ring_signed_area(r)), reverse=True)
-        # 最大リングは必ず保持、小島は一定面積以上（最大 12 島まで）に絞り軽量化
+        # 最大リングは必ず保持、小島は一定面積＋ベベル破綻しない最小幅以上（最大 20 リング）を保持
         kept: List[List[Point]] = []
         for idx, r in enumerate(w_rings):
-            if idx == 0 or (abs(ring_signed_area(r)) >= min_island_area_w and len(kept) < 10):
+            if idx == 0:
                 kept.append(r)
+                continue
+            if len(kept) >= max_rings_per_country:
+                break
+            area = abs(ring_signed_area(r))
+            if area < min_island_area_w:
+                continue
+            mnx, mnz, mxx, mxz = ring_bbox(r)
+            if min(mxx - mnx, mxz - mnz) < 0.045:
+                continue
+            if area / max(ring_perimeter(r), 1e-6) < 0.011:
+                continue
+            kept.append(r)
         normal_world_rings[iso] = kept
 
+    # 他国（ZAF 内の LSO を除く）の外周リング内部に完全に包含される微小飛び地リングを除外
+    # （ne_10m の穴無視に伴う重複描画・交差を防止）
+    primary_outers: List[Tuple[str, List[Point], Tuple[float, float, float, float]]] = [
+        (iso, normal_world_rings[iso][0], ring_bbox(normal_world_rings[iso][0]))
+        for iso in normal_isos
+        if normal_world_rings[iso]
+    ]
+    for iso in normal_isos:
+        if len(normal_world_rings[iso]) <= 1:
+            continue
+        filtered_rings: List[List[Point]] = [normal_world_rings[iso][0]]
+        for r in normal_world_rings[iso][1:]:
+            rb = ring_bbox(r)
+            step = max(1, len(r) // 8)
+            samples = r[::step]
+            enclaved = False
+            for o_iso, o_ring, o_bb in primary_outers:
+                if o_iso == iso:
+                    continue
+                if board_id == "africa" and iso == "LSO" and o_iso == "ZAF":
+                    continue
+                if rb[0] < o_bb[0] - 1e-5 or rb[2] > o_bb[2] + 1e-5 or rb[1] < o_bb[1] - 1e-5 or rb[3] > o_bb[3] + 1e-5:
+                    continue
+                if sum(1 for pt in samples if point_in_ring(pt[0], pt[1], o_ring)) * 2 > len(samples):
+                    enclaved = True
+                    break
+            if not enclaved:
+                filtered_rings.append(r)
+        normal_world_rings[iso] = filtered_rings
+
     # 4. 陸地ピース間のトポロジー溶接 ＆ 共有アーク単位の簡略化
-    # Natural Earth 50m は国境頂点が元から高精度で一致しているため、微小スナップで狭い半島潰れを防ぐ
-    weld_board_topology(normal_world_rings, snap_eps=0.0015, tjunc_eps=0.0025)
+    # 高精細 10m 許容誤差に合わせ、微細海岸線が潰れない精密溶接閾値を使用
+    weld_board_topology(normal_world_rings, snap_eps=0.0007, tjunc_eps=0.0012)
     simplify_shared_arcs(
         normal_world_rings,
         eps_shared=float(board_cfg["simplifyShared"]),
@@ -2879,6 +3455,8 @@ def build_single_board(
                 continue
             if ring_signed_area(r) > 0.0:
                 r.reverse()
+            if ring_has_self_intersection(r):
+                r = repair_ring_self_intersections(r)
             if ring_has_self_intersection(r):
                 r = simplify_single_ring_safe(r, 0.0)
             fixed.append(r)
@@ -2899,7 +3477,7 @@ def build_single_board(
 
     # 6. 浅瀬リーフ台座つき島ピース（piece_kind = 1）の 2 段ジオメトリ生成と反発配置
     reef_world_rings = build_and_layout_reef_pieces(
-        board_id, reef_isos, proj, ne10_by_iso, ne50_by_iso, all_ml_rings, tentative_bounds
+        board_id, reef_isos, proj, ne10_by_iso, ne10_polys_by_iso, all_ml_rings, tentative_bounds
     )
 
     # 7. 真鍮拡大インセット（piece_kind = 2）の非交差・非貫通最適枠配置と 10m 実形状拡大配置
@@ -2966,8 +3544,8 @@ def build_single_board(
                         r_raw.reverse()
                     polys10.append(r_raw)
         if not polys10:
-            # 万一 10m にない場合は 50m フォールバック
-            for outer, _ in ne50_by_iso.get(iso, []):
+            # 万一 10m 直接マップにない場合はフィルタ済み 10m フォールバック
+            for outer, _ in ne10_polys_by_iso.get(iso, []):
                 r_raw = [proj.project_raw(lon, lat) for lon, lat in outer]
                 if len(r_raw) >= 3:
                     if ring_signed_area(r_raw) > 0.0:
@@ -3001,7 +3579,7 @@ def build_single_board(
                 quantize_pt((bcx + (x - icx) * iscale, bcz + (z - icz) * iscale), 4)
                 for (x, z) in r
             ]
-            rf = simplify_single_ring_safe(rf, eps=0.014)
+            rf = simplify_single_ring_safe(rf, eps=0.0055)
             if len(rf) >= 3 and abs(ring_signed_area(rf)) > 1e-4:
                 fitted.append(rf)
         if not fitted:
@@ -3153,7 +3731,7 @@ def build_single_board(
             shared_verts.add(u)
             shared_verts.add(v)
 
-    # 11. ハイトマップ生成（256x256 R8）
+    # 11. ハイトマップ生成（512x512 R8）
     heightmap_r8 = build_board_heightmap_r8(board_id, proj, board_bounds, reef_world_rings, inset_boxes)
 
     # 12. 共有頂点テーブル ＆ 三角形分割（ZAF の LSO 穴ブリッジ含む）
@@ -3162,18 +3740,7 @@ def build_single_board(
     vert_z: List[float] = []
     vert_h: List[float] = []
     coords_list: List[Point] = []
-
-    def sample_vert_elevation(pt: Point, piece_kind: int) -> float:
-        if piece_kind == 1:
-            return 0.06  # リーフ外縁
-        if piece_kind == 2:
-            return 0.28  # インセット内拡大ピース
-        lat_a, lon_a = proj.inverse_world_grid(np.array([pt[0]]), np.array([pt[1]]))
-        h = float(eval_elevation_latlon_grid(board_id, lat_a, lon_a)[0])
-        is_pure_coast = (pt in coast_verts) and (pt not in shared_verts)
-        if is_pure_coast:
-            h *= 0.35
-        return round(max(0.02, min(1.0, h)), 4)
+    normal_vert_indices: List[int] = []
 
     def get_vert_id(pt: Point, piece_kind: int, override_h: Optional[float] = None) -> int:
         if piece_kind == 0:
@@ -3182,11 +3749,17 @@ def build_single_board(
                 return vid
             vid = len(vert_x)
             vert_map[pt] = vid
-        else:
-            vid = len(vert_x)
+            vert_x.append(pt[0])
+            vert_z.append(pt[1])
+            vert_h.append(0.0 if override_h is None else round(max(0.0, min(1.0, override_h)), 4))
+            coords_list.append(pt)
+            if override_h is None:
+                normal_vert_indices.append(vid)
+            return vid
+        vid = len(vert_x)
         vert_x.append(pt[0])
         vert_z.append(pt[1])
-        h = override_h if override_h is not None else sample_vert_elevation(pt, piece_kind)
+        h = override_h if override_h is not None else (0.06 if piece_kind == 1 else 0.28)
         vert_h.append(round(max(0.0, min(1.0, h)), 4))
         coords_list.append(pt)
         return vid
@@ -3373,6 +3946,19 @@ def build_single_board(
             "pieceKind": piece_kind,
         }
 
+    # piece_kind == 0 の全頂点標高を NumPy で一括ベクトル算出
+    if normal_vert_indices:
+        nx_arr = np.array([vert_x[vid] for vid in normal_vert_indices], dtype=np.float64)
+        nz_arr = np.array([vert_z[vid] for vid in normal_vert_indices], dtype=np.float64)
+        nlat, nlon = proj.inverse_world_grid(nx_arr, nz_arr)
+        nh_arr = eval_elevation_latlon_grid(board_id, nlat, nlon)
+        for idx_arr, vid in enumerate(normal_vert_indices):
+            pt = coords_list[vid]
+            h_val = float(nh_arr[idx_arr])
+            if (pt in coast_verts) and (pt not in shared_verts):
+                h_val *= 0.35
+            vert_h[vid] = round(max(0.02, min(1.0, h_val)), 4)
+
     # 13. 海面コンパスローズ中心座標
     all_land_for_compass = [r for rs in piece_world_rings.values() for r in rs] + bg_rings_list
     compass_x, compass_z = find_compass_position(
@@ -3462,7 +4048,7 @@ def build_single_board(
     for ins in inset_records:
         chunks.append(struct.pack("<6f", *ins))
 
-    # 7. Heightmap Pixels (65,536 bytes)
+    # 7. Heightmap Pixels (HEIGHTMAP_SIZE * HEIGHTMAP_SIZE bytes)
     chunks.append(heightmap_r8)
 
     raw_wbd1 = b"".join(chunks)
@@ -3511,12 +4097,11 @@ def build_single_board(
 # ---------------- メインエントリ ----------------
 
 def main() -> None:
-    ne50 = ensure_ne_geojson("ne_50m_admin_0_countries.geojson")
     ne10 = ensure_ne_geojson("ne_10m_admin_0_countries.geojson")
 
-    ne50_features = list(ne50["features"])
+    ne10_features = list(ne10["features"])
     ne10_by_iso: Dict[str, List[Dict[str, object]]] = defaultdict(list)
-    for feat in ne10["features"]:
+    for feat in ne10_features:
         iso = resolve_ne_iso(feat["properties"])
         if iso:
             ne10_by_iso[iso].append(feat)
@@ -3535,7 +4120,7 @@ def main() -> None:
         if len(bc) != int(bcfg["pieceCount"]):
             raise RuntimeError(f"{bid} のピース数不一致: {len(bc)} != {bcfg['pieceCount']}")
 
-        raw_wbd1, stats, cmeta = build_single_board(bcfg, bc, ne50_features, ne10_by_iso)
+        raw_wbd1, stats, cmeta = build_single_board(bcfg, bc, ne10_features, ne10_by_iso)
         gz = gzip.compress(raw_wbd1, compresslevel=9, mtime=0)
         b64 = base64.b64encode(gz).decode("ascii")
         boards_b64[bid] = b64

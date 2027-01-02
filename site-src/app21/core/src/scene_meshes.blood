@@ -1675,7 +1675,12 @@ priv fn build_edge_occurrence_map_dynamic(
 pub fn build_all_pieces_mesh_dynamic(b: app21.board_store.DynamicBoard) -> PiecesMeshData {
     let total_v = b.vert_x.len()
     let total_tris = b.tri_indices.len() / 3
-    let mb = app21.math_geo.mesh_with_capacity(total_v * 4 + 1024, total_tris * 3 + b.ring_verts.len() * 12)
+    let rv_cnt = b.ring_verts.len()
+    // 外周リング 1 辺あたりベベル 4 頂点＋側面 4 頂点（12 インデックス）が生成される実態に合わせ初期予約を最適化
+    let mb = app21.math_geo.mesh_with_capacity(
+        total_v + rv_cnt * 8 + 1024,
+        total_tris * 3 + rv_cnt * 12 + 1024,
+    )
     let first: [u32; 64] = [0; 64]
     let count: [u32; 64] = [0; 64]
 
@@ -2197,9 +2202,12 @@ priv fn append_outer_guide_land(
 pub fn build_board_mesh_dynamic(b: app21.board_store.DynamicBoard) -> app21.math_geo.MeshBuilder {
     let total_v_cav = b.vert_x.len()
     let total_tris = b.tri_indices.len() / 3
+    let rv_cnt = b.ring_verts.len()
+    let bg_rv_cnt = b.bg_ring_verts.len()
+    // キャビティリング 1 辺 4 頂点（6 indices）＋ガイド大陸リング 1 辺 8 頂点（12 indices）の実態に合わせて初期予約を最適化
     let mb = app21.math_geo.mesh_with_capacity(
-        total_v_cav * 2 + b.bg_vert_x.len() + 4096,
-        total_tris * 3 + b.bg_tri_indices.len() + 8192,
+        total_v_cav + rv_cnt * 4 + b.bg_vert_x.len() + bg_rv_cnt * 8 + 4096,
+        total_tris * 3 + rv_cnt * 6 + b.bg_tri_indices.len() + bg_rv_cnt * 12 + 8192,
     )
 
     // --- (a) 広域海面ベース盤（現在ボード四方 +5.5w 余白で端切れゼロ） ---

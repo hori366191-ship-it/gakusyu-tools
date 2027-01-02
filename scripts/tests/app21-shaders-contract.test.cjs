@@ -245,7 +245,9 @@ test('shaders: Android 精度宣言・uvec3 禁止・floatBitsToUint NaN 防衛�
   assert.ok(SHADERS.FS_PIECE.includes('woodSpeciesColor'), 'FS_PIECE style 0 5-wood marquetry');
   assert.ok(SHADERS.VS_PIECE.includes('uPrefMapInfo') && SHADERS.VS_PIECE.includes('uBoardRect') && SHADERS.VS_PIECE.includes('vMapUv'), 'VS_PIECE passes board-relative map UV for continuous relief');
   assert.ok(SHADERS.FS_PIECE.includes('uTexRelief') && SHADERS.FS_PIECE.includes('vMapUv'), 'FS_PIECE style 1 samples prebaked continuous relief map');
-  assert.ok(SHADERS.FS_RELIEF_TEX.includes('uUseHeightmap') && SHADERS.FS_RELIEF_TEX.includes('uTexHeightmap') && SHADERS.FS_RELIEF_TEX.includes('uBoardRect'), 'FS_RELIEF_TEX supports generic heightmap relief baking');
+  assert.ok(SHADERS.FS_RELIEF_TEX.includes('uUseHeightmap') && SHADERS.FS_RELIEF_TEX.includes('uTexHeightmap') && SHADERS.FS_RELIEF_TEX.includes('uHeightmapTexel') && SHADERS.FS_RELIEF_TEX.includes('uBoardRect'), 'FS_RELIEF_TEX supports generic heightmap relief baking with dynamic uHeightmapTexel');
+  assert.match(SHADERS.FS_RELIEF_TEX, /uniform\s+float\s+uHeightmapTexel\s*;/, 'FS_RELIEF_TEX declares uniform float uHeightmapTexel');
+  assert.match(SHADERS.FS_RELIEF_TEX, /uHeightmapTexel\s*>\s*0\.0/, 'FS_RELIEF_TEX guards uHeightmapTexel with positive fallback');
   assert.ok(SHADERS.FS_BOARD.includes('uSdfRect') && SHADERS.FS_BOARD.includes('uCompassPos') && SHADERS.FS_BOARD.includes('uBoardCenter'), 'FS_BOARD parameterizes SDF bounds, compass rose, and board center');
   assert.ok(SHADERS.FS_BOARD.includes('matId > 9.5'), 'FS_BOARD handles MAT_GUIDE_LAND outer guide continents');
   assert.ok(SHADERS.FS_COMPOSITE.includes('pbrNeutralToneMapping'), 'FS_COMPOSITE Khronos PBR Neutral');
@@ -258,6 +260,9 @@ test('renderer.blood: GPU 事前ベイク・draw_range・モバイル MSAA 深�
   assert.ok(RENDERER_SRC.includes('bake_target(1024, 1024, 1)'), 'relief map bake_target');
   assert.ok(RENDERER_SRC.includes('bake_mips(r.t_wood)'), 'wood mipmap generation');
   assert.ok(RENDERER_SRC.includes('bake_mips(r.t_relief)'), 'relief map mipmap generation');
+  assert.ok(RENDERER_SRC.includes('tex_heightmap_res'), 'renderer tracks allocated heightmap resolution');
+  assert.ok(RENDERER_SRC.includes('Gl.free(1, r.tex_heightmap)'), 'renderer frees heightmap texture before reallocating on resolution change');
+  assert.ok(RENDERER_SRC.includes('"uHeightmapTexel"'), 'renderer uploads dynamic uHeightmapTexel uniform');
   assert.ok(RENDERER_SRC.includes('draw_range(r.m_pieces'), 'piece range draw');
   assert.match(
     RENDERER_SRC,

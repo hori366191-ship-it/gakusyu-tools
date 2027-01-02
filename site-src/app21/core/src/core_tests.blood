@@ -1516,9 +1516,10 @@ priv fn push_f32_le(mut out: Vec<u8>, v: f32) {
     out.push_u32_le(std.f32.to_bits(v))
 }
 
-// ミニ WBD1 バイナリ構築: 3 ピース（陸地 2 隣接 + インセット拡大 1）+ 外周ガイド大陸 1 枚 + 真鍮インセット 1 枠 + 256x256 ハイトマップ
-priv fn build_mini_wbd1_bytes() -> Vec<u8> {
-    let out = Vec.with_capacity<u8>(70000)
+// ミニ WBD1 バイナリ構築: 3 ピース（陸地 2 隣接 + インセット拡大 1）+ 外周ガイド大陸 1 枚 + 真鍮インセット 1 枠 + 可変サイズハイトマップ
+priv fn build_mini_wbd1_bytes_with_hm(hm_size: u32) -> Vec<u8> {
+    let hm_bytes = hm_size.to_u64() * hm_size.to_u64()
+    let out = Vec.with_capacity<u8>(4096 + hm_bytes)
 
     // --- Header (24 words = 96 bytes) ---
     out.push_u32_le(app21.board_store.WBD1_MAGIC)
@@ -1534,7 +1535,7 @@ priv fn build_mini_wbd1_bytes() -> Vec<u8> {
     out.push_u32_le(1)      // num_bg_rings = 1
     out.push_u32_le(4)      // num_bg_ring_verts = 4
     out.push_u32_le(1)      // num_insets = 1
-    out.push_u32_le(256)    // heightmap_size = 256
+    out.push_u32_le(hm_size) // heightmap_size (0 / 256 / 512 等)
     push_f32_le(mut out, -6.0)   // board_min_x
     push_f32_le(mut out, -5.0)   // board_min_z
     push_f32_le(mut out, 6.0)    // board_max_x
@@ -1652,14 +1653,18 @@ priv fn build_mini_wbd1_bytes() -> Vec<u8> {
     push_f32_le(mut out, 0.8)
     push_f32_le(mut out, 0.2)
 
-    // --- 7. Heightmap R8 (256 * 256) ---
-    for y in 0..256 {
-        for x in 0..256 {
+    // --- 7. Heightmap R8 (hm_size * hm_size) ---
+    for y in 0..hm_size.to_u64() {
+        for x in 0..hm_size.to_u64() {
             let v: u32 = ((x + y) / 2).to_u32() & 255
             out.push(v.to_u8())
         }
     }
     out
+}
+
+priv fn build_mini_wbd1_bytes() -> Vec<u8> {
+    build_mini_wbd1_bytes_with_hm(256)
 }
 
 // 15. WBD1 動的ボード総合テスト: 不正入力拒否・ロード・外周ガイド陸地＆インセット・動的ピック＆スナップ・アンカー204・日本復帰
@@ -1999,4 +2004,99 @@ test "phase5 two-tier reef piece picking mesh generation cavity filter and brass
     assert_mesh_front_facing(board_mesh)
 
     app21.board_store.drop_board(box_id)
+}
+
+// 17. Phase 6: 512x512 ハイトマップ WBD1 ロード・RGBA 展開 (1,048,576 bytes)・解像度変更時のテクスチャ再確保・不正サイズ拒否検証
+test "phase6 512x512 heightmap wbd1 load rgba expansion texture reallocation and invalid size rejection work" {
+    // 17a. 不正な heightmap_size (300, 128) は parse_wbd1 で .None になること
+    let wbd_bad300 = build_mini_wbd1_bytes_with_hm(300)
+    assert app21.board_store.parse_wbd1(wbd_bad300).is_none()
+    let wbd_bad128 = build_mini_wbd1_bytes_with_hm(128)
+    assert app21.board_store.parse_wbd1(wbd_bad128).is_none()
+
+    // 17b. 512x512 ハイトマップ付き WBD1 のパースと build_heightmap_rgba (1,048,576 bytes) 検証
+    let wbd_512 = build_mini_wbd1_bytes_with_hm(512)
+    let parsed_512 = app21.board_store.parse_wbd1(wbd_512)
+    assert parsed_512.is_some()
+    let .Some(b512) = parsed_512 else { return }
+    assert b512.meta.has_heightmap
+    assert b512.meta.heightmap_size == 512
+    assert b512.heightmap_size == 512
+    assert b512.heightmap_r8.len() == 262144
+    let box_512 = app21.board_store.store_board(move b512)
+    assert box_512 != 0
+
+    let rgba_512 = app21.board_store.build_heightmap_rgba(box_512)
+    assert rgba_512.len() == 1048576
+    // 先頭画素 (0,0): v = 0, 中央付近 (100,100): v = 100, 末尾 (511,511): v = 511 & 255 = 255
+    assert rgba_512[0] == 0 && rgba_512[1] == 0 && rgba_512[2] == 0 && rgba_512[3] == 255
+    let mid_off: u64 = (100 * 512 + 100) * 4
+    assert rgba_512[mid_off] == 100 && rgba_512[mid_off + 1] == 100 && rgba_512[mid_off + 2] == 100 && rgba_512[mid_off + 3] == 255
+    let end_off: u64 = (512 * 512 - 1) * 4
+    assert rgba_512[end_off] == 255 && rgba_512[end_off + 1] == 255 && rgba_512[end_off + 2] == 255 && rgba_512[end_off + 3] == 255
+    app21.board_store.drop_board(box_512)
+
+    // 17c. 日本 (0) -> 256 -> 512 -> 512 -> 256 の連続切替で tex_heightmap 再確保と再利用を検証
+    provide { app21.host.Gl.Recorder, app21.host.AudioHost.Recorder, app21.host.UiHost.Recorder } {
+        let st = app21.app.app_new(2032, 0)
+        assert !st.board_meta.has_heightmap
+        assert st.board_meta.heightmap_size == 0
+        assert st.render.tex_heightmap == 0
+        assert st.render.tex_heightmap_res == 0
+
+        for s in 0..app21.renderer.BAKE_STEPS.to_u64() {
+            assert app21.app.bake_step(mut st, s.to_u32()) == 1
+        }
+
+        // 不正サイズ WBD1 は load_wbd1_board で 0 を返し日本ボードを維持
+        assert app21.app.load_wbd1_board(mut st, wbd_bad300) == 0
+        assert st.board_meta.board_num == 0
+        assert st.board_meta.heightmap_size == 0
+
+        // 256x256 ボードロード（初回 tex_heightmap 作成）
+        let wbd_256 = build_mini_wbd1_bytes_with_hm(256)
+        app21.host.GlProbe.reset()
+        assert app21.app.load_wbd1_board(mut st, wbd_256) == 1
+        assert st.board_meta.has_heightmap
+        assert st.board_meta.heightmap_size == 256
+        assert st.render.tex_heightmap != 0
+        assert st.render.tex_heightmap_res == 256
+        let g256 = app21.host.GlProbe.snapshot()
+        assert g256.image_calls == 1
+        assert g256.free_calls == 5
+
+        // 256 -> 512 切替: 解像度変化により旧 tex_heightmap が Gl.free(1, ...) されて再作成されること
+        app21.host.GlProbe.reset()
+        assert app21.app.load_wbd1_board(mut st, wbd_512) == 1
+        assert st.board_meta.has_heightmap
+        assert st.board_meta.heightmap_size == 512
+        assert st.render.tex_heightmap != 0
+        assert st.render.tex_heightmap_res == 512
+        let g512 = app21.host.GlProbe.snapshot()
+        assert g512.image_calls == 1
+        assert g512.free_calls == 6
+
+        // 512 -> 512 同解像度切替: 既存 tex_heightmap を解放せず texSubImage2D 再利用すること
+        app21.host.GlProbe.reset()
+        assert app21.app.load_wbd1_board(mut st, wbd_512) == 1
+        assert st.render.tex_heightmap_res == 512
+        let g512_same = app21.host.GlProbe.snapshot()
+        assert g512_same.image_calls == 1
+        assert g512_same.free_calls == 5
+
+        // 512 -> 256 切替: 再び解像度不一致で解放・再確保されること
+        app21.host.GlProbe.reset()
+        assert app21.app.load_wbd1_board(mut st, wbd_256) == 1
+        assert st.render.tex_heightmap_res == 256
+        let g256_back = app21.host.GlProbe.snapshot()
+        assert g256_back.image_calls == 1
+        assert g256_back.free_calls == 6
+
+        // 地形レリーフモード描画およびコンテキストロスト時の tex_heightmap_res リセット検証
+        app21.app.set_board_style(mut st, app21.renderer.STYLE_RELIEF_TERRAIN)
+        assert app21.app.frame(mut st, 0.01667, 1) == 1
+        app21.app.reset_render(mut st)
+        assert st.render.tex_heightmap == 0
+        assert st.render.tex_heightmap_res == 0
+    }
 }

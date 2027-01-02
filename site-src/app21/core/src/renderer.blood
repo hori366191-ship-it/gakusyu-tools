@@ -59,6 +59,7 @@ pub struct RendererState {
     pub t_coast_sdf: u32
     pub tex_micro: u32
     pub tex_heightmap: u32
+    pub tex_heightmap_res: u32
 
     // 品質ティア連動レンダーターゲット FBO 群
     pub fbo_shadow: u32
@@ -123,6 +124,7 @@ pub fn renderer_new() -> RendererState {
         t_coast_sdf: 0,
         tex_micro: 0,
         tex_heightmap: 0,
+        tex_heightmap_res: 0,
         fbo_shadow: 0,
         fbo_msaa: 0,
         fbo_resolved: 0,
@@ -176,6 +178,7 @@ pub fn renderer_reset(mut r: RendererState) {
     r.t_coast_sdf = 0
     r.tex_micro = 0
     r.tex_heightmap = 0
+    r.tex_heightmap_res = 0
     r.fbo_shadow = 0
     r.fbo_msaa = 0
     r.fbo_resolved = 0
@@ -339,14 +342,25 @@ priv fn bake_relief_texture(mut r: RendererState, board_box: u64) needs { app21.
     if r.t_relief == 0 {
         r.t_relief = app21.host.Gl.bake_target(1024, 1024, 1)
     }
-    let use_hm = board_box != 0 && r.board_meta.has_heightmap
+    let sz = r.board_meta.heightmap_size
+    let valid_sz = sz == app21.board_store.HEIGHTMAP_RES || sz == app21.board_store.HEIGHTMAP_RES_HD
+    let use_hm = board_box != 0 && r.board_meta.has_heightmap && valid_sz
     if use_hm {
         let hm_rgba = app21.board_store.build_heightmap_rgba(board_box)
-        if hm_rgba.len() == 262144 {
-            r.tex_heightmap = app21.host.Gl.image(r.tex_heightmap, 256, 256, 1, hm_rgba)
+        let expected_bytes = sz.to_u64() * sz.to_u64() * 4
+        if hm_rgba.len() == expected_bytes {
+            // WebGL2 gl_image は既存非ゼロ ID に対して texSubImage2D を呼ぶため、解像度変化時は解放して再確保する
+            if r.tex_heightmap != 0 && r.tex_heightmap_res != sz {
+                app21.host.Gl.free(1, r.tex_heightmap)
+                r.tex_heightmap = 0
+                r.tex_heightmap_res = 0
+            }
+            r.tex_heightmap = app21.host.Gl.image(r.tex_heightmap, sz, sz, 1, hm_rgba)
+            r.tex_heightmap_res = if r.tex_heightmap != 0 { sz } else { 0 }
         }
     }
-    let hm_active = use_hm && r.tex_heightmap != 0
+    let hm_active = use_hm && r.tex_heightmap != 0 && r.tex_heightmap_res == sz
+    let hm_texel = if hm_active { 1.0 / sz.to_f32() } else { 1.0 / 256.0 }
     let span_x = std.f32.max(r.board_meta.board_max_x - r.board_meta.board_min_x, 1.0)
     let span_z = std.f32.max(r.board_meta.board_max_z - r.board_meta.board_min_z, 1.0)
 
@@ -356,6 +370,7 @@ priv fn bake_relief_texture(mut r: RendererState, board_box: u64) needs { app21.
     app21.host.Gl.use_prog(r.prog_relief_tex)
     set_f1(r.prog_relief_tex, "uUseHeightmap", if hm_active { 1.0 } else { 0.0 })
     set_f1(r.prog_relief_tex, "uTexHeightmap", 0.0)
+    set_f1(r.prog_relief_tex, "uHeightmapTexel", hm_texel)
     set_f4(r.prog_relief_tex, "uBoardRect", r.board_meta.board_min_x, r.board_meta.board_min_z, span_x, span_z)
     app21.host.Gl.full()
     app21.host.Gl.bind(0, 0)

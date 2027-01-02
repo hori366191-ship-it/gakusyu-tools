@@ -27,9 +27,9 @@ BOARDS_MASTER: List[Dict[str, object]] = [
         "projCenter": (88.0, 25.0),
         "targetHalfX": 9.3,
         "targetHalfZ": 7.9,
-        "simplifyShared": 0.032,
-        "simplifyCoast": 0.044,
-        "bgSimplify": 0.075,
+        "simplifyShared": 0.0045,
+        "simplifyCoast": 0.0060,
+        "bgSimplify": 0.016,
         "compassHint": (-6.8, 6.2),
         # 盤面範囲の目安クリップ (lon_min, lat_min, lon_max, lat_max) は投影後矩形で実施
     },
@@ -43,9 +43,9 @@ BOARDS_MASTER: List[Dict[str, object]] = [
         "projCenter": (16.0, 52.0),
         "targetHalfX": 9.2,
         "targetHalfZ": 7.9,
-        "simplifyShared": 0.026,
-        "simplifyCoast": 0.038,
-        "bgSimplify": 0.065,
+        "simplifyShared": 0.0038,
+        "simplifyCoast": 0.0052,
+        "bgSimplify": 0.015,
         "compassHint": (-7.6, -5.8),
     },
     {
@@ -58,9 +58,9 @@ BOARDS_MASTER: List[Dict[str, object]] = [
         "projCenter": (19.0, 2.0),
         "targetHalfX": 9.1,
         "targetHalfZ": 8.0,
-        "simplifyShared": 0.030,
-        "simplifyCoast": 0.042,
-        "bgSimplify": 0.070,
+        "simplifyShared": 0.0040,
+        "simplifyCoast": 0.0055,
+        "bgSimplify": 0.016,
         "compassHint": (-6.8, 5.2),
     },
     {
@@ -73,9 +73,9 @@ BOARDS_MASTER: List[Dict[str, object]] = [
         "projCenter": (-96.0, 38.0),
         "targetHalfX": 9.2,
         "targetHalfZ": 7.9,
-        "simplifyShared": 0.034,
-        "simplifyCoast": 0.056,
-        "bgSimplify": 0.080,
+        "simplifyShared": 0.0048,
+        "simplifyCoast": 0.0070,
+        "bgSimplify": 0.018,
         "compassHint": (-7.2, 5.2),
     },
     {
@@ -88,9 +88,9 @@ BOARDS_MASTER: List[Dict[str, object]] = [
         "projCenter": (-60.0, -21.0),
         "targetHalfX": 8.4,
         "targetHalfZ": 8.0,
-        "simplifyShared": 0.034,
-        "simplifyCoast": 0.050,
-        "bgSimplify": 0.075,
+        "simplifyShared": 0.0042,
+        "simplifyCoast": 0.0062,
+        "bgSimplify": 0.016,
         "compassHint": (-6.5, 4.8),
     },
     {
@@ -103,9 +103,9 @@ BOARDS_MASTER: List[Dict[str, object]] = [
         "projCenter": (156.0, -17.0),
         "targetHalfX": 9.3,
         "targetHalfZ": 7.8,
-        "simplifyShared": 0.034,
-        "simplifyCoast": 0.046,
-        "bgSimplify": 0.075,
+        "simplifyShared": 0.0045,
+        "simplifyCoast": 0.0060,
+        "bgSimplify": 0.016,
         "compassHint": (-7.4, 5.6),
     },
 ]
@@ -228,9 +228,25 @@ COUNTRY_GEO_FILTERS: Dict[str, Tuple[float, float, float, float]] = {
 # Natural Earth で別地物扱いだが統合すべき領域（adm0 -> target_iso）
 MERGE_INTO_COUNTRY: Dict[str, str] = {
     "CYN": "CYP",   # 北キプロス -> キプロス
+    "CNM": "CYP",   # キプロス国連緩衝地帯 -> キプロス
+    "ESB": "CYP",   # デケリア基地 -> キプロス
+    "WSB": "CYP",   # アクロティリ基地 -> キプロス
     "SOL": "SOM",   # ソマリランド -> ソマリア
     "ALD": "FIN",   # オーランド諸島 -> フィンランド
+    "KAB": "KAZ",   # バイコヌール租借地 -> カザフスタン（内包穴・bg誤流出防止）
+    "KAS": "IND",   # シアチェン氷河 -> インド（印パ中国境の隙間防止）
+    "BRT": "EGY",   # ビル・タウィール -> エジプト（埃蘇国境の隙間防止）
+    "SPI": "CHL",   # 南パタゴニア氷原 -> チリ（チリ・アルゼンチン国境の隙間防止）
+    "USG": "CUB",   # グアンタナモ基地 -> キューバ（南東岸欠け防止）
+    "HKG": "CHN",   # 香港 -> 中国
+    "MAC": "CHN",   # マカオ -> 中国
+    "GIB": "ESP",   # ジブラルタル -> スペイン
 }
+
+# 外周ガイド大陸（bg_*）へ誤流出させない極小係争・中州地物
+BG_EXCLUDE_ADMS = frozenset({
+    "BRI",  # ブラジリアン島（ウルグアイ・ブラジル国境の極小中州）
+})
 
 # ---------------- 海峡・島嶼間の地理的隣接補完（図鑑ジャンプ＆5樹種色分け用） ----------------
 
